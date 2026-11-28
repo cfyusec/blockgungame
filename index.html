@@ -242,7 +242,7 @@ try{Object.assign(S,JSON.parse(localStorage.getItem('gsbhop')||'{}'))}catch(e){}
 if(S.map==='course')S.map='test';
 S.pack=S.pack||'';
 S.fov=70; /* FOV is locked at 70 */
-S.gfx=Object.assign({blood:1,fog:'auto',smoke:'high',holes:80,tracers:true,rag:true,adapt:true,cull:true,shadow:true},S.gfx);
+S.gfx=Object.assign({blood:1,fog:'auto',smoke:'high',holes:80,tracers:true,rag:true,adapt:true,cull:true,shadow:true,shadowQuality:'max'},S.gfx);
 S.vo=Object.assign({x:0,y:0,z:0},S.vo);
 S.xh=Object.assign({style:'cross',color:'#4cff4c',size:8,thick:2,gap:4},S.xh);
 S.gm=Object.assign({bots:5,diff:1,frag:30,time:0,bw:'all',mode:'dm',team:'CT'},S.gm);
@@ -400,7 +400,7 @@ function bsp(buf,wads){
    if(!wt0){const A=gp[tri[0]],B=gp[tri[1]],C=gp[tri[2]];RTT.push(A[0],A[1],A[2],B[0],B[1],B[2],C[0],C[1],C[2]);RTB.push(c);}}}
  const RTO=buildRT(RTT,RTB);
  {/* Sun shadows of walls on outdoor floors: up-facing faces are split into ~96 unit triangles and every new vertex is darkened when the sky is open above it but a wall blocks the sun. */
-  const bake=S.gfx.shadow!==false&&RTO,CELL=96,MAXT=Q()==='low'?60000:160000,t0=performance.now(),cache=new Map();let extra=0;
+  const bake=false,CELL=96,MAXT=0,t0=performance.now(),cache=new Map();let extra=0;
   const shade=(x,y,z)=>{const key=Math.round(x/5)+','+Math.round(y/5)+','+Math.round(z/5);let v=cache.get(key);if(v!==undefined)return v;v=1;if(!rtRay(RTO,x,y+2,z,0,1,0,3500)&&rtRay(RTO,x,y+2,z,SUNV.x,SUNV.y,SUNV.z,2500))v=.58;cache.set(key,v);return v;};
   const put=(b,A,c,sh)=>{const k=sh?shade(A.x,A.y,A.z):1;b.p.push(A.x,A.y,A.z);b.u.push(A.u,A.v);b.c.push(c*k,c*k,c*k);};
   const mid=(A,B)=>({x:(A.x+B.x)/2,y:(A.y+B.y)/2,z:(A.z+B.z)/2,u:(A.u+B.u)/2,v:(A.v+B.v)/2});
@@ -410,7 +410,7 @@ function bsp(buf,wads){
   for(const f of PEND){const b=f.b,[A,B,C]=f.tri;if(bake&&f.up)sub(b,A,B,C,f.c,0);else{put(b,A,f.c,0);put(b,B,f.c,0);put(b,C,f.c,0);}}}
  const grp=new THREE.Group(); for(const[mt,b]of bk){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(b.p),3));
   g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(b.u),2));g.setAttribute('color',new THREE.BufferAttribute(Uint8Array.from(b.c,v=>Math.round(v*255)),3,true));
-  const wt=mt.name[0]==='!';grp.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:mt.t||null,color:mt.t?0xffffff:0x8a8a8a,vertexColors:true,side:(wt||mt.mk||S.gfx.cull===false)?THREE.DoubleSide:THREE.FrontSide,alphaTest:mt.mk?0.5:0,transparent:wt,opacity:wt?0.55:1})));}
+  const wt=mt.name[0]==='!';g.computeVertexNormals();const bm=new THREE.MeshLambertMaterial({map:mt.t||null,color:mt.t?0xffffff:0x8a8a8a,vertexColors:true,side:(wt||mt.mk||S.gfx.cull===false)?THREE.DoubleSide:THREE.FrontSide,alphaTest:mt.mk?0.5:0,transparent:wt,opacity:wt?0.55:1});grp.add(new THREE.Mesh(g,bm));}
  /* spawn */
  const ents=(new TextDecoder().decode(new Uint8Array(buf,lo(0),ll(0)))).match(/\{[^}]*\}/g)||[];const spawns=[],pri=['info_player_start','info_player_deathmatch','info_player_terrorist','info_player_counterterrorist'];
  for(const cls of pri)for(const e of ents){const kv={};e.replace(/"([^"]*)"\s+"([^"]*)"/g,(_,k,v)=>{kv[k]=v});
@@ -480,7 +480,7 @@ function boxMap(n,L,SP,ST){const g=new THREE.Group(),BX=[],tex=gridTex();
 }
 /* ---------- Scene ---------- */
 const AA0=(()=>{const q=S.q||'auto',t=('ontouchstart' in window)||navigator.maxTouchPoints>0;return q==='high'||((q==='auto'||q==='med')&&!t);})();
-const cv=$('cv'),R=new THREE.WebGLRenderer({canvas:cv,antialias:AA0,powerPreference:'high-performance',stencil:false});R.autoClear=false;
+const cv=$('cv'),R=new THREE.WebGLRenderer({canvas:cv,antialias:AA0,powerPreference:'high-performance',stencil:false});R.autoClear=false;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=true;
 const scene=new THREE.Scene(),SKY=0xcfe0f0;scene.background=new THREE.Color(SKY);
 const SUNV=new THREE.Vector3(500,650,320).normalize(); /* direction towards the sun: sky disc, light, shadows and viewmodel lighting all use it */
 const dome=(()=>{const g=new THREE.SphereGeometry(5000,40,28),p=g.attributes.position,c=new Float32Array(p.count*3),top=new THREE.Color(0x2f6fcf),hz=new THREE.Color(0xcfe0f0),bt=new THREE.Color(0xd8c9a4),warm=new THREE.Color(0xfff0c8),t=new THREE.Color();
@@ -493,11 +493,16 @@ const skyG=new THREE.Group(),cloudG=new THREE.Group(),CLD=[],SUNSPR={};let SUNCO
 (function(){const tex=draw=>{const c=document.createElement('canvas');c.width=c.height=128;draw(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t;};
  const sunT=tex(g=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'#ffffff');r.addColorStop(.42,'#fffbe6');r.addColorStop(.5,'#ffe9a8');r.addColorStop(.56,'#ffe9a800');g.fillStyle=r;g.fillRect(0,0,128,128);}),
   glowT=tex(g=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,240,190,.85)');r.addColorStop(.25,'rgba(255,225,150,.35)');r.addColorStop(.6,'rgba(255,215,140,.10)');r.addColorStop(1,'rgba(255,215,140,0)');g.fillStyle=r;g.fillRect(0,0,128,128);});
-const puffTex=seed=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');let sd=seed*733+5;const R=()=>(sd=(sd*1664525+1013904223)>>>0)/4294967296;
-  const blobs=[];for(let k=0;k<9;k++){const a=R()*6.283,r=R()*26;blobs.push([64+Math.cos(a)*r,66+Math.sin(a)*r*.7,22+R()*16]);}
-  const pass=(dy,c0,sc)=>{for(const[x,y,r]of blobs){const q=g.createRadialGradient(x,y+dy,0,x,y+dy,r*sc);q.addColorStop(0,c0);q.addColorStop(1,c0.replace(/[\d.]+\)$/,'0)'));g.fillStyle=q;g.fillRect(0,0,128,128);}};
-  pass(8,'rgba(150,165,195,.55)',1.05);pass(0,'rgba(240,245,255,.7)',1);pass(-7,'rgba(255,255,255,.75)',.68);
-  const t=new THREE.CanvasTexture(c);t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t;};
+const puffTex=seed=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');let sd=seed*733+5;const R=()=>(sd=(sd*1664525+1013904223)>>>0)/4294967296;
+  // Soft multi-scale cloud lobes with shaded undersides and bright sunlit crowns.
+  const blobs=[];for(let k=0;k<24;k++){const a=R()*6.283,r=Math.sqrt(R())*63;blobs.push([128+Math.cos(a)*r,132+Math.sin(a)*r*.56,18+R()*28]);}
+  const pass=(dy,inner,outer,scale)=>{for(const[x,y,r]of blobs){const q=g.createRadialGradient(x-r*.18,y+dy-r*.2,1,x,y+dy,r*scale);q.addColorStop(0,inner);q.addColorStop(.58,inner);q.addColorStop(1,outer);g.fillStyle=q;g.beginPath();g.arc(x,y+dy,r*scale,0,Math.PI*2);g.fill();}};
+  pass(13,'rgba(105,120,145,.30)','rgba(105,120,145,0)',1.18);
+  pass(5,'rgba(205,216,232,.62)','rgba(205,216,232,0)',1.05);
+  pass(-5,'rgba(255,255,255,.82)','rgba(255,255,255,0)',.78);
+  // Fine soft wisps break up the otherwise repetitive round edges.
+  for(let k=0;k<30;k++){const x=28+R()*200,y=48+R()*155,r=5+R()*17,q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,'rgba(255,255,255,.12)');q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(x-r,y-r,r*2,r*2);}
+  const t=new THREE.CanvasTexture(c);t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t;};;
  const puffTs=[1,2].map(puffTex);
  const spr=(map,sc,add)=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,fog:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending}));m.scale.set(sc,sc,1);m.frustumCulled=false;return m;};
  const sd0=spr(sunT,640,false),gl=spr(glowT,3400,true);SUNSPR.d=sd0;SUNSPR.g=gl;sd0.position.copy(SUNV).multiplyScalar(4900);gl.position.copy(sd0.position);skyG.add(gl,sd0);
@@ -508,14 +513,14 @@ const puffTex=seed=>{const c=document.createElement('canvas');c.width=c.height=1
 /* Clouds live in the world (so they have parallax and volume) and wrap around the player; they drift with the wind, fade with distance
    and when puffs cover the sun the sun disc / glow / sunlight / shadows fade out (SUNCOV 0..1). */
 function cloudUpdate(dt){const vis=Q()!=='low';cloudG.visible=vis;if(!vis||!world){SUNCOV=0;SUNSPR.d.material.opacity=1;SUNSPR.g.material.opacity=1;return;}
- const cx=cam.position.x,cy=cam.position.y,cz=cam.position.z,yb=(world.bounds?world.bounds.y1:300)+900,T=7000,lim=Q()==='med'?6:99;let clear=1,k=0;
+ const cx=cam.position.x,cy=cam.position.y,cz=cam.position.z,yb=(world.bounds?world.bounds.y1:300)+1800,T=7000,lim=Q()==='med'?6:99;let clear=1,k=0;
  for(const cl of CLD){const on=k++<lim;cl.cx+=dt*9;const sx=cl.cx+T*Math.round((cx-cl.cx)/T),sz_=cl.cz+T*Math.round((cz-cl.cz)/T);
-  for(const q of cl.p){const m=q.m;if(!on){m.visible=false;continue;}const x=sx+q.ox,y=yb+cl.h+q.oy,z=sz_+q.oz,dx=x-cx,dy=y-cy,dz=z-cz,d=Math.hypot(dx,dy,dz)||1,a=q.base*clamp((4700-d)/1200,0,1);
+  for(const q of cl.p){const m=q.m;if(!on){m.visible=false;continue;}const x=sx+q.ox,y=yb+cl.h*2+q.oy*2,z=sz_+q.oz,dx=x-cx,dy=y-cy,dz=z-cz,d=Math.hypot(dx,dy,dz)||1,a=q.base*clamp((4700-d)/1200,0,1);
    m.position.set(x,y,z);m.visible=a>.01;m.material.opacity=a;
    if(a>.01){const ca=(dx*SUNV.x+dy*SUNV.y+dz*SUNV.z)/d;if(ca>.9){const th=Math.acos(Math.min(1,ca)),rho=q.sz*.42/d;if(th<rho)clear*=1-Math.min(1,(1-th/rho)*1.4)*a*.9;}}}}
- SUNCOV+=((1-clear)-SUNCOV)*Math.min(1,dt*3);SUNSPR.d.material.opacity=1-.93*SUNCOV;SUNSPR.g.material.opacity=1-.97*SUNCOV;sun.intensity=.6*(1-.4*SUNCOV);}
-scene.add(new THREE.HemisphereLight(0xffffff,0x6a6a60,1.0));
-const sun=new THREE.DirectionalLight(0xfff0d0,0.6);sun.position.copy(SUNV).multiplyScalar(1000);scene.add(sun);
+ SUNCOV+=((1-clear)-SUNCOV)*Math.min(1,dt*3);SUNSPR.d.material.opacity=1-.93*SUNCOV;SUNSPR.g.material.opacity=1-.97*SUNCOV;sun.intensity=1.25*(1-.4*SUNCOV);}
+scene.add(new THREE.HemisphereLight(0xffffff,0x55534c,0.68));
+const sun=new THREE.DirectionalLight(0xfff0d0,1.25);sun.position.copy(SUNV).multiplyScalar(1000);sun.castShadow=true;scene.add(sun);scene.add(sun.target);
 const cam=new THREE.PerspectiveCamera(90,1,1,14000);cam.rotation.order='YXZ';
 const vs=new THREE.Scene(),vcam=new THREE.PerspectiveCamera(74,1,0.5,300);
 const vhemi=new THREE.HemisphereLight(0xffffff,0x9a9aa8,1.1);vs.add(vhemi);const vl=new THREE.DirectionalLight(0xfff4e0,0.5);vl.position.set(1,2,2);vs.add(vl);
@@ -1957,11 +1962,12 @@ function syncCtl(){{const a=$('pcrel'),b=$('pcins');if(a)a.checked=tcPos('reload
 <h3 style="margin:12px 0 4px">Performance</h3>
 <label><span>Quality</span><select id="qual"><option value="auto">Auto (Low on phones)</option><option value="low">Low – best FPS</option><option value="med">Medium</option><option value="high">High</option></select></label>
 <label><span>Max FPS</span><select id="fpscap"><option value="0">Auto (phone 60 / PC unlimited)</option><option value="999">Unlimited</option><option value="30">30</option><option value="45">45</option><option value="60">60</option><option value="90">90</option><option value="120">120</option></select></label>
-<label><input type="checkbox" id="gshadow"> Shadows (soft shadows under players + wall shadows on BSP floors; cheap)</label>
+<label><input type="checkbox" id="gshadow"> Enable real 3D shadows (players, ragdolls, walls and props)</label>
+<label><span>Shadow quality</span><select id="gshadowq"><option value="verylow">Very Low · 512 px</option><option value="low">Low · 1024 px</option><option value="normal">Normal · 2048 px</option><option value="high">High · 4096 px</option><option value="ultra">Ultra · 6144 px</option><option value="max">Cinematic MAX · 8192 px</option></select></label>
 <label><input type="checkbox" id="gadapt"> Adaptive resolution (lowers render scale automatically when FPS drops)</label>
 <label><input type="checkbox" id="gcull"> Cull back faces on BSP maps (faster; applies on next map load, turn off if walls vanish)</label>
 <p><small>Quality Low / Auto on phones turns off anti-aliasing; changing Quality needs a page reload for anti-aliasing to change.</small></p>`);
- $('qual').value=S.q;$('fpscap').value=String(S.cap);$('qual').onchange=e=>{S.q=e.target.value;pcApply();};$('fpscap').onchange=e=>{S.cap=+e.target.value;save();};$('gadapt').checked=S.gfx.adapt!==false;$('gcull').checked=S.gfx.cull!==false;$('gadapt').onchange=e=>{S.gfx.adapt=e.target.checked;if(!e.target.checked){ADP.f=1;resize();}save();};$('gcull').onchange=e=>{S.gfx.cull=e.target.checked;save();};$('gshadow').checked=S.gfx.shadow!==false;$('gshadow').onchange=e=>{S.gfx.shadow=e.target.checked;save();};
+ $('qual').value=S.q;$('fpscap').value=String(S.cap);$('qual').onchange=e=>{S.q=e.target.value;pcApply();};$('fpscap').onchange=e=>{S.cap=+e.target.value;save();};$('gadapt').checked=S.gfx.adapt!==false;$('gcull').checked=S.gfx.cull!==false;$('gadapt').onchange=e=>{S.gfx.adapt=e.target.checked;if(!e.target.checked){ADP.f=1;resize();}save();};$('gcull').onchange=e=>{S.gfx.cull=e.target.checked;save();};$('gshadow').checked=S.gfx.shadow!==false;$('gshadow').onchange=e=>{S.gfx.shadow=e.target.checked;save();};$('gshadowq').value=S.gfx.shadowQuality||'max';$('gshadowq').onchange=e=>{S.gfx.shadowQuality=e.target.value;save();};
  const G=S.gfx,bn=()=>{$('gbloodn').textContent=Math.round(G.blood*100)+'%';$('gholesn').textContent=G.holes;};
  $('gblood').value=G.blood;$('gfog').value=G.fog;$('gsmoke').value=G.smoke;$('gholes').value=G.holes;$('gtrace').checked=!!G.tracers;$('grag').checked=!!G.rag;bn();
  $('gblood').oninput=e=>{G.blood=+e.target.value;bn();save();};$('gfog').onchange=e=>{G.fog=e.target.value;save();applyFog();};$('gsmoke').onchange=e=>{G.smoke=e.target.value;save();};
@@ -1997,11 +2003,13 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('touchmove',e=>{if(PHONE&&(playing||tcEditing)&&!(e.target&&e.target.closest&&e.target.closest('#menu,input,textarea,select,button')))e.preventDefault();},{passive:false});
 addEventListener('touchstart',()=>{try{audioOutput();}catch(e){}},{once:true,passive:true});
 
-/* ---------- Sun visibility, viewmodel lighting, soft blob shadows ---------- */
+/* ---------- Real-time Minecraft-style dynamic shadow maps ----------
+   The old screen-facing blobs and projected silhouettes are intentionally removed.
+   One high-resolution directional shadow map now projects actual 3D model silhouettes
+   onto BSP floors, walls, props and other players. The shadow camera follows the player. */
 function sunVis(x,y,z){if(!world)return true;const rt=world.rt;if(rt)return !rtRay(rt,x,y,z,SUNV.x,SUNV.y,SUNV.z,2500);const t=world.trace(x,y,z,x+SUNV.x*1500,y+SUNV.y*1500,z+SUNV.z*1500,world.small?'n':true);return !t.all&&t.f>=1;}
 const LV={v:1,sun:1,tv:1,ts:1,t:0},_ql=new THREE.Quaternion();
-/* The hands (viewmodel scene) get brighter / darker with the place the player stands in: lightmap brightness under the player (BSP) and whether the sun reaches him.
-   The sun light on the hands also comes from the real sun direction, so the shading changes while you turn. Smoothed, sampled 8 times per second. */
+/* Keep the first-person weapon lighting tied to the level light sampling, as before. */
 function lightTick(dt,now){if(!world)return;
  if(now>LV.t){LV.t=now+120;const ox=P.p.x,oy=P.p.y+P.eye,oz=P.p.z;let b=1;
   if(world.rt&&world.rt.B&&world.rt.B.length){const h=rtRay(world.rt,ox,oy,oz,0,-1,0,400);if(h)b=world.rt.B[h.i];}
@@ -2009,37 +2017,52 @@ function lightTick(dt,now){if(!world)return;
  const k=Math.min(1,dt*4);LV.v+=(LV.tv-LV.v)*k;LV.sun+=(LV.ts-LV.sun)*k;
  const L=LV.v*(.62+.38*LV.sun);vhemi.intensity=.45+.85*L;vl.intensity=(.08+.62*LV.sun*LV.v)*(1-.45*SUNCOV);
  _ql.copy(cam.quaternion).invert();vl.position.copy(SUNV).applyQuaternion(_ql);}
-let SHG=null,SHT=null;const SH=new Map(),SHD=Math.hypot(SUNV.x,SUNV.z),SHX=-SUNV.x/SHD,SHZ=-SUNV.z/SHD,SHAZ=Math.atan2(SHX,SHZ);
-function shTex(kind){const c=document.createElement('canvas');c.width=kind?32:64;c.height=kind?128:64;const g=c.getContext('2d');g.shadowColor='rgba(0,0,0,.9)';g.shadowBlur=kind?3.5:0;g.fillStyle='rgba(0,0,0,.9)';
- if(kind){g.fillRect(9,2,5,48);g.fillRect(18,2,5,48);g.fillRect(6,48,20,44);g.fillRect(2,50,4,38);g.fillRect(26,50,4,38);g.fillRect(13,90,6,6);g.beginPath();g.arc(16,104,7.5,0,6.2832);g.fill();}
- else{g.shadowBlur=0;const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(0,0,0,.95)');r.addColorStop(.5,'rgba(0,0,0,.55)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,64,64);}
- const t=new THREE.CanvasTexture(c);t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t;}
-function shInit(){if(!SHG){SHG=new THREE.PlaneGeometry(1,1);SHG.rotateX(-Math.PI/2);SHT=[shTex(0),shTex(1)];}}
-function shMesh(){shInit();
- const mk2=t=>{const m=new THREE.Mesh(SHG,new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));m.frustumCulled=false;m.renderOrder=1;return m;};
- const grp=new THREE.Group(),blob=mk2(SHT[0]),per=mk2(SHT[1]);grp.add(blob,per);grp.visible=false;scene.add(grp);grp.userData={blob,per};return grp;}
-const SHR=new Map();
-function ragShadowTick(dt,now){const on=S.gfx.shadow!==false&&world,used=new Set();
- if(on)for(const H of RAGS){const R=H.rag;if(!R||!R.segs)continue;const ne=R.pts[R.idx.neck];if((ne.x-cam.position.x)**2+(ne.z-cam.position.z)**2>2200*2200)continue;shInit();
-  let st=SHR.get(H);if(!st){const grp=new THREE.Group(),ms=R.segs.map(()=>{const m=new THREE.Mesh(SHG,new THREE.MeshBasicMaterial({map:SHT[0],transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));m.frustumCulled=false;m.renderOrder=1;grp.add(m);return m;});scene.add(grp);st={g:grp,ms,nt:0,fy:ne.y,ok:false,sun:1,ts:1};SHR.set(H,st);}
-  used.add(H);
-  if(now>st.nt){st.nt=now+120;const c=R.pts[R.idx.lHip],tr=world.trace(c.x,c.y+12,c.z,c.x,c.y-400,c.z,world.small?'n':true);st.ok=!tr.all&&tr.f<1;if(st.ok)st.fy=tr.y;st.ts=sunVis(c.x,c.y+40,c.z)?1:0;}
-  st.sun+=(st.ts-st.sun)*Math.min(1,dt*6);st.g.visible=st.ok;if(!st.ok)continue;const kk=SHD/SUNV.y*st.sun;
-  R.segs.forEach((sg,i)=>{const A=R.pts[sg.a],B=R.pts[sg.b],ha=Math.max(0,A.y-st.fy),hb=Math.max(0,B.y-st.fy),ax=A.x+SHX*ha*kk,az=A.z+SHZ*ha*kk,bx=B.x+SHX*hb*kk,bz=B.z+SHZ*hb*kk,dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),m=st.ms[i],w=sg.r*2+5;
-   m.position.set((ax+bx)/2,st.fy+.6,(az+bz)/2);m.rotation.y=Math.atan2(dx,dz);m.scale.set(w,1,len+w);m.material.opacity=.42*clamp(1-((ha+hb)/2)/140,0,1)*(1-.7*SUNCOV)*(.55+.45*st.sun);});}
- for(const[H,st]of SHR)if(!used.has(H)){scene.remove(st.g);st.ms.forEach(m=>m.material.dispose());SHR.delete(H);}}
-/* One flat soft shadow under every living player / bot. In the sun it is stretched away from the sun, in shade (roof / wall blocks the sun) it becomes a small round contact shadow.
-   Only 2 short traces per actor ~12 times per second: no shadow map, no extra render pass, so it costs almost nothing. */
-function shadowTick(dt,now){if(!(S.gfx.shadow!==false&&world&&(playing||inMatch))){for(const st of SH.values())st.m.visible=false;return;}
- const used=new Set(),cx=cam.position.x,cz=cam.position.z;
- const add=(key,p,alive)=>{if(!alive)return;const dx=p.x-cx,dz=p.z-cz;if(dx*dx+dz*dz>2200*2200)return;let st=SH.get(key);if(!st){st={m:shMesh(),nt:0,fy:p.y,ok:false,s:1,ts:1};SH.set(key,st);}used.add(key);
-  if(now>st.nt){st.nt=now+80+Math.random()*60;const tr=world.trace(p.x,p.y+12,p.z,p.x,p.y-400,p.z,world.small?'n':true);st.ok=!tr.all&&tr.f<1;if(st.ok)st.fy=tr.y;st.ts=sunVis(p.x,p.y+50,p.z)?1:0;}
-  if(!st.ok){st.m.visible=false;return;}
-  st.s+=(st.ts-st.s)*Math.min(1,dt*8);const fade=clamp(1-clamp(p.y-st.fy,0,400)/220,0,1);
-  st.m.visible=fade>.02;const u=st.m.userData;st.m.position.set(p.x,st.fy+.6,p.z);u.blob.scale.set(22,1,22);u.blob.material.opacity=.4*fade;u.per.visible=st.s>.02;u.per.rotation.y=SHAZ;u.per.scale.set(22,1,84);u.per.position.set(SHX*42,.05,SHZ*42);u.per.material.opacity=.5*st.s*fade*(1-.7*SUNCOV);};
- add('me',P.p,!P.dead);for(const b of bots)add(b,b.p,!b.dead);for(const r of RPLIST())if(r.has&&!r.gone)add(r,r.p,!r.dead);
- for(const[k,st]of SH)if(!used.has(k))st.m.visible=false;
- if(SH.size>60)for(const[k,st]of SH)if(!used.has(k)){scene.remove(st.m);st.m.userData.blob.material.dispose();st.m.userData.per.material.dispose();SH.delete(k);}}
+let shadowScanAt=0,shadowMapSize=0;
+const shadowMarked=new WeakSet();
+function markRealShadowTree(root){if(!root||!root.traverse)return;root.traverse(o=>{
+ if(!o.isMesh||shadowMarked.has(o))return;
+ const mats=Array.isArray(o.material)?o.material:[o.material];
+ // Canvas/UI sprites, translucent particles and additive effects should not cast opaque silhouettes.
+ const basic=mats.length&&mats.every(m=>m&&m.isMeshBasicMaterial);
+ const translucent=mats.some(m=>m&&(m.transparent||m.opacity<.98));
+ if(basic||translucent){o.castShadow=false;o.receiveShadow=false;}
+ else{o.castShadow=true;o.receiveShadow=true;}
+ shadowMarked.add(o);
+ });}
+function setupRealShadowQuality(){
+ const gl=R.getContext(),limit=gl.getParameter(gl.MAX_TEXTURE_SIZE)||4096,q=S.gfx.shadowQuality||'max';
+ // Six selectable tiers. Keep the GPU's maximum texture size as the hard limit.
+ const requested=({verylow:512,low:1024,normal:2048,high:4096,ultra:6144,max:8192})[q]||8192;
+ const size=Math.max(512,Math.min(requested,limit));
+ if(size!==shadowMapSize){
+  shadowMapSize=size;sun.shadow.mapSize.set(size,size);
+  if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
+  sun.shadow.needsUpdate=true;
+ }
+ const sc=sun.shadow.camera;sc.left=-2200;sc.right=2200;sc.top=2200;sc.bottom=-2200;sc.near=1;sc.far=7800;sc.updateProjectionMatrix();
+ sun.shadow.bias=-0.00008;sun.shadow.normalBias=0.65;sun.shadow.radius=4;
+ sun.shadow.autoUpdate=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+}
+let shadowEnabledLast=null,shadowQualityLast='';
+function shadowTick(dt,now){
+ const enabled=S.gfx.shadow!==false&&!!world&&(playing||inMatch);
+ if(shadowEnabledLast!==enabled){shadowEnabledLast=enabled;R.shadowMap.enabled=enabled;sun.castShadow=enabled;if(enabled){shadowMapSize=0;setupRealShadowQuality();}}
+ if(!enabled)return;
+ const quality=S.gfx.shadowQuality||'max';if(quality!==shadowQualityLast){shadowQualityLast=quality;shadowMapSize=0;setupRealShadowQuality();}
+ // Keep the shadow frustum centred on the active view so the player never walks outside it.
+ const center=cam.position;sun.target.position.set(center.x,center.y,center.z);
+ sun.position.copy(center).addScaledVector(SUNV,3600);
+ sun.target.updateMatrixWorld(true);sun.updateMatrixWorld(true);
+ // Scan periodically so newly spawned weapons, bots, ragdoll parts and map props join the real shadow system.
+ if(now>=shadowScanAt){shadowScanAt=now+350;markRealShadowTree(world.grp);markRealShadowTree(PH.g);
+  for(const b of bots)markRealShadowTree(b.m||b.H&&b.H.g);
+  for(const r of RPLIST())markRealShadowTree(r.m||r.H&&r.H.g);
+  // Also mark visible physical props (dropped weapons, grenades and bomb models), not HUD or VFX.
+  for(const root of [...PK,...NADES]){markRealShadowTree(root.m||root.mesh||root.g||root);}
+  if(BM.drop&&BM.drop.mesh)markRealShadowTree(BM.drop.mesh);
+  if(bombMesh)markRealShadowTree(bombMesh);
+ }
+}
 /* ---------- Loop ---------- */
 let gameResizeQueued=false;
 function resize(){
@@ -2078,7 +2101,7 @@ function tick(now){requestAnimationFrame(tick);if(typeof tcSync==='function')tcS
  vwrap.position.set(Math.sin(tt*7)*0.35*bs+S.vo.x,-Math.abs(Math.sin(tt*7))*0.5*bs-silP()*5-1.6+S.vo.y,S.vo.z),vwrap.rotation.z=silP()*.5;
  $('cross').classList.toggle('reloading',reloadT>0&&playing);if(mh&&playing)act('shoot',1);if(mh2&&playing&&S.load[cs]==='knife')stab();if(vm&&!(nadeHold&&nadeHold.pinEnd&&performance.now()>=nadeHold.pinEnd)&&!(SGR&&SGR.fz&&performance.now()>=SGR.fz))vm.update(dt);
  if(HUD_OLD){$('spd').firstChild.nodeValue=Math.round(sp);$('tm').textContent=fmt(P.t)+'  jumps '+P.jumps;}
- dome.position.copy(cam.position);skyG.position.copy(cam.position);try{cloudUpdate(dt);lightTick(dt,now);shadowTick(dt,now);ragShadowTick(dt,now);}catch(e){console.warn('[light/shadow]',e);}if(!document.body.classList.contains('mainscr')){R.clear();R.render(scene,cam);R.clearDepth();R.render(vs,vcam);}}
+ dome.position.copy(cam.position);skyG.position.copy(cam.position);try{cloudUpdate(dt);lightTick(dt,now);shadowTick(dt,now);}catch(e){console.warn('[light/shadow]',e);}if(!document.body.classList.contains('mainscr')){R.clear();R.render(scene,cam);R.clearDepth();R.render(vs,vcam);}}
 (async()=>{await libLoad();await loadFolderMaps();syncMode();showHome();renderLib();applyUI();await loadMap();await packLoad(S.pack);await applyLoadout();renderLib();requestAnimationFrame(tick);renderPacks();ASSETP=autoAssets().then(loadDone,loadDone);})();
 </script>
 </body>
