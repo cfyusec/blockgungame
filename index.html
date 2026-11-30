@@ -236,11 +236,19 @@ body.phone #ingamechat.autohide{display:none!important}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-/* Shadows fade out smoothly towards the edge of the shadow distance (crisp near the player, fainter far away): patched into three's shadow mask. */
-(function(){const c=THREE.ShaderChunk,k='shadowmap_pars_fragment',t=c[k];if(!t)return;
- const re=/(shadow\s*\*=\s*receiveShadow\s*\?\s*getShadow\([^;]*?vDirectionalShadowCoord\[\s*i\s*\]\s*\)\s*:\s*1\.0\s*;)/;
- if(re.test(t))c[k]=t.replace(re,'$1\n shadow = mix( 1.0, shadow, 1.0 - smoothstep( 0.3, 1.0, length( vDirectionalShadowCoord[ i ].xy / vDirectionalShadowCoord[ i ].w * 2.0 - 1.0 ) ) );');
- else console.warn('[shadow fade] shader chunk pattern not found, fade disabled');})();
+/* Distance-aware real shadows: keep nearby shadow edges crisp and soften only distant shadows. */
+(function(){
+ const c=THREE.ShaderChunk;
+ const re=/(getShadow\([^;]*?directionalLightShadows\[\s*i\s*\]\.shadowRadius)(\s*,\s*vDirectionalShadowCoord\[\s*i\s*\]\s*\))/;
+ let patched=false;
+ // In Three r128 the shadow lookup is normally in lights_fragment_begin.
+ for(const key of ['lights_fragment_begin','shadowmap_pars_fragment']){
+  const t=c[key];if(!t||!re.test(t))continue;
+  c[key]=t.replace(re,'$1 * ( 1.0 + 2.4 * smoothstep( 320.0, 1450.0, length( vViewPosition ) ) )$2');
+  patched=true;
+ }
+ if(!patched)console.warn('[shadow softness] shader pattern not found; using standard soft shadows');
+})();
 const $=i=>document.getElementById(i),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const HUD_OLD=false; /* the old #dm/#bars/#money/#hud blocks are permanently hidden by CSS, so they are no longer updated */
@@ -249,7 +257,7 @@ try{Object.assign(S,JSON.parse(localStorage.getItem('gsbhop')||'{}'))}catch(e){}
 if(S.map==='course')S.map='test';
 S.pack=S.pack||'';
 S.fov=70; /* FOV is locked at 70 */
-if(!(S.gfx&&S.gfx.sqAuto)){S.gfx=Object.assign(S.gfx||{},{sqAuto:1,shadowQuality:(('ontouchstart' in window)||navigator.maxTouchPoints>0)?'low':'high'});}
+S.gfx=S.gfx||{};if(S.gfx.shadowRestoreV!==1){S.gfx.shadowQuality='max';S.gfx.shadowRestoreV=1;}S.gfx.sqAuto=1;
 S.gfx=Object.assign({blood:1,fog:'auto',smoke:'high',holes:80,tracers:true,rag:true,adapt:true,cull:true,shadow:true,shadowQuality:'max',shadowDist:2200,bloodColor:'#a00808'},S.gfx);
 S.vo=Object.assign({x:0,y:0,z:0},S.vo);
 S.xh=Object.assign({style:'cross',color:'#4cff4c',size:8,thick:2,gap:4},S.xh);
@@ -488,7 +496,7 @@ function boxMap(n,L,SP,ST){const g=new THREE.Group(),BX=[],tex=gridTex();
 }
 /* ---------- Scene ---------- */
 const AA0=(()=>{const q=S.q||'auto',t=('ontouchstart' in window)||navigator.maxTouchPoints>0;return q==='high'||((q==='auto'||q==='med')&&!t);})();
-const cv=$('cv'),R=new THREE.WebGLRenderer({canvas:cv,antialias:AA0,powerPreference:'high-performance',stencil:false});R.autoClear=false;R.shadowMap.enabled=true;R.shadowMap.type=(('ontouchstart' in window)||navigator.maxTouchPoints>0)?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=true;
+const cv=$('cv'),R=new THREE.WebGLRenderer({canvas:cv,antialias:AA0,powerPreference:'high-performance',stencil:false});R.autoClear=false;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=true;
 const scene=new THREE.Scene(),SKY=0xcfe0f0;scene.background=new THREE.Color(SKY);
 const SUNV=new THREE.Vector3(500,650,320).normalize(); /* direction towards the sun: sky disc, light, shadows and viewmodel lighting all use it */
 const dome=(()=>{const g=new THREE.SphereGeometry(5000,40,28),p=g.attributes.position,c=new Float32Array(p.count*3),top=new THREE.Color(0x2f6fcf),hz=new THREE.Color(0xcfe0f0),bt=new THREE.Color(0xd8c9a4),warm=new THREE.Color(0xfff0c8),t=new THREE.Color();
@@ -984,13 +992,29 @@ function meleeRag(d,r){const f={x:-Math.sin(yaw),z:-Math.cos(yaw)},cp=Math.cos(p
   if(best){const pt={x:best.x,y:best.y,z:best.z};ragImpulse(H,pt,dir,d>50?420:260);blood(pt,dir,3);}}}
 function melee(d,r){r=r||64;try{meleeRag(d,r);}catch(e){console.warn('[knife ragdoll]',e);}const f={x:-Math.sin(yaw),z:-Math.cos(yaw)};for(const b of bots){if(b.dead||b.team===P.team)continue;const dx=b.p.x-P.p.x,dz=b.p.z-P.p.z,L=Math.hypot(dx,dz);if(L<r&&(dx*f.x+dz*f.z)/(L||1)>.4&&Math.abs(b.p.y-P.p.y)<60){blood({x:b.p.x,y:b.p.y+45,z:b.p.z},{x:f.x,y:.3,z:f.z},d>50?14:8);const c=$('cross');c.classList.add('hm');setTimeout(()=>c.classList.remove('hm'),90);const kg=knifeGroup(b);if(hurt(b,kg==='h'?d*KNIFE_HS/4:d,1,kg))killBot(b,'knife',kg==='h',kg,kg==='h'?d*KNIFE_HS:d);}}}
 /* Wall penetration: a bullet goes through a wall up to 16 units thick (any direction). Each wall removes 50-60 % of the damage and leaves a hole on the back side too. */
-function wallPen(o,d,t1){const q={x:o.x+d.x*(t1+.6),y:o.y+d.y*(t1+.6),z:o.z+d.z*(t1+.6)},rt=world.rt;
- if(rt){const h=rtRay(rt,q.x,q.y,q.z,d.x,d.y,d.z,16);if(h&&h.bk){const t=t1+.6+h.t;return{t,p:new THREE.Vector3(o.x+d.x*t,o.y+d.y*t,o.z+d.z*t),n:new THREE.Vector3(-h.nx,-h.ny,-h.nz)};}return null;}
- RC.set(new THREE.Vector3(q.x+d.x*16,q.y+d.y*16,q.z+d.z*16),new THREE.Vector3(-d.x,-d.y,-d.z));RC.far=16;
+const MAX_WALL_PENETRATION=48,WALL_PEN_EPS=.6,WALL_PEN_RAY=MAX_WALL_PENETRATION-WALL_PEN_EPS;
+function wallPen(o,d,t1){
+ const q={x:o.x+d.x*(t1+WALL_PEN_EPS),y:o.y+d.y*(t1+WALL_PEN_EPS),z:o.z+d.z*(t1+WALL_PEN_EPS)},rt=world.rt;
+ if(rt){
+  const h=rtRay(rt,q.x,q.y,q.z,d.x,d.y,d.z,WALL_PEN_RAY);
+  if(h&&h.bk){const thickness=WALL_PEN_EPS+h.t,t=t1+thickness;return{t,thickness,p:new THREE.Vector3(o.x+d.x*t,o.y+d.y*t,o.z+d.z*t),n:new THREE.Vector3(-h.nx,-h.ny,-h.nz)};}
+  return null;
+ }
+ // Cast backward from the far side of the remaining range to find the exit face.
+ RC.set(new THREE.Vector3(q.x+d.x*WALL_PEN_RAY,q.y+d.y*WALL_PEN_RAY,q.z+d.z*WALL_PEN_RAY),new THREE.Vector3(-d.x,-d.y,-d.z));
+ RC.far=WALL_PEN_RAY;
  const hs=RC.intersectObjects(world.grp.children,true).filter(x=>x.face&&x.object.material&&!x.object.material.transparent);
- for(const x of hs){const n=x.face.normal.clone().transformDirection(x.object.matrixWorld);if(n.x*d.x+n.y*d.y+n.z*d.z>.05)return{t:t1+.6+16-x.distance,p:x.point.clone(),n};}return null;}
+ for(const x of hs){
+  const n=x.face.normal.clone().transformDirection(x.object.matrixWorld);
+  if(n.x*d.x+n.y*d.y+n.z*d.z>.05){
+   const thickness=WALL_PEN_EPS+WALL_PEN_RAY-x.distance,t=t1+thickness;
+   return{t,thickness,p:x.point.clone(),n};
+  }
+ }
+ return null;
+}
 function wallBang(o,d,wh,w,id,depth,mul){try{if(depth>=2||!wh||!wh.p)return;const pen=wallPen(o,d,wh.t);if(!pen)return;hole(pen.p,pen.n);
- const m2=mul*(.4+Math.random()*.1),o2={x:pen.p.x+d.x*.5,y:pen.p.y+d.y*.5,z:pen.p.z+d.z*.5},rest=8000-pen.t,wh2=wallH(o2,d,rest),h2=rayBots(o2,d,wh2.t);
+ const wallLoss=0.30*clamp((pen.thickness||0)/32,0,1),m2=mul*(1-wallLoss),o2={x:pen.p.x+d.x*.5,y:pen.p.y+d.y*.5,z:pen.p.z+d.z*.5},rest=8000-pen.t,wh2=wallH(o2,d,rest),h2=rayBots(o2,d,wh2.t);
  tracer(o2,{x:o2.x+d.x*Math.min(wh2.t,h2?h2.t:wh2.t),y:o2.y+d.y*Math.min(wh2.t,h2?h2.t:wh2.t),z:o2.z+d.z*Math.min(wh2.t,h2?h2.t:wh2.t)},0xffc070);
  if(h2){blood({x:o2.x+d.x*h2.t,y:o2.y+d.y*h2.t,z:o2.z+d.z*h2.t},d,h2.g==='h'?10:6);const dm=(id==='usp'&&SIL.usp?30:w.d)*Math.pow(w.rm,(pen.t+h2.t)/500)*m2;
   if(h2.b.net){if(!(isNetTeamMode()&&h2.b.team===P.team))netHit(h2.b,dm,w.ar,h2.g,id);}else if(h2.b.team!==P.team&&hurt(h2.b,dm,w.ar,h2.g))killBot(h2.b,id,h2.g==='h',h2.g,dm*({h:4,c:1,s:1.25,l:.75}[h2.g]||1));}
@@ -2092,8 +2116,8 @@ function setupRealShadowQuality(){
   sun.shadow.needsUpdate=true;
  }
  const sc=sun.shadow.camera;const D=Math.min(clamp(+S.gfx.shadowDist||2200,300,6000),size*1.5);sc.left=-D;sc.right=D;sc.top=D;sc.bottom=-D;sc.near=1;sc.far=7800;sc.updateProjectionMatrix();
- const texel=(2*D)/size;const tch=('ontouchstart' in window)||navigator.maxTouchPoints>0;sun.shadow.bias=tch?-0.0003:-0.00008-0.00004*Math.min(6,D/1000);sun.shadow.normalBias=clamp(texel*(tch?2.6:1.8),.9,40);sun.shadow.radius=clamp(2+D/1800,2,5);
- sun.shadow.autoUpdate=true;R.shadowMap.type=(('ontouchstart' in window)||navigator.maxTouchPoints>0)?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
+ const texel=(2*D)/size;const tch=('ontouchstart' in window)||navigator.maxTouchPoints>0;sun.shadow.bias=tch?-0.00022:-0.00008-0.000025*Math.min(6,D/1000);sun.shadow.normalBias=clamp(texel*(tch?1.8:1.35),.45,24);sun.shadow.radius=1.35;
+ sun.shadow.autoUpdate=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 }
 let shadowEnabledLast=null,shadowQualityLast='';
 function shadowTick(dt,now){
@@ -2117,7 +2141,7 @@ function shadowTick(dt,now){
 }
 /* ---------- Loop ---------- */
 let gameResizeQueued=false;
-let shF=0;function shadowThrottle(){if(!R.shadowMap.enabled)return;sun.shadow.autoUpdate=false;if(++shF>=(IS_TOUCH_DEV||Q()==='low'?3:2)){shF=0;sun.shadow.needsUpdate=true;}}
+function shadowThrottle(){if(R.shadowMap.enabled){sun.shadow.autoUpdate=true;}}
 const _cf=new THREE.Vector3();let dimLast=false,ghostOn=false;
 /* First person: the player's own body is invisible to the camera (no colour / depth write) but still casts its shadow, so you can see your own shadow. */
 function bodyGhost(on){if(on===ghostOn)return;ghostOn=on;pv.traverse(o=>{if(!o.isMesh)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m){m.colorWrite=!on;m.depthWrite=!on;}});});}
