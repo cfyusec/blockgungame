@@ -157,6 +157,38 @@ body.spec #touch{pointer-events:none}body.spec #touch .tcb:not([data-id="menu"])
 .bg{gap:8px}.bc{flex:0 0 138px;gap:5px}.bch{font-size:10px;padding-bottom:3px}.bcl{gap:4px;max-height:min(62vh,480px)}
 .bcell{min-height:38px;padding:4px 3px;gap:2px}.bcell .bn{font-size:9.5px}.bcell .bp{font-size:11px}
 @media(max-width:700px){.bw2{width:98vw;padding:6px}.bc{flex-basis:118px}.bcell{min-height:34px}}
+
+/* 2D radio panel: same tactical panel language as the buy menu. */
+#radioUI{position:fixed;inset:0;z-index:1000004;display:none;align-items:center;justify-content:center;padding:12px;background:rgba(0,0,0,.58);color:var(--ink)}
+#radioUI .radio-panel{width:min(900px,97vw);max-height:min(86vh,680px);overflow:hidden;padding:10px 12px;background:rgba(20,23,18,.96);border:1px solid var(--edge);box-shadow:0 0 0 2px #0009}
+.radio-content{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(230px,.92fr);gap:12px;min-height:300px}
+.radio-now,.radio-list-section{min-width:0;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.16);padding:12px}
+.radio-tag{font:700 10px Verdana,sans-serif;letter-spacing:1.5px;color:var(--mute);margin-bottom:7px}
+.radio-track-name{min-height:48px;display:flex;align-items:center;overflow-wrap:anywhere;color:var(--acc);font:700 20px/1.25 "Lucida Console",monospace;text-shadow:1px 1px #000}
+.radio-times{display:flex;justify-content:space-between;margin:10px 0 2px;color:var(--mute);font:12px "Lucida Console",monospace;font-variant-numeric:tabular-nums}
+.radio-seek{width:100%;margin:2px 0 12px;accent-color:var(--acc)}
+.radio-controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.radio-btn{min-width:0;min-height:38px;padding:6px 4px;background:#292b20;border:1px solid var(--edge);color:var(--ink);font:700 10px "Lucida Console",monospace;cursor:pointer;touch-action:manipulation}
+.radio-btn:hover,.radio-btn:focus-visible{border-color:var(--acc);color:var(--acc);outline:none}
+.radio-btn:active{background:#ffb00033}
+.radio-btn.radio-main-btn{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+.radio-volume{display:flex;align-items:center;gap:7px;margin-top:14px}
+.radio-volume input{flex:1;min-width:40px;accent-color:var(--acc)}
+.radio-volume b{min-width:38px;text-align:right;color:var(--acc);font:700 11px "Lucida Console",monospace}
+.radio-btn.small{min-height:30px;padding:4px 7px}
+.radio-help{margin-top:14px;text-align:center;color:var(--mute);font:10px "Lucida Console",monospace;letter-spacing:.5px}
+.radio-list-section{display:flex;flex-direction:column;min-height:0}
+.radio-list-section .bch{margin-bottom:7px}
+.radio-tracks{overflow:auto;min-height:0;max-height:min(54vh,470px);display:flex;flex-direction:column;gap:4px;padding-right:3px;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+.radio-tracks::-webkit-scrollbar{width:7px}.radio-tracks::-webkit-scrollbar-thumb{background:var(--edge);border-radius:4px}
+.radio-track-row{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 8px;text-align:left;background:#0004;border:1px solid rgba(255,255,255,.13);color:var(--ink);font:12px Verdana,sans-serif;cursor:pointer;touch-action:manipulation}
+.radio-track-row:hover{border-color:var(--acc);background:#ffb00018}
+.radio-track-row.active{border-color:var(--acc);background:#ffb00024;color:var(--acc)}
+.radio-track-row .radio-track-num{flex:0 0 25px;color:var(--mute);font:11px "Lucida Console",monospace}
+.radio-track-row .radio-track-title{min-width:0;flex:1;overflow-wrap:anywhere}
+.radio-track-row .radio-track-state{color:var(--acc);font:10px "Lucida Console",monospace}
+.radio-empty{padding:12px 5px;color:var(--mute);font-size:12px;line-height:1.5}
+@media(max-width:640px){#radioUI{padding:7px}.radio-content{grid-template-columns:1fr;gap:8px;max-height:calc(86vh - 64px);overflow:auto}.radio-now,.radio-list-section{padding:9px}.radio-track-name{font-size:16px;min-height:38px}.radio-controls{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}.radio-btn{font-size:9px;min-height:36px}.radio-tracks{max-height:26vh}.radio-volume{gap:5px}}
 </style>
 </head>
 <body>
@@ -238,6 +270,37 @@ body.spec #touch{pointer-events:none}body.spec #touch .tcb:not([data-id="menu"])
 <div id="err"></div>
 </div></div>
 <div id="buy"><div class="bw"><div id="bl"></div><div id="br"></div></div></div>
+<div id="radioUI" aria-hidden="true">
+ <div class="bw2 radio-panel" role="dialog" aria-modal="true" aria-labelledby="radioTitle">
+  <div class="bh"><b id="radioTitle">RADIO CONTROL</b><span class="bm" id="radioStatus">STOPPED</span><button class="bxb" id="radioCloseBtn" type="button" title="Close">✕</button></div>
+  <div class="radio-content">
+   <section class="radio-now">
+    <div class="radio-tag">NOW PLAYING</div>
+    <div id="radioTrackName" class="radio-track-name">No track selected</div>
+    <div class="radio-times"><span id="radioElapsed">0:00</span><span id="radioDuration">--:--</span></div>
+    <input id="radioSeek" class="radio-seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Seek track">
+    <div class="radio-controls">
+     <button class="radio-btn" type="button" data-radio-act="prev">|◀ PREV</button>
+     <button class="radio-btn" type="button" data-radio-act="back">−10s</button>
+     <button class="radio-btn radio-main-btn" type="button" data-radio-act="toggle" id="radioPlayBtn">▶ PLAY</button>
+     <button class="radio-btn" type="button" data-radio-act="forward">+10s</button>
+     <button class="radio-btn" type="button" data-radio-act="next">NEXT ▶|</button>
+    </div>
+    <div class="radio-volume">
+     <button class="radio-btn small" type="button" data-radio-act="vdown">VOL−</button>
+     <input id="radioVolRange" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Music volume">
+     <b id="radioVolText">80%</b>
+     <button class="radio-btn small" type="button" data-radio-act="vup">VOL+</button>
+    </div>
+    <div class="radio-help">E / ESC — CLOSE RADIO</div>
+   </section>
+   <section class="radio-list-section">
+    <div class="bch" id="radioPlaylistTitle">PLAYLIST</div>
+    <div id="radioTracks" class="radio-tracks"><div class="radio-empty">Loading songs…</div></div>
+   </section>
+  </div>
+ </div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -820,7 +883,7 @@ function applyUI(){$('hand').value=S.hand;$('sens').value=S.sens;$('volume').val
 $('hand').onchange=e=>{S.hand=e.target.value;save();applyUI();};
 $('sens').oninput=e=>{S.sens=+e.target.value;save();};
 $('scale').oninput=e=>{S.scale=+e.target.value;save();resize();};
-$('auto').onchange=e=>{S.auto=e.target.checked;save();};$('bob').onchange=e=>{S.bob=e.target.checked;save();};$('jumpbob').onchange=e=>{S.jumpBob=e.target.checked;save();};$('volume').oninput=e=>setMasterVolume(e.target.value);{const rv=$('radvol'),rn=$('radvoln');if(S.radio===undefined)S.radio=.8;rv.value=S.radio;rn.textContent=Math.round(S.radio*100)+'%';rv.oninput=e=>{S.radio=+e.target.value;rn.textContent=Math.round(S.radio*100)+'%';save();};}$('minimal').onchange=e=>{S.minimal=e.target.checked;document.body.classList.toggle('hide-hud',S.minimal);save();};
+$('auto').onchange=e=>{S.auto=e.target.checked;save();};$('bob').onchange=e=>{S.bob=e.target.checked;save();};$('jumpbob').onchange=e=>{S.jumpBob=e.target.checked;save();};$('volume').oninput=e=>setMasterVolume(e.target.value);{const rv=$('radvol'),rn=$('radvoln');if(S.radio===undefined)S.radio=.8;rv.value=S.radio;rn.textContent=Math.round(S.radio*100)+'%';rv.oninput=e=>radioSetVolume(e.target.value);}$('minimal').onchange=e=>{S.minimal=e.target.checked;document.body.classList.toggle('hide-hud',S.minimal);save();};
 /* Switch Retro (pixelated) / Smooth live: just change the texture filters, the match keeps running. */
 function applyStyleLive(){const f=flt(),seen=new Set(),fix=o=>{if(!o)return;o.traverse(n=>{if(n.isSprite||!n.material)return;(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>{const t=m&&m.map;if(t&&t.generateMipmaps===false&&!seen.has(t)){seen.add(t);t.magFilter=t.minFilter=f;t.needsUpdate=true;}});});};
  fix(scene);fix(vs);slots.forEach(m=>m&&fix(m.grp));for(const k in P_MODEL_CACHE){const c=P_MODEL_CACHE[k];if(c&&c.grp)fix(c.grp);}}
@@ -859,6 +922,7 @@ document.addEventListener('pointerlockchange',()=>{
  if(!locked&&playing){mh=false;}
 });
 document.addEventListener('keydown',e=>{
+ if(typeof RADIO!=='undefined'&&RADIO.uiOpen){if(e.code==='Escape'||e.code==='KeyE'){e.preventDefault();e.stopPropagation();radioCloseUI();}return;}
  if(buyOpen){if(e.code==='Escape'||e.code==='KeyB'||e.code==='Backquote'){e.preventDefault();closeBuy();}else{const m=/^(Digit|Numpad)(\d)$/.exec(e.code);if(m){e.preventDefault();buyKey(+m[2]);}}return;}
  if(e.code==='Backquote'){e.preventDefault();if(playing)pause();return;}
  if(e.code==='Escape'){const mn=$('menu');if(playing&&!locked)pause();else if(!playing&&mn.style.display!=='none'){if(!mn.classList.contains('home'))showHome();else if(inMatch)play();}return;}
@@ -1500,7 +1564,7 @@ function pkTick(dt){for(let i=BL.length-1;i>=0;i--){const b=BL[i];b.t-=dt;b.v.y-
   if(k.t<=0){scene.remove(k.m);PK.splice(i,1);continue;}
   if(!P.dead&&k.cool<=0&&Math.hypot(k.p.x-P.p.x,k.p.z-P.p.z)<55&&Math.abs(k.p.y-P.p.y)<70){near=k;if(k.type==='nade'){if((GN[k.id]||0)===0){pickNade(k);near=null;}}else if(S.load[WBY[k.id].slot]==null){pickGun(k);near=null;}}}
  NEAR=near;const h=$('pick');let radioHint='';
- if(typeof RADIO!=='undefined'&&RADIO.on&&RADIO.g&&playing&&!P.dead&&!RADIO.control){
+ if(typeof RADIO!=='undefined'&&RADIO.on&&RADIO.g&&playing&&!P.dead&&!RADIO.uiOpen){
   const dx=RADIO.p.x-cam.position.x,dy=RADIO.p.y-cam.position.y,dz=RADIO.p.z-cam.position.z,d=Math.hypot(dx,dy,dz)||1;
   const to=new THREE.Vector3(dx/d,dy/d,dz/d),f=new THREE.Vector3();cam.getWorldDirection(f);
   if(d<=RADIO_USE_R&&f.dot(to)>=.12)radioHint='Press E to use radio';
@@ -1744,9 +1808,9 @@ function mpEnter(code,cfg){if(!SB||!LOBBY_READY){mpSt('Lobby is not connected. R
  CH=SB.channel('room:'+code,{config:{broadcast:{self:false},presence:{key:ME}}});
  CH.on('presence',{event:'sync'},()=>{const st=CH.presenceState();RS=Object.keys(st).map(id=>Object.assign({id},st[id][st[id].length-1]));
   for(const p of RS){if(p.id===ME)continue;if(!RPL.has(p.id))addRemote(p);const r=RPL.get(p.id);r.n=p.name;r.team=teamFor(p);r.hp=p.hp;r.arm=p.ar;r.fr=p.k;r.j=p.j||0;r.gone=0;}for(const r of RPL.values())if(!RS.some(p=>p.id===r.id)&&!r.gone)r.gone=Date.now();
-  const h=hostOf();ISHOST=!!h&&h.id===ME;publishLobbyRoom();mpRender();
+  const h=hostOf();ISHOST=!!h&&h.id===ME;publishLobbyRoom();mpRender();if(typeof radioCheckOwner==='function')radioCheckOwner();
   if(!ONL&&RS.some(p=>p.started&&p.id!==ME))startOnline(RCFG,MYTEAM);});
- CH.on('broadcast',{event:'state'},({payload})=>{if(!payload)return;try{onState(payload.a);}catch(err){console.error('[net]',err);}(payload.e||[]).forEach(ev=>{try{onEv(ev);}catch(err){console.error('[net]',err);}});});CH.on('broadcast',{event:'start'},()=>{if(!ONL)startOnline(RCFG,MYTEAM);});CH.on('broadcast',{event:'chat'},({payload})=>{if(payload&&payload.name&&payload.text)mpChatLine(payload.name,payload.text);});CH.on('broadcast',{event:'team-chat'},({payload})=>{if(payload&&payload.id!==ME&&payload.text&&payload.team===MYTEAM){chatLine(payload.name||'Player',payload.text,'team',true);chatLine(payload.name||'Player',payload.text,'team',false);}});
+ CH.on('broadcast',{event:'state'},({payload})=>{if(!payload)return;try{onState(payload.a);}catch(err){console.error('[net]',err);}(payload.e||[]).forEach(ev=>{try{onEv(ev);}catch(err){console.error('[net]',err);}});});CH.on('broadcast',{event:'radio-state'},({payload})=>{if(typeof radioReceiveState==='function')radioReceiveState(payload);});CH.on('broadcast',{event:'radio-sync-req'},({payload})=>{if(payload&&payload.id&&payload.id!==ME&&RADIO.on&&(RADIO.syncOwner===ME||(!RADIO.syncOwner&&ISHOST)))radioBroadcastState(true,payload.id);});CH.on('broadcast',{event:'start'},()=>{if(!ONL)startOnline(RCFG,MYTEAM);});CH.on('broadcast',{event:'chat'},({payload})=>{if(payload&&payload.name&&payload.text)mpChatLine(payload.name,payload.text);});CH.on('broadcast',{event:'team-chat'},({payload})=>{if(payload&&payload.id!==ME&&payload.text&&payload.team===MYTEAM){chatLine(payload.name||'Player',payload.text,'team',true);chatLine(payload.name||'Player',payload.text,'team',false);}});
  CH.on('broadcast',{event:'map-req'},({payload})=>{if(ISHOST)mpServeMap(payload);});CH.on('broadcast',{event:'map-chunk'},({payload})=>{mapChunkIn(payload);});
  const channel=CH;channel.subscribe(SUBCB=st=>{if(CH!==channel)return;CHR=st==='SUBSCRIBED';if(!CHR){if(ROOM&&st!=='CLOSED')mpSt('Connection lost – reconnecting…');return;}mpSt('In room '+code+'.');setTimeout(()=>{if(CH!==channel||!CHR)return;if(!MYP.tset){let t=0,c=0;for(const p of RS)p.team==='T'?t++:c++;MYTEAM=(cfg.mode==='tdm'||cfg.mode==='bomb')?(t<=c?'T':'CT'):'p';MYP.team=MYTEAM;MYP.tset=1;}if(CH===channel&&CHR){channel.track(MYP);setTimeout(publishLobbyRoom,150);}},500);});
  mpSt('Connected · room '+code+'.');mpRender();}
@@ -2003,7 +2067,7 @@ function tcBuild(){const rot=document.createElement('div');rot.id='tcrotate';rot
  /* Camera look: one dedicated finger on the right part of the screen (never a button / HUD block).
     A short, still tap on that area fires one shot (like a mouse click) when "Tap screen to fire" is on. */
  const LK={id:null,x:0,y:0,x0:0,y0:0,t0:0,mv:0};
- document.addEventListener('pointerdown',e=>{if(tcEditing||!PHONE||!playing||e.pointerType!=='touch'||LK.id!==null||(typeof RADIO!=='undefined'&&RADIO.control))return;const tg=e.target;if(tg&&tg.closest&&(tg.closest('.tcb')||tg.closest('.hudp')||tg.closest('#tcbar')||tg.closest('#ingamechat')||tg.closest('#buy')))return;if(e.clientX<innerWidth*.5)return;LK.id=e.pointerId;LK.x=LK.x0=e.clientX;LK.y=LK.y0=e.clientY;LK.t0=performance.now();LK.mv=0;},{capture:true});
+ document.addEventListener('pointerdown',e=>{if(tcEditing||!PHONE||!playing||e.pointerType!=='touch'||LK.id!==null||(typeof RADIO!=='undefined'&&RADIO.uiOpen))return;const tg=e.target;if(tg&&tg.closest&&(tg.closest('.tcb')||tg.closest('.hudp')||tg.closest('#tcbar')||tg.closest('#ingamechat')||tg.closest('#buy')))return;if(e.clientX<innerWidth*.5)return;LK.id=e.pointerId;LK.x=LK.x0=e.clientX;LK.y=LK.y0=e.clientY;LK.t0=performance.now();LK.mv=0;},{capture:true});
  document.addEventListener('pointermove',e=>{if(e.pointerId!==LK.id||tcEditing)return;lookBy(e.clientX-LK.x,e.clientY-LK.y);LK.mv=Math.max(LK.mv,Math.hypot(e.clientX-LK.x0,e.clientY-LK.y0));LK.x=e.clientX;LK.y=e.clientY;},{capture:true});
  const stopLook=e=>{if(e.pointerId!==LK.id)return;const tap=e.type==='pointerup'&&false&&playing&&!tcEditing&&!buyOpen&&!igcOpen&&LK.mv<14&&performance.now()-LK.t0<300;LK.id=null;if(tap){semiLock=false;if(cs>=3&&GR[S.load[cs]]){startNadeHold(S.load[cs]);finishNadeHold();}else act('shoot',1);semiLock=false;}};
  document.addEventListener('pointerup',stopLook,{capture:true});document.addEventListener('pointercancel',stopLook,{capture:true});
@@ -2142,9 +2206,9 @@ function shadowTick(dt,now){
   if(bombMesh)markRealShadowTree(bombMesh);
  }
 }
-/* ---------- Training Range radio: physical 3D controls, sound/song playlist, no radio HUD ---------- */
-const RADIO={g:null,p:new THREE.Vector3(),list:[],i:-1,audio:null,hp:null,lp:null,gain:null,noiseG:null,on:false,loading:false,occT:0,occ:1,occTarget:1,dial:null,title:'',near:false,stat:0,buttons:[],control:false,manualPause:false,raycaster:new THREE.Raycaster(),ndc:new THREE.Vector2()};
-const RADIO_R=240,RADIO_FULL=40,RADIO_USE_R=155;
+/* ---------- Training Range radio: 3D prop + 2D buy-menu-style controller, sound/song playlist, no radio HUD ---------- */
+const RADIO={g:null,p:new THREE.Vector3(),list:[],i:-1,audio:null,hp:null,lp:null,gain:null,noiseG:null,on:false,loading:false,occT:0,occ:1,occTarget:1,dial:null,title:'',near:false,stat:0,buttons:[],uiOpen:false,uiWasPlaying:false,uiAt:0,seeking:false,manualPause:false,awaitingNext:false,syncOwner:'',syncAt:0,syncSeq:0,lastStateStamp:0,lastBroadcastWall:0,pendingState:null,pendingSeek:null,playRetryAt:0};
+const RADIO_R=330,RADIO_FULL=40,RADIO_USE_R=155;
 const radioTrainingOnly=()=>String(S.map)==='train'||S.gm.mode==='train';
 async function radioLoadList(){if(RADIO.loading||RADIO.list.length)return;RADIO.loading=true;
  const base='sound/song/';
@@ -2161,22 +2225,32 @@ function radioInit(){if(RADIO.audio)return true;try{audioOutput();const a=new Au
  src.connect(hp);hp.connect(lp);lp.connect(ws);ws.connect(g);g.connect(AC.destination);RADIO.hp=hp;RADIO.lp=lp;RADIO.gain=g;
  const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(Math.random()<.002?1:.25);
  const ns=AC.createBufferSource();ns.buffer=nb;ns.loop=true;const nf=AC.createBiquadFilter();nf.type='bandpass';nf.frequency.value=2400;nf.Q.value=.6;const ng=AC.createGain();ng.gain.value=0;ns.connect(nf);nf.connect(ng);ng.connect(AC.destination);ns.start();RADIO.noiseG=ng;
- a.addEventListener('ended',()=>radioNext());a.addEventListener('error',()=>{if(RADIO.list.length>1)setTimeout(radioNext,300);});return true;}
+ a.addEventListener('loadedmetadata',()=>{if(RADIO.pendingSeek){const q=RADIO.pendingSeek;RADIO.pendingSeek=null;radioApplySeekState(q,true);}});
+ a.addEventListener('ended',()=>{if(!ONL||RADIO.syncOwner===ME)radioNext();else RADIO.awaitingNext=true;});
+ a.addEventListener('error',()=>{if(RADIO.list.length>1&&(!ONL||RADIO.syncOwner===ME))setTimeout(()=>radioNext(),300);});return true;}
  catch(e){console.warn('[radio]',e);RADIO.audio=null;return false;}}
-function radioSetTrack(i,autoplay){const L=RADIO.list,a=RADIO.audio;if(!L.length||!a)return;RADIO.i=(i+L.length)%L.length;a.src='sound/song/'+encodeURIComponent(L[RADIO.i]);RADIO.title=L[RADIO.i].replace(/\.mp3$/i,'');RADIO.stat=performance.now()+700;RADIO.manualPause=!autoplay;if(autoplay&&RADIO.near)a.play().catch(()=>{});else a.pause();}
-function radioNext(){if(!RADIO.list.length||!RADIO.audio)return;radioSetTrack(RADIO.i+1,true);}
-function radioPrev(){const a=RADIO.audio;if(!a||!RADIO.list.length)return;if(a.currentTime>4){a.currentTime=0;RADIO.manualPause=false;if(RADIO.near&&a.paused)a.play().catch(()=>{});}else radioSetTrack(RADIO.i-1,true);}
-function radioSetVolume(v){S.radio=clamp(+v||0,0,1);const r=$('radvol'),n=$('radvoln');if(r)r.value=S.radio;if(n)n.textContent=Math.round(S.radio*100)+'%';save();}
+function radioSetTrack(i,autoplay,silent=false){const L=RADIO.list,a=RADIO.audio;if(!L.length||!a)return;RADIO.i=(i+L.length)%L.length;RADIO.awaitingNext=false;a.src='sound/song/'+encodeURIComponent(L[RADIO.i]);RADIO.title=L[RADIO.i].replace(/\.mp3$/i,'');RADIO.stat=performance.now()+700;RADIO.manualPause=!autoplay;if(autoplay){RADIO.playRetryAt=performance.now()+900;a.play().catch(()=>{});}else a.pause();if(RADIO.uiOpen){radioRenderUI();radioUIUpdate();}if(!silent)radioBroadcastState(true);}
+function radioNext(silent=false){if(!RADIO.list.length||!RADIO.audio)return;radioSetTrack(RADIO.i+1,true,silent);}
+function radioPrev(silent=false){const a=RADIO.audio;if(!a||!RADIO.list.length)return;if(a.currentTime>4){a.currentTime=0;RADIO.manualPause=false;RADIO.awaitingNext=false;if(a.paused){RADIO.playRetryAt=performance.now()+900;a.play().catch(()=>{});}if(!silent)radioBroadcastState(true);}else radioSetTrack(RADIO.i-1,true,silent);}
+function radioSetVolume(v,broadcast=true){S.radio=clamp(+v||0,0,1);const r=$('radvol'),n=$('radvoln');if(r)r.value=S.radio;if(n)n.textContent=Math.round(S.radio*100)+'%';const rv=$('radioVolRange'),rn=$('radioVolText');if(rv)rv.value=S.radio;if(rn)rn.textContent=Math.round(S.radio*100)+'%';save();if(broadcast)radioBroadcastState();}
+function radioExpectedTime(q){const base=Math.max(0,+q.time||0),age=q.paused?0:clamp((Date.now()-(+q.stamp||Date.now()))/1000,0,8);return base+age;}
+function radioApplySeekState(q,force=false){const a=RADIO.audio;if(!a||!q)return;if(a.readyState<1){RADIO.pendingSeek=q;return;}const target=radioExpectedTime(q);if(!force&&Math.abs((a.currentTime||0)-target)<1.35)return;const max=Number.isFinite(a.duration)&&a.duration>0?Math.max(0,a.duration-.05):target;try{a.currentTime=clamp(target,0,max);}catch(e){}}
+function radioApplyState(q){if(!q||!RADIO.audio||!RADIO.list.length)return;const a=RADIO.audio,file=String(q.file||'');let idx=file?RADIO.list.findIndex(n=>n.toLowerCase()===file.toLowerCase()):-1;if(file&&idx<0)return;if(idx<0)idx=clamp(Math.floor(+q.i||0),0,RADIO.list.length-1);const changed=idx!==RADIO.i||!a.src,paused=!!q.paused;RADIO.syncOwner=q.by||RADIO.syncOwner;RADIO.manualPause=paused;RADIO.awaitingNext=false;radioSetVolume(q.vol,false);if(changed)radioSetTrack(idx,!paused,true);if(paused)a.pause();else{RADIO.playRetryAt=performance.now()+900;a.play().catch(()=>{});}radioApplySeekState(q,changed);if(RADIO.uiOpen){radioRenderUI();radioUIUpdate();}}
+function radioReceiveState(q){if(!q||q.by===ME||(q.to&&q.to!==ME))return;const stamp=+q.stamp||Date.now();if(stamp<RADIO.lastStateStamp)return;RADIO.lastStateStamp=stamp;RADIO.syncOwner=q.by||'';if(!RADIO.on||!RADIO.audio||!RADIO.list.length){RADIO.pendingState=q;return;}radioApplyState(q);}
+function radioBroadcastState(force=false,to=''){if(!ONL||!CH||!CHR||!RADIO.audio)return;const now=Date.now();if(!force&&now-RADIO.lastBroadcastWall<140)return;RADIO.syncOwner=ME;RADIO.lastBroadcastWall=now;RADIO.lastStateStamp=now;const q={by:ME,to:to||'',i:RADIO.i,file:RADIO.list[RADIO.i]||'',time:Math.max(0,RADIO.audio.currentTime||0),paused:!!RADIO.manualPause,vol:S.radio===undefined?.8:S.radio,stamp:now,seq:++RADIO.syncSeq};try{CH.send({type:'broadcast',event:'radio-state',payload:q});}catch(e){}}
+function radioRequestSync(){if(!ONL||!CH||!CHR)return;try{CH.send({type:'broadcast',event:'radio-sync-req',payload:{id:ME}});}catch(e){}}
+function radioCheckOwner(){if(!ONL||!RADIO.on)return;const alive=new Set(RS.map(p=>p.id));if(RADIO.syncOwner&&alive.has(RADIO.syncOwner))return;const h=hostOf();RADIO.syncOwner=h&&h.id||ME;if(RADIO.syncOwner===ME)radioBroadcastState(true);}
 function radioButtonAction(action){const a=RADIO.audio;if(!a)return;
  switch(action){
-  case'prev':radioPrev();break;
+  case'prev':radioPrev(true);break;
   case'back':if(a.src)a.currentTime=Math.max(0,(a.currentTime||0)-10);break;
-  case'toggle':if(a.paused){if(!a.src&&RADIO.list.length)radioSetTrack(RADIO.i<0?0:RADIO.i,false);RADIO.manualPause=false;a.play().catch(()=>{});}else{RADIO.manualPause=true;a.pause();}break;
+  case'toggle':if(RADIO.manualPause){if(!a.src&&RADIO.list.length)radioSetTrack(RADIO.i<0?0:RADIO.i,false,true);RADIO.manualPause=false;RADIO.awaitingNext=false;RADIO.playRetryAt=performance.now()+900;a.play().catch(()=>{});}else{RADIO.manualPause=true;a.pause();}break;
   case'forward':if(a.src){const t=(a.currentTime||0)+10;a.currentTime=Number.isFinite(a.duration)?Math.min(Math.max(0,a.duration-.05),t):t;}break;
-  case'next':radioNext();break;
-  case'vdown':radioSetVolume((S.radio===undefined?.8:S.radio)-.05);break;
-  case'vup':radioSetVolume((S.radio===undefined?.8:S.radio)+.05);break;
+  case'next':radioNext(true);break;
+  case'vdown':radioSetVolume((S.radio===undefined?.8:S.radio)-.05,false);break;
+  case'vup':radioSetVolume((S.radio===undefined?.8:S.radio)+.05,false);break;
  }
+ radioBroadcastState(true);radioUIUpdate();
 }
 function mkRadioMesh(){const g=new THREE.Group(),B=(w,h,d,c,x,y,z)=>{const m=mk(new THREE.BoxGeometry(w,h,d),c,x,y,z);g.add(m);return m;};RADIO.buttons=[];
  B(36,18,28,0x4a3826,0,9,0);B(30,16,14,0x7a5232,0,26,0);B(31,1.2,15,0x5a3b22,0,34.4,0);
@@ -2195,33 +2269,58 @@ function mkRadioMesh(){const g=new THREE.Group(),B=(w,h,d,c,x,y,z)=>{const m=mk(
  acts.forEach((a,i)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(3.7,3.3,1.8),new THREE.MeshLambertMaterial({color:a==='toggle'?0x9b7135:0x8a8063,emissive:a==='toggle'?0x251600:0x080706}));b.position.set(-15+i*5,9.2,14.8);b.userData.radioAction=a;g.add(b);RADIO.buttons.push(b);});
  return g;}
 function radioPlace(){radioRemove();if(!world||!radioTrainingOnly())return;
- const dist=105,x=P.p.x-Math.sin(yaw)*dist,z=P.p.z-Math.cos(yaw)*dist;let fy=P.p.y;
- try{const hk=world.small?'n':true,tr=world.trace(x,P.p.y+160,z,x,P.p.y-500,z,hk);if(!tr.all&&tr.f<1&&tr.n&&tr.n[1]>.7&&world.free(x,tr.y+1,z,false))fy=tr.y;}catch(e){}
- const g=mkRadioMesh();g.scale.setScalar(1.2);g.position.set(x,fy,z);g.rotation.y=yaw;scene.add(g);RADIO.g=g;RADIO.p.set(x,fy+25,z);markRealShadowTree(g);}
-function radioRemove(){if(RADIO.g){scene.remove(RADIO.g);RADIO.g=null;}RADIO.dial=null;RADIO.buttons=[];RADIO.control=false;}
-function radioUse(){if(RADIO.control){RADIO.control=false;return true;}if(!RADIO.on||!RADIO.g||!playing||P.dead)return false;
+ // In multiplayer every client derives the same radio location from the map's first spawn.
+ const base=ONL&&world.spawns&&world.spawns.length?world.spawns[0]:(world.spawn||P.p),ry=ONL?(base.yaw||0):yaw,dist=105,x=base.x-Math.sin(ry)*dist,z=base.z-Math.cos(ry)*dist;let fy=base.y===undefined?P.p.y:base.y;
+ try{const hk=world.small?'n':true,tr=world.trace(x,fy+160,z,x,fy-500,z,hk);if(!tr.all&&tr.f<1&&tr.n&&tr.n[1]>.7&&world.free(x,tr.y+1,z,false))fy=tr.y;}catch(e){}
+ const g=mkRadioMesh();g.scale.setScalar(1.2);g.position.set(x,fy,z);g.rotation.y=ry;scene.add(g);RADIO.g=g;RADIO.p.set(x,fy+25,z);markRealShadowTree(g);}
+function radioRemove(){if(RADIO.g){scene.remove(RADIO.g);RADIO.g=null;}RADIO.dial=null;RADIO.buttons=[];}
+function radioUse(){if(RADIO.uiOpen){radioCloseUI();return true;}if(!RADIO.on||!RADIO.g||!playing||P.dead||!radioTrainingOnly())return false;
  const d=Math.hypot(P.p.x-RADIO.p.x,P.p.y-RADIO.p.y,P.p.z-RADIO.p.z);if(d>RADIO_USE_R)return false;
  const to=new THREE.Vector3(RADIO.p.x-cam.position.x,RADIO.p.y-cam.position.y,RADIO.p.z-cam.position.z).normalize(),f=new THREE.Vector3();cam.getWorldDirection(f);if(f.dot(to)<.12)return false;
- RADIO.control=true;return true;}
-function radioRaycastPress(e){const rect=cv.getBoundingClientRect();if(!rect.width||!rect.height)return;
- let x=rect.left+rect.width/2,y=rect.top+rect.height/2;
- if(!(locked&&document.pointerLockElement===cv)&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){x=e.clientX;y=e.clientY;}
- RADIO.ndc.set(((x-rect.left)/rect.width)*2-1,-((y-rect.top)/rect.height)*2+1);RADIO.raycaster.setFromCamera(RADIO.ndc,cam);
- const hit=RADIO.raycaster.intersectObjects(RADIO.buttons,false)[0];if(hit)radioButtonAction(hit.object.userData.radioAction);}
-// E opens/closes the physical controls. While open, taps/clicks are consumed by the radio and cannot fire a weapon.
-document.addEventListener('pointerdown',e=>{if(!RADIO.control||e.pointerType==='mouse')return;const t=e.target&&e.target.closest?e.target.closest('.tcb'):null;if(t&&t.dataset.id==='use')return;e.preventDefault();e.stopImmediatePropagation();if(e.button===0)radioRaycastPress(e);},{capture:true});
-document.addEventListener('mousedown',e=>{if(!RADIO.control)return;e.preventDefault();e.stopImmediatePropagation();if(e.button===0)radioRaycastPress(e);},{capture:true});
-async function radioStart(){radioStop();if(!inMatch||!world||!radioTrainingOnly())return;try{radioPlace();await radioLoadList();if(!RADIO.g||!radioInit())return;if(RADIO.list.length&&RADIO.i<0)radioSetTrack(0,false);RADIO.manualPause=false;RADIO.on=true;}catch(e){console.warn('[radio]',e);}}
-function radioStop(){RADIO.on=false;RADIO.near=false;RADIO.manualPause=true;RADIO.control=false;if(RADIO.audio&&!RADIO.audio.paused)RADIO.audio.pause();if(RADIO.gain&&AC)RADIO.gain.gain.value=0;radioRemove();}
-function radioTick(dt,now){if(!RADIO.on||!RADIO.g||!RADIO.audio)return;const a=RADIO.audio,vol=S.radio===undefined?.8:S.radio,active=playing&&inMatch&&!document.hidden,dx=cam.position.x-RADIO.p.x,dy=cam.position.y-RADIO.p.y,dz=cam.position.z-RADIO.p.z,d=Math.hypot(dx,dy,dz);
- const near=active&&vol>0&&d<RADIO_R;RADIO.near=near;if(RADIO.control&&d>RADIO_USE_R*1.35)RADIO.control=false;
- if(near&&a.paused&&a.src&&!RADIO.manualPause)a.play().catch(()=>{});else if(!near&&!a.paused&&(d>RADIO_R*1.4||!active||vol<=0))a.pause();
+ radioOpenUI();return true;}
+function radioOpenUI(){if(RADIO.uiOpen||!RADIO.on||!inMatch||!playing)return false;
+ RADIO.uiWasPlaying=playing;RADIO.uiOpen=true;RADIO.seeking=false;playing=false;mh=false;mh2=false;locked=false;for(const k in K)K[k]=false;
+ try{if(document.pointerLockElement)document.exitPointerLock();}catch(e){}
+ const el=$('radioUI');if(el){el.style.display='flex';el.setAttribute('aria-hidden','false');}
+ const hint=$('pick'),lock=$('lockhint');if(hint)hint.style.display='none';if(lock)lock.style.display='none';
+ radioRenderUI();radioUIUpdate();try{if(AC&&AC.state==='suspended')AC.resume();if(!RADIO.manualPause&&RADIO.audio){RADIO.playRetryAt=performance.now()+900;RADIO.audio.play().then(()=>{if(ONL)radioBroadcastState(true);}).catch(()=>{});}}catch(e){}return true;}
+function radioCloseUI(){if(!RADIO.uiOpen)return;RADIO.uiOpen=false;RADIO.seeking=false;const el=$('radioUI');if(el){el.style.display='none';el.setAttribute('aria-hidden','true');}
+ const resume=RADIO.uiWasPlaying;RADIO.uiWasPlaying=false;if(resume&&inMatch&&!P.dead&&!matchEnding)play();}
+function radioFormatTime(sec){if(!Number.isFinite(sec)||sec<0)return '--:--';sec=Math.floor(sec);return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');}
+function radioRenderUI(){const list=$('radioTracks'),head=$('radioPlaylistTitle');if(!list)return;
+ if(head)head.textContent='PLAYLIST · '+RADIO.list.length+' TRACKS';
+ if(!RADIO.list.length){list.innerHTML='<div class="radio-empty">No MP3 songs found in <b>sound/song/</b>.<br>Place your MP3 files there or add an index.json playlist.</div>';return;}
+ list.innerHTML=RADIO.list.map((name,i)=>'<button type="button" class="radio-track-row'+(i===RADIO.i?' active':'')+'" data-radio-track="'+i+'"><span class="radio-track-num">'+String(i+1).padStart(2,'0')+'</span><span class="radio-track-title">'+esc(name.replace(/\.mp3$/i,''))+'</span><span class="radio-track-state">'+(i===RADIO.i?(!RADIO.manualPause?'PLAYING':'SELECTED'):'')+'</span></button>').join('');}
+function radioUIUpdate(){if(!RADIO.uiOpen)return;const a=RADIO.audio,name=$('radioTrackName'),status=$('radioStatus'),elapsed=$('radioElapsed'),duration=$('radioDuration'),seek=$('radioSeek'),vol=$('radioVolRange'),voltxt=$('radioVolText'),pb=$('radioPlayBtn');
+ if(name)name.textContent=RADIO.title||'No track selected';if(status)status.textContent=RADIO.manualPause?'PAUSED':'PLAYING';
+ if(elapsed)elapsed.textContent=radioFormatTime(a&&a.currentTime||0);if(duration)duration.textContent=radioFormatTime(a&&a.duration);
+ if(seek&&!RADIO.seeking){const dur=a&&Number.isFinite(a.duration)&&a.duration>0?a.duration:100;seek.max=dur;seek.value=a&&a.currentTime||0;seek.disabled=!(a&&a.src&&Number.isFinite(a.duration));}
+ const v=S.radio===undefined?.8:S.radio;if(vol)vol.value=v;if(voltxt)voltxt.textContent=Math.round(v*100)+'%';if(pb)pb.textContent=RADIO.manualPause?'▶ PLAY':'❚❚ PAUSE';
+ const rows=$('radioTracks');if(rows)rows.querySelectorAll('[data-radio-track]').forEach(b=>{const active=+b.dataset.radioTrack===RADIO.i;b.classList.toggle('active',active);const st=b.querySelector('.radio-track-state');if(st)st.textContent=active?(!RADIO.manualPause?'PLAYING':'SELECTED'):'';});}
+$('radioCloseBtn').onclick=radioCloseUI;
+$('radioUI').addEventListener('click',e=>{if(e.target===$('radioUI'))radioCloseUI();const b=e.target.closest('[data-radio-act]');if(b){e.preventDefault();radioButtonAction(b.dataset.radioAct);}});
+$('radioTracks').addEventListener('click',e=>{const b=e.target.closest('[data-radio-track]');if(!b)return;radioSetTrack(+b.dataset.radioTrack,true);radioRenderUI();radioUIUpdate();});
+$('radioVolRange').addEventListener('input',e=>radioSetVolume(e.target.value));
+$('radioSeek').addEventListener('input',e=>{const a=RADIO.audio;if(!a||!Number.isFinite(a.duration))return;RADIO.seeking=true;a.currentTime=clamp(+e.target.value,0,a.duration);const t=$('radioElapsed');if(t)t.textContent=radioFormatTime(a.currentTime);});
+$('radioSeek').addEventListener('change',()=>{RADIO.seeking=false;radioBroadcastState(true);radioUIUpdate();});
+async function radioStart(){radioStop();if(!inMatch||!world||!radioTrainingOnly())return;try{RADIO.i=-1;RADIO.title='';RADIO.lastStateStamp=0;RADIO.pendingState=null;RADIO.pendingSeek=null;RADIO.syncSeq=0;RADIO.syncAt=performance.now()+1200;RADIO.syncOwner='';radioPlace();await radioLoadList();if(!RADIO.g||!radioInit())return;RADIO.on=true;
+ if(ONL&&CH&&CHR){const h=hostOf();RADIO.syncOwner=h&&h.id||ME;if(RADIO.syncOwner===ME){if(RADIO.list.length){radioSetTrack(0,true,true);try{RADIO.audio.currentTime=0;}catch(e){}RADIO.manualPause=false;}radioBroadcastState(true);}else{if(RADIO.list.length)radioSetTrack(0,false,true);RADIO.manualPause=true;}}
+ else{if(RADIO.list.length)radioSetTrack(0,true,true);RADIO.manualPause=false;}
+ if(RADIO.pendingState){const q=RADIO.pendingState;RADIO.pendingState=null;radioReceiveState(q);}if(ONL)radioRequestSync();
+ }catch(e){console.warn('[radio]',e);}}
+function radioStop(){RADIO.on=false;RADIO.near=false;RADIO.manualPause=true;RADIO.awaitingNext=false;RADIO.syncOwner='';RADIO.pendingState=null;RADIO.pendingSeek=null;if(RADIO.audio&&!RADIO.audio.paused)RADIO.audio.pause();if(RADIO.gain&&AC)RADIO.gain.gain.value=0;RADIO.uiOpen=false;RADIO.uiWasPlaying=false;const ui=$('radioUI');if(ui){ui.style.display='none';ui.setAttribute('aria-hidden','true');}radioRemove();}
+function radioTick(dt,now){if(!RADIO.on||!RADIO.g||!RADIO.audio)return;const a=RADIO.audio,vol=S.radio===undefined?.8:S.radio,active=inMatch&&!document.hidden,dx=cam.position.x-RADIO.p.x,dy=cam.position.y-RADIO.p.y,dz=cam.position.z-RADIO.p.z,d=Math.hypot(dx,dy,dz);
+ const near=active&&vol>0&&d<RADIO_R;RADIO.near=near;
+ // Keep a silent local timeline running even when this listener is outside 330 units.
+ if(active&&!RADIO.manualPause&&!RADIO.awaitingNext&&a.src&&a.paused&&now>=RADIO.playRetryAt){RADIO.playRetryAt=now+1000;a.play().catch(()=>{});}else if((!active||RADIO.manualPause)&&!a.paused)a.pause();
  if(now>RADIO.occT){RADIO.occT=now+250;if(near){const L=d||1,t=wallT({x:RADIO.p.x,y:RADIO.p.y,z:RADIO.p.z},{x:dx/L,y:dy/L,z:dz/L},L);RADIO.occTarget=t<L-10?.3:1;}}
  RADIO.occ+=(RADIO.occTarget-RADIO.occ)*Math.min(1,dt*6);
  const k=near?Math.pow(clamp((RADIO_R-d)/(RADIO_R-RADIO_FULL),0,1),1.6)*RADIO.occ*vol:0;
  if(RADIO.gain&&AC){const T=AC.currentTime;RADIO.gain.gain.setTargetAtTime(k,T,.08);RADIO.lp.frequency.setTargetAtTime((900+2300*clamp(1-d/RADIO_R,0,1))*(.45+.55*RADIO.occ),T,.1);RADIO.noiseG.gain.setTargetAtTime(k*.035+(near&&now<RADIO.stat?.12*vol:0),T,.05);}
- if(RADIO.dial){const on=near&&!a.paused;RADIO.dial.material.color.setRGB(on?1:.35,on?.65+.2*Math.sin(now/200):.22,on?.18:.05);}
- if(RADIO.buttons[2])RADIO.buttons[2].material.color.set(RADIO.audio&&!RADIO.audio.paused?0xb88a3d:0x756b54);
+ if(RADIO.dial){const on=near&&!RADIO.manualPause;RADIO.dial.material.color.setRGB(on?1:.35,on?.65+.2*Math.sin(now/200):.22,on?.18:.05);}
+ if(RADIO.buttons[2])RADIO.buttons[2].material.color.set(!RADIO.manualPause?0xb88a3d:0x756b54);
+ if(ONL&&CH&&CHR&&RADIO.syncOwner===ME&&now>=RADIO.syncAt){RADIO.syncAt=now+1200;radioBroadcastState(true);}
+ if(RADIO.uiOpen&&now>=RADIO.uiAt){RADIO.uiAt=now+120;radioUIUpdate();}
 }
 /* ---------- Footsteps (CS 1.6 files: player/pl_step1-4, pl_dirt1-4, pl_metal1-4, pl_tile1-5, pl_slosh1-4) ---------- */
 const STEPS={step:4,dirt:4,metal:4,tile:5,slosh:4},STEP_KEYS=['step','dirt','metal','tile','slosh'],STEP_NAMES=[];
@@ -2268,7 +2367,7 @@ function tick(now){requestAnimationFrame(tick);if(typeof tcSync==='function')tcS
  adaptTick((now-last)/1000,now);const dt=Math.min(0.1,(now-last)/1000);last=now;
  fpsN++;if(now-fpsT>=500){$('fps').textContent=Math.round(fpsN*1000/(now-fpsT))+' fps';fpsN=0;fpsT=now;}
  {const nm=$('nomodel'),show=playing&&!third&&!vm&&!zoomFov;if(show){const w=WBY[S.load[cs]];nm.textContent=S.load[cs]==null?'Empty slot · pick up a weapon':'No model for '+(w?w.name:['Primary','Secondary','Knife','','','','C4'][cs])+' · add its .mdl in the Models tab or buy menu (B)';}nm.style.display=show?'block':'none';}
- $('lockhint').style.display=(playing&&!locked&&!buyOpen)?'block':'none';
+ $('lockhint').style.display=(playing&&!locked&&!buyOpen&&!(typeof RADIO!=='undefined'&&RADIO.uiOpen))?'block':'none';
  if((playing||inMatch)&&world){if(!P.dead&&!(BM.on&&BM.ph==='freeze')){acc+=dt;while(acc>=0.01){step(0.01);acc-=0.01;}}dmTick(dt,now);}hudPhone();
  const p=P.p,sp=Math.hypot(P.v.x,P.v.z);
  P.eye+=((P.duck?30:64)-P.eye)*Math.min(1,dt*14);if(S.jumpBob!==false){if(!P.g)jumpPhase=Math.min(Math.PI,jumpPhase+dt*5.2);else jumpPhase=0;}else jumpPhase=0;const jumpTarget=S.jumpBob!==false&&!P.g?Math.sin(jumpPhase)*3.8:0;jumpOffsetNow+=(jumpTarget-jumpOffsetNow)*Math.min(1,dt*12);cam.position.set(p.x,p.y+P.eye+jumpOffsetNow,p.z);cam.rotation.set(pitch+punch*DG,yaw+punchY*DG,0);
