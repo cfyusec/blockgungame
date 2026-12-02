@@ -198,7 +198,7 @@ body.spec #touch{pointer-events:none}body.spec #touch .tcb:not([data-id="menu"])
 <label><span>Hand</span><select id="hand"><option value="R">Right</option><option value="L">Left</option></select></label>
 <label><span>Sensitivity</span><input type="range" id="sens" min="0.5" max="6" step="0.1"></label>
 <label><span>Sound volume</span><input type="range" id="volume" min="0" max="1" step="0.01"><b id="volpct">100%</b></label>
-<label><span>Radio volume</span><input type="range" id="radvol" min="0" max="1" step="0.05"><b id="radvoln"></b></label>
+<label><span>Music volume</span><input type="range" id="radvol" min="0" max="1" step="0.05"><b id="radvoln"></b></label>
 <label style="display:none"><span>FOV</span><input type="range" id="fov" min="60" max="110" step="1"></label>
 <label><span>FOV</span><b>70 (locked)</b></label>
 <label><input type="checkbox" id="auto"> Auto-jump while holding Space</label>
@@ -241,12 +241,15 @@ body.spec #touch{pointer-events:none}body.spec #touch .tcb:not([data-id="menu"])
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-/* Shadows fade out smoothly towards the edge of the shadow distance (crisp near the player, fainter far away): patched into three's shadow mask. */
-(function(){const c=THREE.ShaderChunk,k='shadowmap_pars_fragment',t=c[k];if(!t)return;
- const re=/shadow\s*\*=\s*receiveShadow\s*\?\s*getShadow\([^;]*?vDirectionalShadowCoord\[\s*i\s*\]\s*\)\s*:\s*1\.0\s*;/;
+/* Distance-softened shadows. The light accumulation statement is in shadowmap_fragment,
+   not shadowmap_pars_fragment; use the actual Three.js r128 chunk and fail silently to
+   the renderer's PCFSoftShadowMap fallback if a future Three.js version changes it. */
+(function(){
+ const c=THREE.ShaderChunk,k='shadowmap_fragment',t=c[k];if(!t)return;
+ const re=/shadow\s*\*=\s*receiveShadow\s*\?\s*getShadow\([\s\S]*?vDirectionalShadowCoord\[\s*i\s*\]\s*\)\s*:\s*1\.0\s*;/;
  const R_='length( vDirectionalShadowCoord[ i ].xy / vDirectionalShadowCoord[ i ].w * 2.0 - 1.0 )';
- if(re.test(t))c[k]=t.replace(re,m=>m.replace('directionalLight.shadowRadius','directionalLight.shadowRadius * ( 1.0 + 6.0 * smoothstep( 0.08, 0.9, '+R_+' ) )')+'\n shadow = mix( 1.0, shadow, 1.0 - 0.55 * smoothstep( 0.7, 1.0, '+R_+' ) );');
- else console.warn('[shadow blur] shader chunk pattern not found');})();
+ if(re.test(t))c[k]=t.replace(re,m=>m.replace(/\bshadowRadius\b/,'shadowRadius * ( 1.0 + 6.0 * smoothstep( 0.08, 0.9, '+R_+' ) )')+'\n shadow = mix( 1.0, shadow, 1.0 - 0.55 * smoothstep( 0.7, 1.0, '+R_+' ) );');
+})();
 const $=i=>document.getElementById(i),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const HUD_OLD=false; /* the old #dm/#bars/#money/#hud blocks are permanently hidden by CSS, so they are no longer updated */
@@ -1486,7 +1489,7 @@ function pickNade(k){GN[k.id]=(GN[k.id]||0)+1;scene.remove(k.m);PK.splice(PK.ind
 function clearPK(){PK.forEach(k=>scene.remove(k.m));PK.length=0;BL.forEach(b=>scene.remove(b.m));BL.length=0;SPL.forEach(o=>scene.remove(o.m));SPL.length=0;decalClear();NEAR=null;}
 function pickGun(k){const slot=WBY[k.id].slot,old=S.load[slot];if(old&&W[old])netDrop(old,{x:P.p.x,y:P.p.y+10,z:P.p.z},{x:0,y:100,z:0},AM[old],2);
  S.load[slot]=k.id;AM[k.id]=k.ammo||{m:W[k.id].mag,r:W[k.id].res};slots[slot]=buildWeapon(k.id);scene.remove(k.m);PK.splice(PK.indexOf(k),1);if(ONL&&k.uid)evSend({t:'u',uid:k.uid});equip(slot);flash('Picked up '+WBY[k.id].name);}
-function usePickup(){if(BM.on&&bombPickup())return true;if(NEAR&&!P.dead&&PK.includes(NEAR)){if(NEAR.type==='nade')pickNade(NEAR);else pickGun(NEAR);NEAR=null;return true;}return false;}
+function usePickup(){if(radioUse())return true;if(BM.on&&bombPickup())return true;if(NEAR&&!P.dead&&PK.includes(NEAR)){if(NEAR.type==='nade')pickNade(NEAR);else pickGun(NEAR);NEAR=null;return true;}return false;}
 function dropGun(){if(P.dead||cs>1)return;const id=S.load[cs];if(!id||!W[id]||!W[id].mag)return;const cp=Math.cos(pitch),d={x:-Math.sin(yaw)*cp,y:Math.sin(pitch),z:-Math.cos(yaw)*cp},
  k=netDrop(id,{x:P.p.x+d.x*30,y:P.p.y+P.eye-10,z:P.p.z+d.z*30},{x:d.x*260+P.v.x*.5,y:d.y*200+60,z:d.z*260+P.v.z*.5},AM[id]);k.cool=1.5;S.load[cs]=null;slots[cs]=null;setZoom(0);equip(2);flash('Dropped '+WBY[id].name);}
 function pkTick(dt){for(let i=BL.length-1;i>=0;i--){const b=BL[i];b.t-=dt;b.v.y-=700*dt;b.m.position.addScaledVector(b.v,dt);const q=b.m.position;if(b.v.y<0){const tr=world.trace(q.x,q.y+4,q.z,q.x,q.y-6,q.z);if(!tr.all&&tr.f<1&&tr.n&&tr.n[1]>.6){splat(q.x,tr.y,q.z);scene.remove(b.m);BL.splice(i,1);continue;}}if(b.t<=0){scene.remove(b.m);BL.splice(i,1);}}
@@ -1496,7 +1499,15 @@ function pkTick(dt){for(let i=BL.length-1;i>=0;i--){const b=BL[i];b.t-=dt;b.v.y-
    if(tr.f<1&&tr.n){if(tr.n[1]>.7){k.rest=true;p.set(tr.x,tr.y,tr.z);}else{v.x*=-.3;v.z*=-.3;p.set(tr.x+tr.n[0]*.1,tr.y,tr.z+tr.n[2]*.1);}}else if(!tr.all)p.set(tr.x,tr.y,tr.z);k.m.position.copy(p);}
   if(k.t<=0){scene.remove(k.m);PK.splice(i,1);continue;}
   if(!P.dead&&k.cool<=0&&Math.hypot(k.p.x-P.p.x,k.p.z-P.p.z)<55&&Math.abs(k.p.y-P.p.y)<70){near=k;if(k.type==='nade'){if((GN[k.id]||0)===0){pickNade(k);near=null;}}else if(S.load[WBY[k.id].slot]==null){pickGun(k);near=null;}}}
- NEAR=near;const h=$('pick');h.style.display=near?'block':'none';if(near)h.textContent='Press E to pick up '+WBY[near.id].name+(near.type==='nade'?' ×1':'');}
+ NEAR=near;const h=$('pick');let radioHint='';
+ if(typeof RADIO!=='undefined'&&RADIO.on&&RADIO.g&&playing&&!P.dead&&!RADIO.control){
+  const dx=RADIO.p.x-cam.position.x,dy=RADIO.p.y-cam.position.y,dz=RADIO.p.z-cam.position.z,d=Math.hypot(dx,dy,dz)||1;
+  const to=new THREE.Vector3(dx/d,dy/d,dz/d),f=new THREE.Vector3();cam.getWorldDirection(f);
+  if(d<=RADIO_USE_R&&f.dot(to)>=.12)radioHint='Press E to use radio';
+ }
+ h.style.display=(near||radioHint)?'block':'none';
+ if(near)h.textContent='Press E to pick up '+WBY[near.id].name+(near.type==='nade'?' ×1':'');else if(radioHint)h.textContent=radioHint;
+}
 function applyCross(){const x=S.xh,c=$('cross'),g=+x.gap,L=+x.size,T=+x.thick;c.style.setProperty('--xc',x.color);let h='';
  if(x.style==='dot')h='<i class="xb" style="left:'+(-T)+'px;top:'+(-T)+'px;width:'+T*2+'px;height:'+T*2+'px;border-radius:50%"></i>';
  else if(x.style==='circle')h='<i class="xr" style="left:'+(-L)+'px;top:'+(-L)+'px;width:'+L*2+'px;height:'+L*2+'px;border-color:'+x.color+'"></i><i class="xb" style="left:-1px;top:-1px;width:2px;height:2px"></i>';
@@ -1992,7 +2003,7 @@ function tcBuild(){const rot=document.createElement('div');rot.id='tcrotate';rot
  /* Camera look: one dedicated finger on the right part of the screen (never a button / HUD block).
     A short, still tap on that area fires one shot (like a mouse click) when "Tap screen to fire" is on. */
  const LK={id:null,x:0,y:0,x0:0,y0:0,t0:0,mv:0};
- document.addEventListener('pointerdown',e=>{if(tcEditing||!PHONE||!playing||e.pointerType!=='touch'||LK.id!==null)return;const tg=e.target;if(tg&&tg.closest&&(tg.closest('.tcb')||tg.closest('.hudp')||tg.closest('#tcbar')||tg.closest('#ingamechat')||tg.closest('#buy')))return;if(e.clientX<innerWidth*.5)return;LK.id=e.pointerId;LK.x=LK.x0=e.clientX;LK.y=LK.y0=e.clientY;LK.t0=performance.now();LK.mv=0;},{capture:true});
+ document.addEventListener('pointerdown',e=>{if(tcEditing||!PHONE||!playing||e.pointerType!=='touch'||LK.id!==null||(typeof RADIO!=='undefined'&&RADIO.control))return;const tg=e.target;if(tg&&tg.closest&&(tg.closest('.tcb')||tg.closest('.hudp')||tg.closest('#tcbar')||tg.closest('#ingamechat')||tg.closest('#buy')))return;if(e.clientX<innerWidth*.5)return;LK.id=e.pointerId;LK.x=LK.x0=e.clientX;LK.y=LK.y0=e.clientY;LK.t0=performance.now();LK.mv=0;},{capture:true});
  document.addEventListener('pointermove',e=>{if(e.pointerId!==LK.id||tcEditing)return;lookBy(e.clientX-LK.x,e.clientY-LK.y);LK.mv=Math.max(LK.mv,Math.hypot(e.clientX-LK.x0,e.clientY-LK.y0));LK.x=e.clientX;LK.y=e.clientY;},{capture:true});
  const stopLook=e=>{if(e.pointerId!==LK.id)return;const tap=e.type==='pointerup'&&false&&playing&&!tcEditing&&!buyOpen&&!igcOpen&&LK.mv<14&&performance.now()-LK.t0<300;LK.id=null;if(tap){semiLock=false;if(cs>=3&&GR[S.load[cs]]){startNadeHold(S.load[cs]);finishNadeHold();}else act('shoot',1);semiLock=false;}};
  document.addEventListener('pointerup',stopLook,{capture:true});document.addEventListener('pointercancel',stopLook,{capture:true});
@@ -2131,26 +2142,43 @@ function shadowTick(dt,now){
   if(bombMesh)markRealShadowTree(bombMesh);
  }
 }
-/* ---------- Old-fashioned radio: plays music/*.mp3 one after another (looping the list). Audible within RADIO_R units, louder the closer you are ---------- */
-const RADIO={g:null,p:new THREE.Vector3(),list:[],i:-1,audio:null,hp:null,lp:null,gain:null,noiseG:null,on:false,loading:false,occT:0,occ:1,occTarget:1,dial:null,title:'',shown:'',near:false,stat:0};
-const RADIO_R=240,RADIO_FULL=40;
+/* ---------- Training Range radio: physical 3D controls, sound/song playlist, no radio HUD ---------- */
+const RADIO={g:null,p:new THREE.Vector3(),list:[],i:-1,audio:null,hp:null,lp:null,gain:null,noiseG:null,on:false,loading:false,occT:0,occ:1,occTarget:1,dial:null,title:'',near:false,stat:0,buttons:[],control:false,manualPause:false,raycaster:new THREE.Raycaster(),ndc:new THREE.Vector2()};
+const RADIO_R=240,RADIO_FULL=40,RADIO_USE_R=155;
+const radioTrainingOnly=()=>String(S.map)==='train'||S.gm.mode==='train';
 async function radioLoadList(){if(RADIO.loading||RADIO.list.length)return;RADIO.loading=true;
+ const base='sound/song/';
  try{const idx=[],oth=[],J=u=>fetch(u,{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject());
-  try{const j=await J('music/index.json');idx.push(...(Array.isArray(j)?j:j.files||j.songs||[]).map(x=>typeof x==='string'?x:x&&x.file).filter(Boolean));}catch(e){}
-  try{const t=await fetch('music/',{cache:'no-cache'}).then(r=>r.ok?r.text():'');oth.push(...[...t.matchAll(/href="([^"?#]+\.mp3)"/gi)].map(m=>decodeURIComponent(m[1]).split('/').pop()));}catch(e){}
-  if(/\.github\.io$/i.test(location.hostname)){try{let repo=location.pathname.split('/')[1]||'';if(!repo||/\./.test(repo))repo=location.hostname;const j=await J('https://api.github.com/repos/'+location.hostname.split('.')[0]+'/'+repo+'/contents/music');oth.push(...j.filter(x=>x.type==='file'&&/\.mp3$/i.test(x.name)).map(x=>x.name));}catch(e){}}
-  const seen=new Set(idx);RADIO.list=[...idx,...[...new Set(oth)].filter(f=>!seen.has(f)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))].filter(f=>/\.mp3$/i.test(f));}
+  const clean=v=>{let n=String(v||'').split(/[?#]/)[0].split('/').pop();try{n=decodeURIComponent(n);}catch(e){}return n;};
+  try{const j=await J(base+'index.json');idx.push(...(Array.isArray(j)?j:j.files||j.songs||[]).map(x=>clean(typeof x==='string'?x:x&&x.file)).filter(x=>/\.mp3$/i.test(x)));}catch(e){}
+  try{const t=await fetch(base,{cache:'no-cache'}).then(r=>r.ok?r.text():'');oth.push(...[...t.matchAll(/href=["']([^"'?#]+\.mp3)(?:[?#][^"']*)?["']/gi)].map(m=>clean(m[1])).filter(Boolean));}catch(e){}
+  if(/\.github\.io$/i.test(location.hostname)){try{let repo=location.pathname.split('/')[1]||'';if(!repo||/\./.test(repo))repo=location.hostname;const j=await J('https://api.github.com/repos/'+location.hostname.split('.')[0]+'/'+repo+'/contents/sound/song');oth.push(...j.filter(x=>x.type==='file'&&/\.mp3$/i.test(x.name)).map(x=>clean(x.name)));}catch(e){}}
+  const seen=new Set(idx.map(x=>x.toLowerCase()));RADIO.list=[...idx,...[...new Set(oth)].filter(f=>!seen.has(f.toLowerCase())).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).filter(f=>{const k=f.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;})].filter(f=>/\.mp3$/i.test(f));}
  finally{RADIO.loading=false;}}
 function radioInit(){if(RADIO.audio)return true;try{audioOutput();const a=new Audio();a.preload='auto';a.crossOrigin='anonymous';RADIO.audio=a;
  const src=AC.createMediaElementSource(a),hp=AC.createBiquadFilter(),lp=AC.createBiquadFilter(),ws=AC.createWaveShaper(),g=AC.createGain();hp.type='highpass';hp.frequency.value=380;lp.type='lowpass';lp.frequency.value=3200;
  const cur=new Float32Array(256);for(let i=0;i<256;i++)cur[i]=Math.tanh((i/128-1)*2.2);ws.curve=cur;g.gain.value=0;
- src.connect(hp);hp.connect(lp);lp.connect(ws);ws.connect(g);g.connect(audioOutput());RADIO.hp=hp;RADIO.lp=lp;RADIO.gain=g;
+ src.connect(hp);hp.connect(lp);lp.connect(ws);ws.connect(g);g.connect(AC.destination);RADIO.hp=hp;RADIO.lp=lp;RADIO.gain=g;
  const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(Math.random()<.002?1:.25);
- const ns=AC.createBufferSource();ns.buffer=nb;ns.loop=true;const nf=AC.createBiquadFilter();nf.type='bandpass';nf.frequency.value=2400;nf.Q.value=.6;const ng=AC.createGain();ng.gain.value=0;ns.connect(nf);nf.connect(ng);ng.connect(audioOutput());ns.start();RADIO.noiseG=ng;
+ const ns=AC.createBufferSource();ns.buffer=nb;ns.loop=true;const nf=AC.createBiquadFilter();nf.type='bandpass';nf.frequency.value=2400;nf.Q.value=.6;const ng=AC.createGain();ng.gain.value=0;ns.connect(nf);nf.connect(ng);ng.connect(AC.destination);ns.start();RADIO.noiseG=ng;
  a.addEventListener('ended',()=>radioNext());a.addEventListener('error',()=>{if(RADIO.list.length>1)setTimeout(radioNext,300);});return true;}
  catch(e){console.warn('[radio]',e);RADIO.audio=null;return false;}}
-function radioNext(){const L=RADIO.list,a=RADIO.audio;if(!L.length||!a)return;RADIO.i=(RADIO.i+1)%L.length;a.src='music/'+encodeURIComponent(L[RADIO.i]);RADIO.title=L[RADIO.i].replace(/\.mp3$/i,'');RADIO.stat=performance.now()+700;if(RADIO.near)a.play().catch(()=>{});}
-function mkRadioMesh(){const g=new THREE.Group(),B=(w,h,d,c,x,y,z)=>{const m=mk(new THREE.BoxGeometry(w,h,d),c,x,y,z);g.add(m);return m;};
+function radioSetTrack(i,autoplay){const L=RADIO.list,a=RADIO.audio;if(!L.length||!a)return;RADIO.i=(i+L.length)%L.length;a.src='sound/song/'+encodeURIComponent(L[RADIO.i]);RADIO.title=L[RADIO.i].replace(/\.mp3$/i,'');RADIO.stat=performance.now()+700;RADIO.manualPause=!autoplay;if(autoplay&&RADIO.near)a.play().catch(()=>{});else a.pause();}
+function radioNext(){if(!RADIO.list.length||!RADIO.audio)return;radioSetTrack(RADIO.i+1,true);}
+function radioPrev(){const a=RADIO.audio;if(!a||!RADIO.list.length)return;if(a.currentTime>4){a.currentTime=0;RADIO.manualPause=false;if(RADIO.near&&a.paused)a.play().catch(()=>{});}else radioSetTrack(RADIO.i-1,true);}
+function radioSetVolume(v){S.radio=clamp(+v||0,0,1);const r=$('radvol'),n=$('radvoln');if(r)r.value=S.radio;if(n)n.textContent=Math.round(S.radio*100)+'%';save();}
+function radioButtonAction(action){const a=RADIO.audio;if(!a)return;
+ switch(action){
+  case'prev':radioPrev();break;
+  case'back':if(a.src)a.currentTime=Math.max(0,(a.currentTime||0)-10);break;
+  case'toggle':if(a.paused){if(!a.src&&RADIO.list.length)radioSetTrack(RADIO.i<0?0:RADIO.i,false);RADIO.manualPause=false;a.play().catch(()=>{});}else{RADIO.manualPause=true;a.pause();}break;
+  case'forward':if(a.src){const t=(a.currentTime||0)+10;a.currentTime=Number.isFinite(a.duration)?Math.min(Math.max(0,a.duration-.05),t):t;}break;
+  case'next':radioNext();break;
+  case'vdown':radioSetVolume((S.radio===undefined?.8:S.radio)-.05);break;
+  case'vup':radioSetVolume((S.radio===undefined?.8:S.radio)+.05);break;
+ }
+}
+function mkRadioMesh(){const g=new THREE.Group(),B=(w,h,d,c,x,y,z)=>{const m=mk(new THREE.BoxGeometry(w,h,d),c,x,y,z);g.add(m);return m;};RADIO.buttons=[];
  B(36,18,28,0x4a3826,0,9,0);B(30,16,14,0x7a5232,0,26,0);B(31,1.2,15,0x5a3b22,0,34.4,0);
  const c=document.createElement('canvas');c.width=64;c.height=48;const x=c.getContext('2d');x.fillStyle='#1b150e';x.fillRect(0,0,64,48);x.strokeStyle='#b9985a';x.lineWidth=2;for(let i=5;i<48;i+=6){x.beginPath();x.moveTo(3,i);x.lineTo(61,i);x.stroke();}
  const gt=new THREE.CanvasTexture(c);gt.magFilter=gt.minFilter=THREE.LinearFilter;gt.generateMipmaps=false;
@@ -2158,23 +2186,43 @@ function mkRadioMesh(){const g=new THREE.Group(),B=(w,h,d,c,x,y,z)=>{const m=mk(
  RADIO.dial=B(9,4,.8,0xffa030,6.5,30,7.3);RADIO.dial.material=new THREE.MeshBasicMaterial({color:0x593a12});
  for(const kx of[7,12.5]){const k=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,1.6,10),new THREE.MeshLambertMaterial({color:0xe7d9ae}));k.rotation.x=Math.PI/2;k.position.set(kx-.5,22.5,7.6);g.add(k);}
  const an=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,26,6),new THREE.MeshLambertMaterial({color:0xbfc3c8}));an.position.set(10,47,-3);an.rotation.z=-.35;an.rotation.x=.15;g.add(an);
- B(2.4,2.4,2.4,0xbfc3c8,12.5,34.5,-3);return g;}
-function radioPlace(){radioRemove();if(!world)return;const L=(world.spawns&&world.spawns.length?world.spawns:[world.spawn]).filter(Boolean);if(!L.length)return;let x=0,z=0,y=0;L.forEach(q=>{x+=q.x;z+=q.z;y+=q.y;});x/=L.length;z/=L.length;y/=L.length;
- const hk=world.small?'n':true;let fy=null;const tr=world.trace(x,y+80,z,x,y-400,z,hk);if(!tr.all&&tr.f<1&&tr.n&&tr.n[1]>.7&&world.free(x,tr.y+1,z,false))fy=tr.y;
- if(fy===null){const q=L[0],yw=q.yaw||0;x=q.x-Math.sin(yw)*150;z=q.z-Math.cos(yw)*150;const t2=world.trace(x,q.y+80,z,x,q.y-400,z,hk);fy=(!t2.all&&t2.f<1&&world.free(x,t2.y+1,z,false))?t2.y:q.y;}
- const g=mkRadioMesh();g.position.set(x,fy,z);g.rotation.y=Math.atan2(L[0].x-x,L[0].z-z);scene.add(g);RADIO.g=g;RADIO.p.set(x,fy+26,z);markRealShadowTree(g);}
-function radioRemove(){if(RADIO.g){scene.remove(RADIO.g);RADIO.g=null;RADIO.dial=null;}}
-async function radioStart(){try{await radioLoadList();if(!RADIO.list.length||!inMatch)return;radioPlace();if(!radioInit())return;if(RADIO.i<0)radioNext();RADIO.on=true;}catch(e){console.warn('[radio]',e);}}
-function radioStop(){RADIO.on=false;RADIO.near=false;if(RADIO.audio&&!RADIO.audio.paused)RADIO.audio.pause();if(RADIO.gain&&AC)RADIO.gain.gain.value=0;radioRemove();}
-function radioTick(dt,now){if(!RADIO.on||!RADIO.g||!RADIO.audio)return;const a=RADIO.audio,vol=S.radio===undefined?.8:S.radio,active=(playing||inMatch)&&!document.hidden,dx=cam.position.x-RADIO.p.x,dy=cam.position.y-RADIO.p.y,dz=cam.position.z-RADIO.p.z,d=Math.hypot(dx,dy,dz);
- const near=active&&vol>0&&d<RADIO_R;RADIO.near=near;
- if(near&&a.paused&&a.src)a.play().catch(()=>{});else if(!near&&!a.paused&&(d>RADIO_R*1.4||!active||vol<=0))a.pause();
+ B(2.4,2.4,2.4,0xbfc3c8,12.5,34.5,-3);
+ // Seven real, raycastable buttons: previous, -10s, play/pause, +10s, next, volume down/up.
+ const acts=['prev','back','toggle','forward','next','vdown','vup'],labs=['PREV','-10s','PLAY','+10s','NEXT','VOL-','VOL+'];
+ const lc=document.createElement('canvas');lc.width=512;lc.height=64;const lx=lc.getContext('2d');lx.clearRect(0,0,512,64);lx.font='bold 22px monospace';lx.textAlign='center';lx.textBaseline='middle';lx.fillStyle='#e8d29a';labs.forEach((t,i)=>lx.fillText(t,(i+.5)*512/7,32));
+ const lt=new THREE.CanvasTexture(lc);lt.magFilter=lt.minFilter=THREE.LinearFilter;lt.generateMipmaps=false;
+ const label=new THREE.Mesh(new THREE.PlaneGeometry(34,4),new THREE.MeshBasicMaterial({map:lt,transparent:true,depthWrite:false,side:THREE.DoubleSide}));label.position.set(0,13.4,14.18);g.add(label);
+ acts.forEach((a,i)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(3.7,3.3,1.8),new THREE.MeshLambertMaterial({color:a==='toggle'?0x9b7135:0x8a8063,emissive:a==='toggle'?0x251600:0x080706}));b.position.set(-15+i*5,9.2,14.8);b.userData.radioAction=a;g.add(b);RADIO.buttons.push(b);});
+ return g;}
+function radioPlace(){radioRemove();if(!world||!radioTrainingOnly())return;
+ const dist=105,x=P.p.x-Math.sin(yaw)*dist,z=P.p.z-Math.cos(yaw)*dist;let fy=P.p.y;
+ try{const hk=world.small?'n':true,tr=world.trace(x,P.p.y+160,z,x,P.p.y-500,z,hk);if(!tr.all&&tr.f<1&&tr.n&&tr.n[1]>.7&&world.free(x,tr.y+1,z,false))fy=tr.y;}catch(e){}
+ const g=mkRadioMesh();g.scale.setScalar(1.2);g.position.set(x,fy,z);g.rotation.y=yaw;scene.add(g);RADIO.g=g;RADIO.p.set(x,fy+25,z);markRealShadowTree(g);}
+function radioRemove(){if(RADIO.g){scene.remove(RADIO.g);RADIO.g=null;}RADIO.dial=null;RADIO.buttons=[];RADIO.control=false;}
+function radioUse(){if(RADIO.control){RADIO.control=false;return true;}if(!RADIO.on||!RADIO.g||!playing||P.dead)return false;
+ const d=Math.hypot(P.p.x-RADIO.p.x,P.p.y-RADIO.p.y,P.p.z-RADIO.p.z);if(d>RADIO_USE_R)return false;
+ const to=new THREE.Vector3(RADIO.p.x-cam.position.x,RADIO.p.y-cam.position.y,RADIO.p.z-cam.position.z).normalize(),f=new THREE.Vector3();cam.getWorldDirection(f);if(f.dot(to)<.12)return false;
+ RADIO.control=true;return true;}
+function radioRaycastPress(e){const rect=cv.getBoundingClientRect();if(!rect.width||!rect.height)return;
+ let x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+ if(!(locked&&document.pointerLockElement===cv)&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){x=e.clientX;y=e.clientY;}
+ RADIO.ndc.set(((x-rect.left)/rect.width)*2-1,-((y-rect.top)/rect.height)*2+1);RADIO.raycaster.setFromCamera(RADIO.ndc,cam);
+ const hit=RADIO.raycaster.intersectObjects(RADIO.buttons,false)[0];if(hit)radioButtonAction(hit.object.userData.radioAction);}
+// E opens/closes the physical controls. While open, taps/clicks are consumed by the radio and cannot fire a weapon.
+document.addEventListener('pointerdown',e=>{if(!RADIO.control||e.pointerType==='mouse')return;const t=e.target&&e.target.closest?e.target.closest('.tcb'):null;if(t&&t.dataset.id==='use')return;e.preventDefault();e.stopImmediatePropagation();if(e.button===0)radioRaycastPress(e);},{capture:true});
+document.addEventListener('mousedown',e=>{if(!RADIO.control)return;e.preventDefault();e.stopImmediatePropagation();if(e.button===0)radioRaycastPress(e);},{capture:true});
+async function radioStart(){radioStop();if(!inMatch||!world||!radioTrainingOnly())return;try{radioPlace();await radioLoadList();if(!RADIO.g||!radioInit())return;if(RADIO.list.length&&RADIO.i<0)radioSetTrack(0,false);RADIO.manualPause=false;RADIO.on=true;}catch(e){console.warn('[radio]',e);}}
+function radioStop(){RADIO.on=false;RADIO.near=false;RADIO.manualPause=true;RADIO.control=false;if(RADIO.audio&&!RADIO.audio.paused)RADIO.audio.pause();if(RADIO.gain&&AC)RADIO.gain.gain.value=0;radioRemove();}
+function radioTick(dt,now){if(!RADIO.on||!RADIO.g||!RADIO.audio)return;const a=RADIO.audio,vol=S.radio===undefined?.8:S.radio,active=playing&&inMatch&&!document.hidden,dx=cam.position.x-RADIO.p.x,dy=cam.position.y-RADIO.p.y,dz=cam.position.z-RADIO.p.z,d=Math.hypot(dx,dy,dz);
+ const near=active&&vol>0&&d<RADIO_R;RADIO.near=near;if(RADIO.control&&d>RADIO_USE_R*1.35)RADIO.control=false;
+ if(near&&a.paused&&a.src&&!RADIO.manualPause)a.play().catch(()=>{});else if(!near&&!a.paused&&(d>RADIO_R*1.4||!active||vol<=0))a.pause();
  if(now>RADIO.occT){RADIO.occT=now+250;if(near){const L=d||1,t=wallT({x:RADIO.p.x,y:RADIO.p.y,z:RADIO.p.z},{x:dx/L,y:dy/L,z:dz/L},L);RADIO.occTarget=t<L-10?.3:1;}}
  RADIO.occ+=(RADIO.occTarget-RADIO.occ)*Math.min(1,dt*6);
  const k=near?Math.pow(clamp((RADIO_R-d)/(RADIO_R-RADIO_FULL),0,1),1.6)*RADIO.occ*vol:0;
  if(RADIO.gain&&AC){const T=AC.currentTime;RADIO.gain.gain.setTargetAtTime(k,T,.08);RADIO.lp.frequency.setTargetAtTime((900+2300*clamp(1-d/RADIO_R,0,1))*(.45+.55*RADIO.occ),T,.1);RADIO.noiseG.gain.setTargetAtTime(k*.035+(near&&now<RADIO.stat?.12*vol:0),T,.05);}
  if(RADIO.dial){const on=near&&!a.paused;RADIO.dial.material.color.setRGB(on?1:.35,on?.65+.2*Math.sin(now/200):.22,on?.18:.05);}
- if(near&&RADIO.title&&RADIO.shown!==RADIO.title&&k>.05){RADIO.shown=RADIO.title;flash('♪ '+RADIO.title,2500);}}
+ if(RADIO.buttons[2])RADIO.buttons[2].material.color.set(RADIO.audio&&!RADIO.audio.paused?0xb88a3d:0x756b54);
+}
 /* ---------- Footsteps (CS 1.6 files: player/pl_step1-4, pl_dirt1-4, pl_metal1-4, pl_tile1-5, pl_slosh1-4) ---------- */
 const STEPS={step:4,dirt:4,metal:4,tile:5,slosh:4},STEP_KEYS=['step','dirt','metal','tile','slosh'],STEP_NAMES=[];
 for(const k in STEPS)for(let i=1;i<=STEPS[k];i++)STEP_NAMES.push('pl_'+k+i);
