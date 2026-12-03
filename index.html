@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
-<title>idk gun game</title>
+<title>GoldSrc Gun Game</title>
 <style>
 :root{--panel:#2b3426ee;--edge:#6d7d60;--ink:#e8dfb0;--mute:#a49f7c;--acc:#ffb000;--accink:#1b1809;--hud:#ffb000;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--panel:#e6e2c8ee;--edge:#8b8a6a;--ink:#2a2c1c;--mute:#5b5c45;--accink:#fff8e0;--hud:#ffb000}}
@@ -2208,7 +2208,7 @@ function shadowTick(dt,now){
 }
 /* ---------- Training Range radio: 3D prop + 2D buy-menu-style controller, sound/song playlist, no radio HUD ---------- */
 const RADIO={g:null,p:new THREE.Vector3(),list:[],i:-1,audio:null,hp:null,lp:null,gain:null,noiseG:null,on:false,loading:false,occT:0,occ:1,occTarget:1,dial:null,title:'',near:false,stat:0,buttons:[],uiOpen:false,uiWasPlaying:false,uiAt:0,seeking:false,manualPause:false,awaitingNext:false,syncOwner:'',syncAt:0,syncSeq:0,lastStateStamp:0,lastBroadcastWall:0,pendingState:null,pendingSeek:null,playRetryAt:0};
-const RADIO_R=330,RADIO_FULL=40,RADIO_USE_R=155;
+const RADIO_R=500,RADIO_FULL=40,RADIO_USE_R=150;
 const radioTrainingOnly=()=>String(S.map)==='train'||S.gm.mode==='train';
 async function radioLoadList(){if(RADIO.loading||RADIO.list.length)return;RADIO.loading=true;
  const base='sound/song/';
@@ -2252,27 +2252,38 @@ function radioButtonAction(action){const a=RADIO.audio;if(!a)return;
  }
  radioBroadcastState(true);radioUIUpdate();
 }
-function mkRadioMesh(){const g=new THREE.Group(),B=(w,h,d,c,x,y,z)=>{const m=mk(new THREE.BoxGeometry(w,h,d),c,x,y,z);g.add(m);return m;};RADIO.buttons=[];
- B(36,18,28,0x4a3826,0,9,0);B(30,16,14,0x7a5232,0,26,0);B(31,1.2,15,0x5a3b22,0,34.4,0);
- const c=document.createElement('canvas');c.width=64;c.height=48;const x=c.getContext('2d');x.fillStyle='#1b150e';x.fillRect(0,0,64,48);x.strokeStyle='#b9985a';x.lineWidth=2;for(let i=5;i<48;i+=6){x.beginPath();x.moveTo(3,i);x.lineTo(61,i);x.stroke();}
+function mkRadioMesh(){
+ const g=new THREE.Group(),B=(parent,w,h,d,c,x,y,z)=>{const m=mk(new THREE.BoxGeometry(w,h,d),c,x,y,z);parent.add(m);return m;};
+ RADIO.buttons=[];
+ // Compact wooden side table: this replaces the former large lower block.
+ B(g,52,2.4,36,0x5a4029,0,19,0);
+ for(const x of[-23,23])for(const z of[-15,15])B(g,3,18,3,0x493321,x,9,z);
+ B(g,44,2.6,2.4,0x493321,0,16.4,-15);
+ B(g,44,2.6,2.4,0x493321,0,16.4,15);
+ B(g,2.4,2.6,27,0x493321,-23,16.4,0);
+ B(g,2.4,2.6,27,0x493321,23,16.4,0);
+ // Keep the original vintage radio casing and its original speaker, dial, knobs and antenna.
+ // The seven external control buttons are intentionally removed; controls stay in the 2D panel.
+ const radio=new THREE.Group();radio.position.y=2.2;g.add(radio);
+ // Removed the bulky brown lower radio cabinet; the vintage upper radio now rests directly on the small table.
+ B(radio,30,16,14,0x7a5232,0,26,0);
+ B(radio,31,1.2,15,0x5a3b22,0,34.4,0);
+ const c=document.createElement('canvas');c.width=64;c.height=48;const x=c.getContext('2d');
+ x.fillStyle='#1b150e';x.fillRect(0,0,64,48);x.strokeStyle='#b9985a';x.lineWidth=2;
+ for(let i=5;i<48;i+=6){x.beginPath();x.moveTo(3,i);x.lineTo(61,i);x.stroke();}
  const gt=new THREE.CanvasTexture(c);gt.magFilter=gt.minFilter=THREE.LinearFilter;gt.generateMipmaps=false;
- const gr=new THREE.Mesh(new THREE.PlaneGeometry(15,11),new THREE.MeshLambertMaterial({map:gt}));gr.position.set(-6,25.5,7.1);g.add(gr);
- RADIO.dial=B(9,4,.8,0xffa030,6.5,30,7.3);RADIO.dial.material=new THREE.MeshBasicMaterial({color:0x593a12});
- for(const kx of[7,12.5]){const k=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,1.6,10),new THREE.MeshLambertMaterial({color:0xe7d9ae}));k.rotation.x=Math.PI/2;k.position.set(kx-.5,22.5,7.6);g.add(k);}
- const an=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,26,6),new THREE.MeshLambertMaterial({color:0xbfc3c8}));an.position.set(10,47,-3);an.rotation.z=-.35;an.rotation.x=.15;g.add(an);
- B(2.4,2.4,2.4,0xbfc3c8,12.5,34.5,-3);
- // Seven real, raycastable buttons: previous, -10s, play/pause, +10s, next, volume down/up.
- const acts=['prev','back','toggle','forward','next','vdown','vup'],labs=['PREV','-10s','PLAY','+10s','NEXT','VOL-','VOL+'];
- const lc=document.createElement('canvas');lc.width=512;lc.height=64;const lx=lc.getContext('2d');lx.clearRect(0,0,512,64);lx.font='bold 22px monospace';lx.textAlign='center';lx.textBaseline='middle';lx.fillStyle='#e8d29a';labs.forEach((t,i)=>lx.fillText(t,(i+.5)*512/7,32));
- const lt=new THREE.CanvasTexture(lc);lt.magFilter=lt.minFilter=THREE.LinearFilter;lt.generateMipmaps=false;
- const label=new THREE.Mesh(new THREE.PlaneGeometry(34,4),new THREE.MeshBasicMaterial({map:lt,transparent:true,depthWrite:false,side:THREE.DoubleSide}));label.position.set(0,13.4,14.18);g.add(label);
- acts.forEach((a,i)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(3.7,3.3,1.8),new THREE.MeshLambertMaterial({color:a==='toggle'?0x9b7135:0x8a8063,emissive:a==='toggle'?0x251600:0x080706}));b.position.set(-15+i*5,9.2,14.8);b.userData.radioAction=a;g.add(b);RADIO.buttons.push(b);});
- return g;}
+ const gr=new THREE.Mesh(new THREE.PlaneGeometry(15,11),new THREE.MeshLambertMaterial({map:gt}));gr.position.set(-6,25.5,7.1);radio.add(gr);
+ RADIO.dial=B(radio,9,4,.8,0xffa030,6.5,30,7.3);RADIO.dial.material=new THREE.MeshBasicMaterial({color:0x593a12});
+ for(const kx of[7,12.5]){const k=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,1.6,10),new THREE.MeshLambertMaterial({color:0xe7d9ae}));k.rotation.x=Math.PI/2;k.position.set(kx-.5,22.5,7.6);radio.add(k);}
+ const an=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,26,6),new THREE.MeshLambertMaterial({color:0xbfc3c8}));an.position.set(10,47,-3);an.rotation.z=-.35;an.rotation.x=.15;radio.add(an);
+ B(radio,2.4,2.4,2.4,0xbfc3c8,12.5,34.5,-3);
+ return g;
+}
 function radioPlace(){radioRemove();if(!world||!radioTrainingOnly())return;
  // In multiplayer every client derives the same radio location from the map's first spawn.
  const base=ONL&&world.spawns&&world.spawns.length?world.spawns[0]:(world.spawn||P.p),ry=ONL?(base.yaw||0):yaw,dist=105,x=base.x-Math.sin(ry)*dist,z=base.z-Math.cos(ry)*dist;let fy=base.y===undefined?P.p.y:base.y;
  try{const hk=world.small?'n':true,tr=world.trace(x,fy+160,z,x,fy-500,z,hk);if(!tr.all&&tr.f<1&&tr.n&&tr.n[1]>.7&&world.free(x,tr.y+1,z,false))fy=tr.y;}catch(e){}
- const g=mkRadioMesh();g.scale.setScalar(1.2);g.position.set(x,fy,z);g.rotation.y=ry;scene.add(g);RADIO.g=g;RADIO.p.set(x,fy+25,z);markRealShadowTree(g);}
+ const g=mkRadioMesh();g.scale.setScalar(1.2);g.position.set(x,fy,z);g.rotation.y=ry;scene.add(g);RADIO.g=g;RADIO.p.set(x,fy+46,z);markRealShadowTree(g);}
 function radioRemove(){if(RADIO.g){scene.remove(RADIO.g);RADIO.g=null;}RADIO.dial=null;RADIO.buttons=[];}
 function radioUse(){if(RADIO.uiOpen){radioCloseUI();return true;}if(!RADIO.on||!RADIO.g||!playing||P.dead||!radioTrainingOnly())return false;
  const d=Math.hypot(P.p.x-RADIO.p.x,P.p.y-RADIO.p.y,P.p.z-RADIO.p.z);if(d>RADIO_USE_R)return false;
@@ -2318,7 +2329,6 @@ function radioTick(dt,now){if(!RADIO.on||!RADIO.g||!RADIO.audio)return;const a=R
  const k=near?Math.pow(clamp((RADIO_R-d)/(RADIO_R-RADIO_FULL),0,1),1.6)*RADIO.occ*vol:0;
  if(RADIO.gain&&AC){const T=AC.currentTime;RADIO.gain.gain.setTargetAtTime(k,T,.08);RADIO.lp.frequency.setTargetAtTime((900+2300*clamp(1-d/RADIO_R,0,1))*(.45+.55*RADIO.occ),T,.1);RADIO.noiseG.gain.setTargetAtTime(k*.035+(near&&now<RADIO.stat?.12*vol:0),T,.05);}
  if(RADIO.dial){const on=near&&!RADIO.manualPause;RADIO.dial.material.color.setRGB(on?1:.35,on?.65+.2*Math.sin(now/200):.22,on?.18:.05);}
- if(RADIO.buttons[2])RADIO.buttons[2].material.color.set(!RADIO.manualPause?0xb88a3d:0x756b54);
  if(ONL&&CH&&CHR&&RADIO.syncOwner===ME&&now>=RADIO.syncAt){RADIO.syncAt=now+1200;radioBroadcastState(true);}
  if(RADIO.uiOpen&&now>=RADIO.uiAt){RADIO.uiAt=now+120;radioUIUpdate();}
 }
