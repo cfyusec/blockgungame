@@ -2412,16 +2412,9 @@ addEventListener('pageshow',queueGameResize);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueGameResize();});
 if(window.visualViewport)window.visualViewport.addEventListener('resize',queueGameResize,{passive:true});
 if(window.ResizeObserver){const gameCanvasObserver=new ResizeObserver(queueGameResize);gameCanvasObserver.observe(cv);}
-const BOT_CULL_FRUSTUM=new THREE.Frustum(),BOT_CULL_MATRIX=new THREE.Matrix4(),BOT_CULL_SPHERE=new THREE.Sphere(new THREE.Vector3(),76);let botCullNext=0;
-function botRenderCull(now){if(now<botCullNext||!world)return;botCullNext=now+170;const C=cam;C.updateMatrixWorld();BOT_CULL_MATRIX.multiplyMatrices(C.projectionMatrix,C.matrixWorldInverse);BOT_CULL_FRUSTUM.setFromProjectionMatrix(BOT_CULL_MATRIX);
- const ox=C.position.x,oy=C.position.y,oz=C.position.z,rt=world.rt;
- for(const b of bots){if(!b.m)continue;BOT_CULL_SPHERE.center.set(b.p.x,b.p.y+36,b.p.z);let show=BOT_CULL_FRUSTUM.intersectsSphere(BOT_CULL_SPHERE);const dx=b.p.x-ox,dy=b.p.y+36-oy,dz=b.p.z-oz,L=Math.hypot(dx,dy,dz);
-  if(show&&rt&&L<3000&&L>90&&now>=(b.ocNext||0)){b.ocNext=now+320;const t=rtRay(rt,ox,oy,oz,dx/L,dy/L,dz/L,L);b.ocVisible=!(t&&t.t<L-48);}
-  if(show&&rt&&L<3000&&L>90&&b.ocVisible===false)show=false;
-  if(SPEC.on&&SPEC.tg===b)show=false;b.m.visible=show;
-  const rag=b.H&&b.H.rag;if(rag&&rag.parts){for(const k in rag.parts){const p=rag.parts[k];if(p&&p.pvt)p.pvt.visible=show;}}
- }
-}
+/* Bot models intentionally remain visible even when outside the camera frustum or occluded by walls.
+   Do not apply render/occlusion culling to bots or their ragdoll parts. */
+
 let last=performance.now(),acc=0,fpsN=0,fpsT=last,sbRefreshAt=0;
 function tick(now){requestAnimationFrame(tick);if(typeof tcSync==='function')tcSync();{const cp=capNow();if(cp>0&&now-(window.__phoneFrameGate||0)<1000/cp-3){return;}}window.__phoneFrameGate=now;if($("scoreboard")&&$("scoreboard").style.display==='flex'&&now>=sbRefreshAt){sbRefreshAt=now+250;renderScoreboard();}
  adaptTick((now-last)/1000,now);const dt=Math.min(0.1,(now-last)/1000);last=now;
@@ -2434,7 +2427,7 @@ function tick(now){requestAnimationFrame(tick);if(typeof tcSync==='function')tcS
  if(third){const b=new THREE.Vector3(0,0,1).applyQuaternion(cam.quaternion);cam.position.addScaledVector(b,P.dead?150:(S.tpDist||70));cam.position.y+=P.dead?-35:8;if(P.dead){const o={x:p.x,y:p.y+P.eye*.6,z:p.z},v={x:cam.position.x-o.x,y:cam.position.y-o.y,z:cam.position.z-o.z},L=Math.hypot(v.x,v.y,v.z)||1,t=Math.max(0,Math.min(L,wallT(o,{x:v.x/L,y:v.y/L,z:v.z/L},L)-10));cam.position.set(o.x+v.x/L*t,o.y+v.y/L*t,o.z+v.z/L*t);}}
  {const dc=P.dead&&P.dt<5&&PCORPSE&&PCORPSE.rag;if(dc){const hp=PCORPSE.rag.parts.head.pvt;cam.quaternion.copy(hp.quaternion);_cf.set(0,0,-1).applyQuaternion(hp.quaternion);cam.position.copy(hp.position).addScaledVector(_cf,4.5);}
  const dim=!!(P.dead&&P.dt<5);if(dim!==dimLast){dimLast=dim;cv.style.transition='filter .6s';cv.style.filter=dim?'blur(2.5px) brightness(.55) saturate(.45)':'';}}
- specCam(dt);botRenderCull(now);{const gh=!third&&!P.dead&&S.gfx.shadow!==false&&R.shadowMap.enabled;bodyGhost(gh);pv.visible=third||gh;}pv.position.copy(p);pv.rotation.y=yaw;
+ specCam(dt);{const gh=!third&&!P.dead&&S.gfx.shadow!==false&&R.shadowMap.enabled;bodyGhost(gh);pv.visible=third||gh;}pv.position.copy(p);pv.rotation.y=yaw;
  animHuman(PH,P.dead?0:Math.hypot(P.v.x,P.v.z),dt,P.duck&&!P.dead);if(P.dead){P.dt=(P.dt||0)+dt;const u=Math.min(1,P.dt/.6),e=1-(1-u)*(1-u);pv.rotation.order='YXZ';pv.rotation.y=P.dyaw;pv.rotation.x=e*1.5;pv.position.y=p.y+6*e;if(!PH.rag){PH.lA.rotation.x=1.05+e*1.1;PH.rA.rotation.x=1.4+e*.6;PH.lL.rotation.x=0;PH.rL.rotation.x=.3*e;}}else{pv.rotation.x=0;if(PH.rag)unragdoll(PH);if(PCORPSE)pcClear();}if(pm)animPlayer(pm,sp,dt);
  vwrap.visible=(!third||SPEC.on)&&!zoomFov;if(zoomFov&&cam.fov!==zoomFov){cam.fov=zoomFov;cam.updateProjectionMatrix();}else if(!zoomFov&&cam.fov!==S.fov){cam.fov=S.fov;cam.updateProjectionMatrix();}
  bs+=((S.bob&&P.g?Math.min(sp/MAXS,1):0)-bs)*Math.min(1,dt*10);const tt=now/1000;
