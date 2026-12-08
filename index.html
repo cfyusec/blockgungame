@@ -318,22 +318,13 @@ body.spec #touch{pointer-events:none}body.spec #touch .tcb:not([data-id="menu"])
 <section class="tab" id="t-weps"></section>
 <section class="tab" id="t-models"><h2>Model library</h2><p>Weapon models named like v_ak47.mdl are matched to their weapon automatically. Change any weapon's model in the buy menu.</p>
 <div><button class="btn" id="addm">Add .mdl files…</button><input type="file" id="mfiles" accept=".mdl" multiple hidden></div><div id="lib" style="margin-top:6px"></div></section>
-<section class="tab" id="t-set"><div class="stabs"><button data-s="info" class="on">Info</button><button data-s="layout">PC Layout</button><button data-s="game">Game</button><button data-s="cross">Crosshair</button><button data-s="ctl">Controls</button><button data-s="gfx">Graphics</button><button data-s="models">Model pack</button></div>
+<section class="tab" id="t-set"><div class="stabs"><button data-s="info" class="on">Info</button><button data-s="game">Game</button><button data-s="cross">Crosshair</button><button data-s="ctl">Controls</button><button data-s="gfx">Graphics</button><button data-s="models">Model pack</button></div>
 <div class="sp" data-sp="info"><h3 style="margin:4px 0">Player information</h3>
 <label><span>Player name</span><input id="infName" maxlength="14" value="Player" autocomplete="nickname"></label>
 <label><span>Player logo</span><input id="infLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
 <div class="profile-preview"><div id="infLogoPreview" class="mi-avatar"><span class="mi-silhouette"></span></div><small>Without a logo, a dark grey player icon is used.</small></div>
 <p><button class="btn" id="infLogoClear" type="button">Remove logo</button></p></div>
-<div class="sp" data-sp="layout" hidden><h3 style="margin:4px 0">PC Match HUD layout</h3>
-<p class="pc-layout-note">These controls change the square player icons on desktop. Phones keep their automatic layout.</p>
-<div class="pc-layout-controls">
-<label><span>Alignment</span><select id="miAlign"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
-<label><span>Top offset</span><input id="miPosY" type="range" min="0" max="120" step="1"><b id="miPosYVal"></b></label>
-<label><span>Square size</span><input id="miSquare" type="range" min="28" max="64" step="1"><b id="miSquareVal"></b></label>
-<label><span>Spacing</span><input id="miGap" type="range" min="0" max="10" step="1"><b id="miGapVal"></b></label>
-<p><button class="btn" id="miLayoutReset" type="button">Reset PC layout</button></p>
-</div>
-</div>
+
 
 <div class="sp" data-sp="game" hidden>
 
@@ -357,7 +348,15 @@ body.spec #touch{pointer-events:none}body.spec #touch .tcb:not([data-id="menu"])
 <label><span>Size</span><input type="range" id="xz" min="2" max="30"></label>
 <label><span>Thickness</span><input type="range" id="xt" min="1" max="6"></label>
 <label><span>Gap</span><input type="range" id="xg" min="0" max="20"></label></div>
-<div class="sp" data-sp="ctl" hidden><h2>Keyboard / mouse</h2><p><kbd>WASD</kbd> move · <kbd>Space</kbd>/wheel jump · <kbd>LMB</kbd> fire · <kbd>RMB</kbd> stab / scope (Scout, AWP) / silencer (M4A1, USP) · <kbd>R</kbd> reload · <kbd>F</kbd> inspect · <kbd>B</kbd> buy menu · <kbd>C</kbd>/<kbd>Ctrl</kbd> crouch · <kbd>Shift</kbd> walk · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> weapons · <kbd>4</kbd> grenades (press again to switch HE / Flash / Smoke) · <kbd>E</kbd> pick up · <kbd>G</kbd> drop · <kbd>H</kbd> swap hand · <kbd>V</kbd> 3rd person · <kbd>T</kbd> restart · <kbd>~</kbd> menu · <kbd>[</kbd> <kbd>]</kbd> cycle animations · Numpad <kbd>0</kbd>–<kbd>9</kbd> play sequence</p><div id="t-ctl"></div></div>
+<div class="sp" data-sp="ctl" hidden><h2>Keyboard / mouse</h2><p><kbd>WASD</kbd> move · <kbd>Space</kbd>/wheel jump · <kbd>LMB</kbd> fire · <kbd>RMB</kbd> stab / scope (Scout, AWP) / silencer (M4A1, USP) · <kbd>R</kbd> reload · <kbd>F</kbd> inspect · <kbd>B</kbd> buy menu · <kbd>C</kbd>/<kbd>Ctrl</kbd> crouch · <kbd>Shift</kbd> walk · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> weapons · <kbd>4</kbd> grenades (press again to switch HE / Flash / Smoke) · <kbd>E</kbd> pick up · <kbd>G</kbd> drop · <kbd>H</kbd> swap hand · <kbd>V</kbd> 3rd person · <kbd>T</kbd> restart · <kbd>~</kbd> menu · <kbd>[</kbd> <kbd>]</kbd> cycle animations · Numpad <kbd>0</kbd>–<kbd>9</kbd> play sequence</p><div id="t-ctl"></div><div class="pc-layout-embedded"><h3 style="margin:4px 0">PC Match HUD layout</h3>
+<p class="pc-layout-note">These controls change the square player icons on desktop. Phones keep their automatic layout.</p>
+<div class="pc-layout-controls">
+<label><span>Alignment</span><select id="miAlign"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+<label><span>Top offset</span><input id="miPosY" type="range" min="0" max="120" step="1"><b id="miPosYVal"></b></label>
+<label><span>Square size</span><input id="miSquare" type="range" min="28" max="64" step="1"><b id="miSquareVal"></b></label>
+<label><span>Spacing</span><input id="miGap" type="range" min="0" max="10" step="1"><b id="miGapVal"></b></label>
+<p><button class="btn" id="miLayoutReset" type="button">Reset PC layout</button></p>
+</div></div></div>
 <div class="sp" data-sp="gfx" hidden><h3 style="margin:4px 0">Graphics</h3>
 <label><span>Texture style</span><select id="style"><option value="retro">Retro (pixelated)</option><option value="smooth">Smooth</option></select></label>
 <label><span>Render scale</span><input type="range" id="scale" min="0.25" max="1" step="0.05"></label>
@@ -1371,7 +1370,7 @@ function ragCollide(p,HK){const tx0=p.x,ty0=p.y,tz0=p.z;let sx=p.lx,sy=p.ly,sz=p
   p.px=p.x-vx;p.py=p.y-vy;p.pz=p.z-vz;}}
 function ragStep(R,h){const HK=world.small?'n':true,P_=R.pts;R.t+=h;
  for(const p of P_){p.lx=p.x;p.ly=p.y;p.lz=p.z;const vx=(p.x-p.px)*.993,vy=(p.y-p.py)*.993-900*h*h,vz=(p.z-p.pz)*.993;p.px=p.x;p.py=p.y;p.pz=p.z;p.x+=vx;p.y+=vy;p.z+=vz;}
- for(let it=0;it<6;it++){ragSolve(R);if(it===2||it===5)ragSelfCollide(R);if(it===3||it===5)for(const p of P_)ragCollide(p,HK);}
+ for(let it=0;it<5;it++){ragSolve(R);if(it===2||it===4)ragSelfCollide(R);if(it===4)for(const p of P_)ragCollide(p,HK);}
  let mv=0;for(const p of P_)mv+=Math.abs(p.x-p.lx)+Math.abs(p.y-p.ly)+Math.abs(p.z-p.lz);
  if(mv/P_.length<.12)R.still+=h;else R.still=0;if(R.still>.5||R.t>6)R.rest=true;}
 function ragWake(R){R.rest=false;R.still=0;R.t=Math.min(R.t,4);}
@@ -1392,7 +1391,7 @@ function ragTouchActors(H,now){const R=H.rag;if(!R)return;if(now>=ragActorCacheA
  const ne=R.pts[R.idx.neck];for(const a of ragActorCache){const c=a.p,dx0=ne.x-c.x,dz0=ne.z-c.z;if(dx0*dx0+dz0*dz0>28900)continue;for(const p of R.pts){const dx=p.x-c.x,dz=p.z-c.z;if(dx*dx+dz*dz>2304)continue;const qy=clamp(p.y,c.y+8,c.y+a.h-8),dy=p.y-qy,L=Math.hypot(dx,dz),dist=Math.hypot(L,dy),min=a.r+(p.r||4)+3;if(dist<min&&dist>.001){const nx=L>.001?dx/L:1,nz=L>.001?dz/L:0,ny=clamp(dy/dist*.25,-.1,.1),depth=min-dist,sp=Math.min(300,depth*14+Math.max(0,a.vx*nx+a.vz*nz)*.6),k=sp/60;p.px-=nx*k;p.py-=ny*k;p.pz-=nz*k;ragWake(R);}}}}
 
 function ragTick(dt){if(!world||!RAGS.length)return;const now=performance.now();for(let i=0;i<RAGS.length;i++){const H=RAGS[i],R=H.rag;if(!R)continue;if(H.gs)H.gs.visible=false;
- try{if((now-(R.actorCheckAt||0))>=100){R.actorCheckAt=now;ragTouchActors(H,now);}if(R.rest)continue;R.acc+=Math.min(dt,.05);let n=0,stepped=false;while(R.acc>=1/60&&n++<3){R.acc-=1/60;ragStep(R,1/60);stepped=true;}if(stepped)ragApply(H);
+ try{if(R.rest)continue;if((now-(R.actorCheckAt||0))>=150){R.actorCheckAt=now;ragTouchActors(H,now);}R.acc+=Math.min(dt,.05);let n=0,stepped=false;while(R.acc>=1/60&&n++<2){R.acc-=1/60;ragStep(R,1/60);stepped=true;}if(stepped)ragApply(H);
  }catch(e){console.error('[ragdoll tick]',e);try{unragdoll(H);}catch(_){}H.rag=null;}}}
 function eyesClose(H){const m=H.head&&H.head.material;if(!Array.isArray(m)||H.eyeOpen)return;const f=m[5];if(!f||!f.map)return;H.eyeOpen=f.map;f.map=faceTex(f.map===faceTex(1)?3:2);}
 function eyesOpen(H){if(H.eyeOpen&&H.head&&Array.isArray(H.head.material))H.head.material[5].map=H.eyeOpen;H.eyeOpen=null;}
@@ -1657,7 +1656,7 @@ function hudBars(){if(!HUD_OLD)return;const hp=Math.max(0,Math.round(P.hp)),ar=M
  const m=$('money');m.textContent=S.map==='train'?'$ ∞':'$'+P.money;if(P.money!==lastM){if(P.money>lastM){m.classList.remove('pulse');void m.offsetWidth;m.classList.add('pulse');}lastM=P.money;}}
 function burstTick(dt){if(burstN<=0)return;burstT-=dt;if(burstT>0)return;const id=burstId;if(S.load[cs]!==id||reloadT>0||busyT>0||P.dead||ammoOf(id).m<=0){burstN=0;nextFire=performance.now()+450;return;}
  inBurst=true;nextFire=0;act('shoot',1);inBurst=false;burstN--;burstT=BI[id];if(burstN<=0)nextFire=performance.now()+450;}
-function dmTick(dt,now){decalTick();stepTick(dt);ragTick(dt);rpTick(dt);propTick([...PK,...NADES,...(BM.drop&&!BM.planted?[BM.drop]:[])],dt);nadeTick(dt);pkTick(dt);hudBars();burstTick(dt);bombTick(dt);if(!ONL&&!BM.on&&S.gm.time>0&&!matchEnding&&(gmT-=dt)<=0){const tdm=S.gm.mode==='tdm',enemy=tdm?(P.team==='T'?'CT':'T'):null,me=tdm?TSC[P.team]:P.fr,other=tdm?TSC[enemy]:Math.max(0,...bots.map(b=>b.fr)),won=me>=other;finishMatch('Time limit · '+(won?'YOU WIN':'BOTS WIN')+' · '+(me+'-'+other));}
+function dmTick(dt,now){decalTick();stepTick(dt);ragTick(dt);rpTick(dt);PROP_INPUT_LIST.length=0;for(const k of PK)PROP_INPUT_LIST.push(k);for(const k of NADES)PROP_INPUT_LIST.push(k);if(BM.drop&&!BM.planted)PROP_INPUT_LIST.push(BM.drop);propTick(PROP_INPUT_LIST,dt);nadeTick(dt);pkTick(dt);hudBars();burstTick(dt);bombTick(dt);if(!ONL&&!BM.on&&S.gm.time>0&&!matchEnding&&(gmT-=dt)<=0){const tdm=S.gm.mode==='tdm',enemy=tdm?(P.team==='T'?'CT':'T'):null,me=tdm?TSC[P.team]:P.fr,other=tdm?TSC[enemy]:Math.max(0,...bots.map(b=>b.fr)),won=me>=other;finishMatch('Time limit · '+(won?'YOU WIN':'BOTS WIN')+' · '+(me+'-'+other));}
  if(busyT>0){busyT-=dt;if(busyT<=0&&silRate){silRate=false;if(vm)vm.rate(1);}}if(silAnim>0)silAnim=Math.max(0,silAnim-dt);if(rescopeAt&&now>=rescopeAt){rescopeAt=0;if(SNIP.includes(S.load[cs])&&!P.dead&&reloadT<=0)setZoom(rescopeLv);}
  for(let i=TR.length-1;i>=0;i--){const q=TR[i];q.t-=dt;q.m.material.opacity=Math.max(0,q.l?Math.min(1,q.t/(q.l*.4)):q.t/.09)*.85;if(q.t<=0){scene.remove(q.m);q.m.material.dispose();TR.splice(i,1);}}
  const k=now-lastShot>150?6:1.2;punch*=Math.exp(-dt*k);punchY*=Math.exp(-dt*k);
@@ -1720,11 +1719,11 @@ function propMakeHitbox(root,kind){
  const center=raw.getCenter(new THREE.Vector3()),size=raw.getSize(new THREE.Vector3());let half;
  if(kind==='nade'){const h=Math.max(5,Math.max(size.x,size.y,size.z)*.54+1.4);half=new THREE.Vector3(h,h,h);}
  else half=new THREE.Vector3(Math.max(3,size.x*.52+1.2),Math.max(3,size.y*.52+1.2),Math.max(3,size.z*.52+1.2));
- const samples=[];for(const x of[-1,0,1])for(const y of[-1,0,1])for(const z of[-1,0,1])samples.push(new THREE.Vector3(half.x*x,half.y*y,half.z*z));
+ const samples=[];for(const x of[-1,1])for(const y of[-1,1])for(const z of[-1,1])samples.push(new THREE.Vector3(half.x*x,half.y*y,half.z*z));samples.push(new THREE.Vector3(half.x,0,0),new THREE.Vector3(-half.x,0,0),new THREE.Vector3(0,half.y,0),new THREE.Vector3(0,-half.y,0),new THREE.Vector3(0,0,half.z),new THREE.Vector3(0,0,-half.z),new THREE.Vector3());
  const pickBox=new THREE.Box3(half.clone().negate(),half.clone());return{center,half,samples,pickBox,kind};
 }
 function propRigidInit(root,spawn,velocity,kind,opts={}){
- root.updateMatrixWorld(true);const hitbox=propMakeHitbox(root,kind),centerWorld=hitbox.center.clone().applyQuaternion(root.quaternion),p=new THREE.Vector3(spawn.x,spawn.y,spawn.z).add(centerWorld);
+ root.updateMatrixWorld(true);root.traverse(o=>{if(o.isMesh){o.userData.noDynamicShadow=true;o.castShadow=false;o.receiveShadow=false;}});const hitbox=propMakeHitbox(root,kind),centerWorld=hitbox.center.clone().applyQuaternion(root.quaternion),p=new THREE.Vector3(spawn.x,spawn.y,spawn.z).add(centerWorld);
  for(const child of root.children)child.position.sub(hitbox.center);root.position.copy(p);root.updateMatrixWorld(true);hitbox.center.set(0,0,0);
  const v=new THREE.Vector3(velocity.x||0,velocity.y||0,velocity.z||0),mass=kind==='gun'?2.8:kind==='c4'?1.25:.72,h=hitbox.half;
  const invI=new THREE.Vector3(3/(mass*(h.y*h.y+h.z*h.z)),3/(mass*(h.x*h.x+h.z*h.z)),3/(mass*(h.x*h.x+h.y*h.y)));
@@ -1754,13 +1753,55 @@ function propStep(k,dt){if(!k||k.rest)return;k.worldGrounded=false;k.grounded=fa
 }
 function propSupport(k,dir,axes){const p=k.p.clone(),h=k.hitbox.half;for(let i=0;i<3;i++)p.addScaledVector(axes[i],h.getComponent(i)*(axes[i].dot(dir)>=0?1:-1));return p;}
 function propPair(a,b){if(!a||!b)return false;const d=b.p.clone().sub(a.p),limit=a.hitbox.half.length()+b.hitbox.half.length()+1;if(d.lengthSq()>limit*limit)return false;const A=propAxes(a),B=propAxes(b),axes=[...A,...B];for(const x of A)for(const y of B){const z=x.clone().cross(y);if(z.lengthSq()>1e-8)axes.push(z.normalize());}let min=Infinity,n=null;for(const ax0 of axes){const ax=ax0.clone().normalize(),ra=A.reduce((s,q,i)=>s+a.hitbox.half.getComponent(i)*Math.abs(q.dot(ax)),0),rb=B.reduce((s,q,i)=>s+b.hitbox.half.getComponent(i)*Math.abs(q.dot(ax)),0),v=d.dot(ax),over=ra+rb-Math.abs(v);if(over<-.25)return false;if(over<min){min=over;n=ax.multiplyScalar(v>=0?1:-1);}}if(!n)return false;if(n.y>.5){b.supported=true;b.supportBody=a;}else if(n.y<-.5){a.supported=true;a.supportBody=b;}if(a.rest&&b.rest)return true;
- const ia=a.rest?0:a.invMass,ib=b.rest?0:b.invMass,sum=ia+ib;if(sum>0&&min>.06){const c=Math.min(4,(min-.06)*.58);{let wa=ia/sum,wb=ib/sum;if(n.y>.5&&!b.rest){wa=0;wb=1;}else if(n.y<-.5&&!a.rest){wa=1;wb=0;}a.p.addScaledVector(n,-c*wa);b.p.addScaledVector(n,c*wb);}a.m.position.copy(a.p);b.m.position.copy(b.p);a.m.updateMatrixWorld(true);b.m.updateMatrixWorld(true);}
+ const ia=a.rest?0:a.invMass,ib=b.rest?0:b.invMass,sum=ia+ib;if(sum>0&&min>.06){const c=Math.min(4,(min-.06)*.58);{let wa=ia/sum,wb=ib/sum;if(n.y>.5&&!b.rest){wa=0;wb=1;}else if(n.y<-.5&&!a.rest){wa=1;wb=0;}a.p.addScaledVector(n,-c*wa);b.p.addScaledVector(n,c*wb);a._pairMoved=true;b._pairMoved=true;}}
  const pa=propSupport(a,n,A),pb=propSupport(b,n.clone().negate(),B),pt=pa.add(pb).multiplyScalar(.5),ra=pt.clone().sub(a.p),rb=pt.clone().sub(b.p),rv=propPointV(b,rb).sub(propPointV(a,ra)),vn=rv.dot(n);if(vn<-.08){if(a.rest&&-vn>1)propWake(a);if(b.rest&&-vn>1)propWake(b);const den=propEff(a,ra,n)+propEff(b,rb,n);if(den>1e-8){const j=-(1+(Math.abs(vn)>160?.025:0))*vn/den,imp=n.clone().multiplyScalar(j);if(!a.rest)propImpulse(a,pt,imp.clone().negate());if(!b.rest)propImpulse(b,pt,imp);const after=propPointV(b,rb).sub(propPointV(a,ra)),tan=after.addScaledVector(n,-after.dot(n)),tl=tan.length();if(tl>.02){tan.multiplyScalar(1/tl);const td=propEff(a,ra,tan)+propEff(b,rb,tan),jt=clamp(-tl/Math.max(td,1e-8),-.22*j,.22*j),fi=tan.multiplyScalar(jt);if(!a.rest)propImpulse(a,pt,fi.clone().negate());if(!b.rest)propImpulse(b,pt,fi);}}}return true;}
-function propTick(list,dt){list=list.filter(k=>k&&k.m&&k.p&&k.v&&k.hitbox);const total=Math.min(.05,Math.max(0,dt)),steps=Math.max(1,Math.min(6,Math.ceil(total/(1/120)))),h=total/steps;for(const k of list)if(k.rest&&k.supportBody&&(!list.includes(k.supportBody)||!k.supportBody.rest))propWake(k);
- for(let st=0;st<steps;st++){for(const k of list){k.supported=false;if(!k.rest)propStep(k,h);if(!k.rest)k.supportBody=null;}const before=list.map(k=>({p:k.p.clone(),q:k.m.quaternion.clone()}));for(let pass=0;pass<6;pass++)for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++)propPair(list[i],list[j]);
-  for(let i=0;i<list.length;i++){const k=list[i],old=before[i];if(k.rest)continue;const hit=propSweep(k,old.p,old.q,k.p,k.m.quaternion);if(hit){k.p.copy(old.p).lerp(k.p,Math.max(0,hit.f-.001));k.m.quaternion.copy(old.q).slerp(k.m.quaternion,Math.max(0,hit.f-.001));for(const c of hit.contacts){const vn=k.v.dot(c.normal);if(vn<0)k.v.addScaledVector(c.normal,-vn);}if(hit.contacts.length)k.p.addScaledVector(hit.contacts[0].normal,.04);k.m.position.copy(k.p);k.m.updateMatrixWorld(true);}}
+const PROP_TICK_LIST=[],PROP_INPUT_LIST=[],PROP_GRID=new Map(),PROP_PAIR_LIST=[];
+let PROP_FRAME=0;
+function propBuildPairList(list){
+ PROP_GRID.clear();PROP_PAIR_LIST.length=0;let maxR=8;
+ for(const k of list)maxR=Math.max(maxR,k.hitbox.half.length());
+ // A cell spans the maximum possible pair diameter, so an overlapping OBB can only occupy
+ // its own cell or one of the 26 neighbours. This avoids SAT tests for props across the map.
+ const cell=Math.max(128,maxR*2+8),inv=1/cell;
+ for(let i=0;i<list.length;i++){const k=list[i],x=Math.floor(k.p.x*inv),y=Math.floor(k.p.y*inv),z=Math.floor(k.p.z*inv),key=x+','+y+','+z;let bucket=PROP_GRID.get(key);if(!bucket)PROP_GRID.set(key,bucket=[]);bucket.push(i);}
+ for(let i=0;i<list.length;i++){const a=list[i],cx=Math.floor(a.p.x*inv),cy=Math.floor(a.p.y*inv),cz=Math.floor(a.p.z*inv),ra=a.hitbox.half.length();
+  for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const bucket=PROP_GRID.get((cx+x)+','+(cy+y)+','+(cz+z));if(!bucket)continue;
+   for(const j of bucket){if(j<=i)continue;const b=list[j];if(a.rest&&b.rest)continue;const dx=b.p.x-a.p.x,dy=b.p.y-a.p.y,dz=b.p.z-a.p.z,reach=ra+b.hitbox.half.length()+1;if(dx*dx+dy*dy+dz*dz<=reach*reach)PROP_PAIR_LIST.push(a,b);}
+  }
  }
- for(const k of list){if(!k.rest)propFloorRescue(k);if(k.supported)k.grounded=true;const stable=k.worldGrounded||(k.supportBody&&k.supportBody.rest);if(k.grounded&&stable&&k.v.length()<1.5&&k.omega.length()<.38){k.sleep=(k.sleep||0)+total;if(k.sleep>.55){k.v.set(0,0,0);k.omega.set(0,0,0);k.rest=true;}}else k.sleep=0;k.m.position.copy(k.p);k.m.updateMatrixWorld(true);}}
+}
+function propTick(list,dt){
+ let count=0;const frame=++PROP_FRAME;for(let i=0;i<list.length;i++){const k=list[i];if(k&&k.m&&k.p&&k.v&&k.hitbox){PROP_TICK_LIST[count++]=k;k._propFrame=frame;}}PROP_TICK_LIST.length=count;if(!count)return;
+ const total=Math.min(.05,Math.max(0,dt));if(total<=0)return;
+ // Wake a stack if its support was picked up/removed or is moving again.
+ for(const k of PROP_TICK_LIST)if(k.rest&&k.supportBody&&(k.supportBody._propFrame!==frame||!k.supportBody.rest))propWake(k);
+ let maxSpeed=0;for(const k of PROP_TICK_LIST)if(!k.rest)maxSpeed=Math.max(maxSpeed,k.v.length());
+ // Normally one 60 Hz step is enough. Add steps only for a long frame or a very fast throw.
+ const steps=clamp(Math.ceil(Math.max(total*60-.05,maxSpeed*total/34)),1,3),h=total/steps,now=performance.now();
+ for(let st=0;st<steps;st++){
+  let active=0;
+  for(const k of PROP_TICK_LIST){k.supported=false;k._pairMoved=false;if(!k._pairStartP)k._pairStartP=new THREE.Vector3();if(!k._pairStartQ)k._pairStartQ=new THREE.Quaternion();if(!k.rest){k.supportBody=null;propStep(k,h);if(!k.rest)active++;}k._pairStartP.copy(k.p);k._pairStartQ.copy(k.m.quaternion);}
+  if(!active)continue;
+  propBuildPairList(PROP_TICK_LIST);
+  const pairN=PROP_PAIR_LIST.length/2,passes=pairN>36?2:3;
+  for(let pass=0;pass<passes;pass++)for(let q=0;q<PROP_PAIR_LIST.length;q+=2)propPair(PROP_PAIR_LIST[q],PROP_PAIR_LIST[q+1]);
+  // Pair corrections can push a prop towards a wall. Re-sweep only objects whose position
+  // was corrected, rather than ray-testing every prop again on every substep.
+  for(const k of PROP_TICK_LIST)if(k._pairMoved&&!k.rest){
+   k.m.position.copy(k.p);k.m.updateMatrixWorld(true);
+   const hit=propSweep(k,k._pairStartP,k._pairStartQ,k.p,k.m.quaternion);
+   if(hit){k.p.copy(k._pairStartP).lerp(k.p,Math.max(0,hit.f-.001));k.m.quaternion.copy(k._pairStartQ).slerp(k.m.quaternion,Math.max(0,hit.f-.001));for(const c of hit.contacts){const vn=k.v.dot(c.normal);if(vn<0)k.v.addScaledVector(c.normal,-vn);}if(hit.contacts.length)k.p.addScaledVector(hit.contacts[0].normal,.04);}
+  }
+ }
+ for(const k of PROP_TICK_LIST){
+  if(!k.rest&&now>=(k.nextFloorRescue||0)){k.nextFloorRescue=now+420;propFloorRescue(k);}
+  if(k.supported)k.grounded=true;
+  const stable=k.worldGrounded||(k.supportBody&&k.supportBody.rest);
+  if(k.grounded&&stable&&k.v.length()<2.1&&k.omega.length()<.52){k.sleep=(k.sleep||0)+total;if(k.sleep>.38){k.v.set(0,0,0);k.omega.set(0,0,0);k.rest=true;}}
+  else k.sleep=0;
+  k.m.position.copy(k.p);k.m.updateMatrixWorld(true);
+ }
+}
 function propFloorRescue(k){
  const h=k.hitbox.half,hy=Math.min(h.x,h.y,h.z),up=hy+22,o={x:k.p.x,y:k.p.y+up,z:k.p.z},L=up+hy+30;let sy=null;
  if(world.rt){const r=rtRay(world.rt,o.x,o.y,o.z,0,-1,0,L);if(r&&!r.bk&&r.ny>.5)sy=o.y-r.t;}
@@ -1820,7 +1861,7 @@ async function importPacks(files){const gr={};for(const f of files){const ps=(f.
  const names=Object.keys(gr);if(!names.length){err('No [pack]/model or [pack]/sound folders found');return;}const tot=names.reduce((q,n)=>q+gr[n].length,0);let done=0;
  for(const n of names)for(const[f,k]of gr[n]){loadUI('Importing pack '+n+'… '+(++done)+'/'+tot,done/tot);await libAdd(f.name,'pk',await f.arrayBuffer(),{pk:n,k});}
  S.pack=names[0];await packLoad(S.pack);bufs.clear();loadUI('Building weapon models…',1);await applyLoadout();save();renderPacks();renderWeps();loadDone();err(names.length+' pack(s) added');}
-document.querySelectorAll('.stabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.stabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('#t-set .sp').forEach(d=>d.hidden=d.dataset.sp!==b.dataset.s);if(b.dataset.s==='ctl'&&typeof syncCtl==='function')syncCtl();if(b.dataset.s==='layout')applyPCMatchLayout();});
+document.querySelectorAll('.stabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.stabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('#t-set .sp').forEach(d=>d.hidden=d.dataset.sp!==b.dataset.s);if(b.dataset.s==='ctl'){if(typeof syncCtl==='function')syncCtl();applyPCMatchLayout();}});
 function profilePreview(){const box=$('infLogoPreview');if(!box)return;const logo=profileLogo();box.innerHTML=logo?'<img src="'+esc(logo)+'" alt="Player logo">':'<span class="mi-silhouette"></span>';}
 function saveProfileFromSettings(){const name=$('infName');if(name)S.profile.name=String(name.value||'Player').replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,14)||'Player';S.profile.logo=profileLogo();save();try{localStorage.setItem('gs_player_name',profileName());if(S.profile.logo)localStorage.setItem('gs_player_logo',S.profile.logo);else localStorage.removeItem('gs_player_logo');}catch(e){}if(typeof MYP!=='undefined'&&MYP&&Object.keys(MYP).length&&typeof pushMe==='function')pushMe({name:profileName(),logo:profileLogo()});profilePreview();if(typeof renderMatchInfo==='function')renderMatchInfo(true);}
 (function bindPCMatchLayout(){
@@ -2425,8 +2466,8 @@ function lightTick(dt,now){if(!world)return;
 let shadowScanAt=0,shadowMapSize=0;
 const shadowMarked=new WeakSet();
 function markRealShadowTree(root){if(!root||!root.traverse)return;root.traverse(o=>{
- if(!o.isMesh||shadowMarked.has(o))return;
- const mats=Array.isArray(o.material)?o.material:[o.material];
+ if(!o.isMesh||shadowMarked.has(o))return;if(o.userData&&o.userData.noDynamicShadow){o.castShadow=false;o.receiveShadow=false;shadowMarked.add(o);return;}
+  const mats=Array.isArray(o.material)?o.material:[o.material];
  // Canvas/UI sprites, translucent particles and additive effects should not cast opaque silhouettes.
  const basic=mats.length&&mats.every(m=>m&&m.isMeshBasicMaterial);
  const translucent=mats.some(m=>m&&(m.transparent||m.opacity<.98));
@@ -2462,9 +2503,8 @@ function shadowTick(dt,now){
  if(now>=shadowScanAt){shadowScanAt=now+350;markRealShadowTree(world.grp);markRealShadowTree(PH.g);
   for(const b of bots)markRealShadowTree(b.m||b.H&&b.H.g);
   for(const r of RPLIST())markRealShadowTree(r.m||r.H&&r.H.g);
-  // Also mark visible physical props (dropped weapons, grenades and bomb models), not HUD or VFX.
-  for(const root of [...PK,...NADES]){markRealShadowTree(root.m||root.mesh||root.g||root);}
-  if(BM.drop&&BM.drop.mesh)markRealShadowTree(BM.drop.mesh);if(RADIO.g)markRealShadowTree(RADIO.g);
+  // Physical props use lightweight non-shadow-casting meshes to avoid expensive dynamic shadow passes.
+  if(RADIO.g)markRealShadowTree(RADIO.g);
   if(bombMesh)markRealShadowTree(bombMesh);
  }
 }
