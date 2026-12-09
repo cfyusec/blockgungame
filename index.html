@@ -1424,7 +1424,7 @@ function ragStep(R,h){const HK=world.small?'n':true,P_=R.pts;R.t+=h;
 function ragWake(R){R.rest=false;R.still=0;R.t=Math.min(R.t,4);}
 /* Bullet / explosion impulse: the hit capsule's joints take the most, nearby joints a share. */
 function ragImpulse(H,point,dir,power,seg,u){const R=H&&H.rag;if(!R||!point||!dir)return false;
- const L=Math.hypot(dir.x,dir.y,dir.z)||1,dx=dir.x/L,dy=dir.y/L,dz=dir.z/L,k0=Math.max(0,power)/60;
+ const L=Math.hypot(dir.x,dir.y,dir.z)||1,dx=dir.x/L,dy=dir.y/L,dz=dir.z/L,k0=Math.max(0,power)*.5/60;
  const add=(p,w)=>{p.px-=dx*k0*w;p.py-=dy*k0*w;p.pz-=dz*k0*w;};
  if(seg){const pa=R.pts[seg.a],pb=R.pts[seg.b],uu=clamp(u||0,0,1);if(pa===pb)add(pa,1.2);else{add(pa,1.2*(1-uu));add(pb,1.2*uu);}}
  for(const p of R.pts){const d=Math.hypot(p.x-point.x,p.y-point.y,p.z-point.z);if(d<70)add(p,.45*(1-d/70));}
@@ -2655,7 +2655,7 @@ function setupRealShadowQuality(){
 }
 let shadowEnabledLast=null,shadowQualityLast='',shadowNextUpdate=0;
 function shadowTick(dt,now){
- const enabled=!!world&&(playing||inMatch);
+ const enabled=!!world;
  if(shadowEnabledLast!==enabled){shadowEnabledLast=enabled;R.shadowMap.enabled=enabled;sun.castShadow=enabled;if(enabled){shadowMapSize=0;shadowNextUpdate=0;setupRealShadowQuality();R.shadowMap.needsUpdate=true;sun.shadow.needsUpdate=true;}}
  if(!enabled)return;
  const quality=shadowQualityForGame();if(quality!==shadowQualityLast){shadowQualityLast=quality;shadowMapSize=0;shadowNextUpdate=0;setupRealShadowQuality();}
@@ -2664,7 +2664,7 @@ function shadowTick(dt,now){
  sun.position.copy(center).addScaledVector(SUNV,3600);
  sun.target.updateMatrixWorld(true);sun.updateMatrixWorld(true);
  // Keep the shadow map live, but cap expensive redraws after newly spawned corpses/props.
- const shadowHz=Q()==='low'?6:Q()==='med'?8:12;if(now>=shadowNextUpdate){sun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;shadowNextUpdate=now+1000/shadowHz;}
+ const shadowHz=60;if(now>=shadowNextUpdate){sun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;shadowNextUpdate=now+1000/shadowHz;}
  // Scan new scene objects less often.
  if(now>=shadowScanAt){shadowScanAt=now+1400;if(!world._sm){world._sm=1;markRealShadowTree(world.grp);}markRealShadowTree(PH.g);
   for(const b of bots)markRealShadowTree(b.m||b.H&&b.H.g);
