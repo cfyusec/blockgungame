@@ -284,6 +284,15 @@ body.spec #touch{pointer-events:none}body.spec #touch .tcb:not([data-id="menu"])
  .mi-lane.ffa .mi-card{max-width:28px}
 }
 
+
+/* Mobile team HUD: hide the centre divider and keep T / CT in separate lanes. */
+@media(max-width:760px){
+ .mi-layout.mi-team-mode{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+ .mi-team-mid{display:none!important}
+ .mi-team-lane.t{justify-content:flex-end}
+ .mi-team-lane.ct{justify-content:flex-start}
+ .mi-team-lane .mi-roster-scroll{max-width:none;flex-wrap:wrap}
+}
 </style>
 </head>
 <body>
@@ -1324,7 +1333,7 @@ function ragStart2(H,g,from,hs,G,damage,seed){let rs_=(seed|0)||((Math.random()*
  const parts={},mkPart=(key,o,off,rot)=>{const par=o.parent,p0=o.position.clone(),r0=o.rotation.clone();scene.attach(o);const pvt=new THREE.Group();scene.add(pvt);pvt.attach(o);o.position.copy(off);o.rotation.copy(rot);parts[key]={o,par,p0,r0,pvt};},Z=new THREE.Vector3(),ZE=new THREE.Euler(0,0,0);
  mkPart('lA',H.lA,Z,ZE);mkPart('rA',H.rA,Z,ZE);mkPart('head',H.head,Z,new THREE.Euler(0,0,Math.PI));mkPart('bd',H.bd,new THREE.Vector3(0,-46,0),ZE);mkPart('lL',H.lL,Z,ZE);mkPart('rL',H.rL,Z,ZE);
  // Detached ragdoll parts remain visible and collidable, but are excluded from the dynamic shadow pass.
- for(const part of Object.values(parts))part.pvt.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;o.userData.noDynamicShadow=true;}});
+ if(H!==PCORPSE)for(const part of Object.values(parts))part.pvt.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;o.userData.noDynamicShadow=true;}});
  H.rag={pts,cons,segs,skip,idx,parts,t:0,still:0,rest:false,acc:0,ks:[[H.lK,H.lK.position.clone(),H.lK.rotation.clone()],[H.rK,H.rK.position.clone(),H.rK.rotation.clone()]]};
  ragApply(H);RAGS.push(H);}
 function ragApply(H){const R=H.rag,I=R.idx,P=k=>R.pts[I[k]],pr=R.parts,lS=P('lS'),rS=P('rS'),ne=P('neck'),lh=P('lHip'),rh=P('rHip'),hd=P('head');
@@ -1370,12 +1379,18 @@ function ragCollide(p,HK){const tx0=p.x,ty0=p.y,tz0=p.z;let sx=p.lx,sy=p.ly,sz=p
   if(vn<0){const e=vn<-1.2?(nh[1]>.6?.18:.3):0;vx-=nh[0]*vn*(1+e);vy-=nh[1]*vn*(1+e);vz-=nh[2]*vn*(1+e);}
   if(nh[1]>.6){vx*=.9;vz*=.9;}
   p.px=p.x-vx;p.py=p.y-vy;p.pz=p.z-vz;}}
-function ragStep(R,h){const HK=world.small?'n':true,P_=R.pts,q=Q(),iters=q==='low'?2:q==='med'?3:5,damp=Math.pow(.993,h*60);R.t+=h;
+function ragStep(R,h,full){
+ const HK=world.small?'n':true,P_=R.pts,q=Q(),iters=full?5:q==='low'?2:q==='med'?3:5,damp=Math.pow(.993,h*60);R.t+=h;
  for(const p of P_){p.lx=p.x;p.ly=p.y;p.lz=p.z;const vx=(p.x-p.px)*damp,vy=(p.y-p.py)*damp-900*h*h,vz=(p.z-p.pz)*damp;p.px=p.x;p.py=p.y;p.pz=p.z;p.x+=vx;p.y+=vy;p.z+=vz;}
- for(let it=0;it<iters;it++){ragSolve(R);if(it===Math.floor(iters/2))ragSelfCollide(R);}
- for(const p of P_)ragCollide(p,HK);
+ for(let it=0;it<iters;it++){
+  ragSolve(R);
+  if(full){if(it===2||it===4)ragSelfCollide(R);if(it===4)for(const p of P_)ragCollide(p,HK);}
+  else if(it===Math.floor(iters/2))ragSelfCollide(R);
+ }
+ if(!full)for(const p of P_)ragCollide(p,HK);
  let mv=0;for(const p of P_)mv+=Math.abs(p.x-p.lx)+Math.abs(p.y-p.ly)+Math.abs(p.z-p.lz);
- if(mv/P_.length<.12*(h*60))R.still+=h;else R.still=0;if(R.still>.5||R.t>6)R.rest=true;}
+ if(mv/P_.length<.12*(h*60))R.still+=h;else R.still=0;if(R.still>.5||R.t>6)R.rest=true;
+}
 function ragWake(R){R.rest=false;R.still=0;R.t=Math.min(R.t,4);}
 /* Bullet / explosion impulse: the hit capsule's joints take the most, nearby joints a share. */
 function ragImpulse(H,point,dir,power,seg,u){const R=H&&H.rag;if(!R||!point||!dir)return false;
@@ -1413,9 +1428,23 @@ let ragActorCache=[],ragActorCacheAt=0;
 function ragTouchActors(H,now){const R=H.rag;if(!R)return;if(now>=ragActorCacheAt){ragActorCacheAt=now+100;ragActorCache.length=0;if(!P.dead)ragActorCache.push({p:P.p,r:19,h:P.duck?36:72,vx:P.v.x,vz:P.v.z});for(const b of bots)if(!b.dead)ragActorCache.push({p:b.p,r:19,h:b.duck?36:72,vx:b.vx||0,vz:b.vz||0});for(const r of RPLIST())if(!r.dead&&r.has)ragActorCache.push({p:r.p,r:19,h:r.duck?36:72,vx:0,vz:0});}
  const ne=R.pts[R.idx.neck];for(const a of ragActorCache){const c=a.p,dx0=ne.x-c.x,dz0=ne.z-c.z;if(dx0*dx0+dz0*dz0>28900)continue;for(const p of R.pts){const dx=p.x-c.x,dz=p.z-c.z;if(dx*dx+dz*dz>2304)continue;const qy=clamp(p.y,c.y+8,c.y+a.h-8),dy=p.y-qy,L=Math.hypot(dx,dz),dist=Math.hypot(L,dy),min=a.r+(p.r||4)+3;if(dist<min&&dist>.001){const nx=L>.001?dx/L:1,nz=L>.001?dz/L:0,ny=clamp(dy/dist*.25,-.1,.1),depth=min-dist,sp=Math.min(300,depth*14+Math.max(0,a.vx*nx+a.vz*nz)*.6),k=sp/60;p.px-=nx*k;p.py-=ny*k;p.pz-=nz*k;ragWake(R);}}}}
 
-function ragTick(dt){if(!world||!RAGS.length)return;const now=performance.now(),q=Q(),hz=q==='low'?24:q==='med'?30:45,step=1/hz;for(let i=0;i<RAGS.length;i++){const H=RAGS[i],R=H.rag;if(!R)continue;if(H.gs)H.gs.visible=false;
- try{if(R.rest)continue;if((now-(R.actorCheckAt||0))>=(q==='low'?260:q==='med'?210:150)){R.actorCheckAt=now;ragTouchActors(H,now);}R.acc+=Math.min(dt,.06);let n=0,stepped=false;while(R.acc>=step&&n++<2){R.acc-=step;ragStep(R,step);stepped=true;}if(R.acc>step*2)R.acc=step*2;if(stepped)ragApply(H);
- }catch(e){console.error('[ragdoll tick]',e);try{unragdoll(H);}catch(_){}H.rag=null;}}}
+function ragTick(dt){
+ if(!world||!RAGS.length)return;
+ const now=performance.now(),q=Q();let spent=0;
+ for(let i=0;i<RAGS.length;i++){
+  const H=RAGS[i],R=H.rag;if(!R)continue;if(H.gs)H.gs.visible=false;
+  const full=H===PCORPSE,hz=full?60:q==='low'?24:q==='med'?30:45,step=1/hz;
+  try{
+   if(R.rest)continue;if(!full&&spent>4)continue;
+   const t0=performance.now();
+   if((now-(R.actorCheckAt||0))>=(full?150:q==='low'?260:q==='med'?210:150)){R.actorCheckAt=now;ragTouchActors(H,now);}
+   R.acc+=Math.min(dt,full ? .05 : .06);let n=0,stepped=false;
+   while(R.acc>=step&&n++<2){R.acc-=step;ragStep(R,step,full);stepped=true;}
+   if(R.acc>step*2)R.acc=step*2;if(stepped)ragApply(H);
+   spent+=performance.now()-t0;
+  }catch(e){console.error('[ragdoll tick]',e);try{unragdoll(H);}catch(_){}H.rag=null;}
+ }
+}
 function eyesClose(H){const m=H.head&&H.head.material;if(!Array.isArray(m)||H.eyeOpen)return;const f=m[5];if(!f||!f.map)return;H.eyeOpen=f.map;f.map=faceTex(f.map===faceTex(1)?3:2);}
 function eyesOpen(H){if(H.eyeOpen&&H.head&&Array.isArray(H.head.material))H.head.material[5].map=H.eyeOpen;H.eyeOpen=null;}
 function unragdoll(H){eyesOpen(H);if(H.gs){H.gs.visible=true;if(H.gunSaved){const g_=H.gunSaved;H.gunSaved=null;setGun(H,g_);}}const R=H.rag;if(!R)return;for(const k in R.parts){const p=R.parts[k];p.par.add(p.o);p.o.position.copy(p.p0);p.o.rotation.copy(p.r0);scene.remove(p.pvt);}
@@ -1430,7 +1459,7 @@ function playerRag(from,hs,grp,damage,seed){try{pcClear();const H=mkHuman(0xe874
  for(const k of['lL','rL','lK','rK','lA','rA','bd','head']){H[k].position.copy(PH[k].position);H[k].rotation.copy(PH[k].rotation);}
  scene.add(H.g);H.g.updateMatrixWorld(true);markRealShadowTree(H.g);PCORPSE=H;PH.g.visible=false;ragStart(H,H.g,from,hs,grp,damage,seed);}catch(e){console.warn('[player corpse]',e);}}
 function clearAllRags(){pcClear();for(const H of RAGS.slice())unragdoll(H);}
-function clearRoundRags(){clearAllRags();}
+function clearRoundRags(){for(const H of RAGS.slice())if(H!==PCORPSE)unragdoll(H);}
 function ragClear(H){eyesOpen(H);if(H.gs){H.gs.visible=true;if(H.gunSaved){const g_=H.gunSaved;H.gunSaved=null;setGun(H,g_);}}if(!H.rag)return;for(const k in H.rag.parts)scene.remove(H.rag.parts[k].pvt);H.rag=null;H.ragHat=null;const i=RAGS.indexOf(H);if(i>=0)RAGS.splice(i,1);}
 function animHuman(H,v,dt,cr){if(H.rag)return;H.ph+=v*dt*.045;H.amp+=(Math.min(1,Math.abs(v)/190)-H.amp)*Math.min(1,dt*9);H.cr=(H.cr||0)+((cr?1:0)-(H.cr||0))*Math.min(1,dt*12);const a=H.amp,c=H.cr,s=Math.sin(H.ph)*.8*a,t=performance.now()/1000;
  H.lL.rotation.x=s*(1-c)+c;H.rL.rotation.x=-s*(1-c)+c;H.lK.rotation.x=-Math.max(0,Math.cos(H.ph))*.9*a*(1-c)-1.9*c;H.rK.rotation.x=-Math.max(0,-Math.cos(H.ph))*.9*a*(1-c)-1.9*c;H.lL.position.y=H.rL.position.y=34-14*c;
@@ -1505,16 +1534,47 @@ async function prepareNav(){const w=world,key=String(S.map);w.nav=null;const rec
  const nav=await buildNav(w,p=>{if(!inMatch)info('Bots are learning the map… '+Math.round(p*100)+'%');},()=>world!==w);if(!nav||world!==w)return;w.nav=nav;info('Bots learned the map ✓',3000);
  try{await libAdd(key+' nav','nav',new TextEncoder().encode(JSON.stringify(navOut(nav))).buffer,{w:key,k:Date.now()});}catch(e){}}
 function nearNode(nav,x,y,z){const ix=Math.floor((x-nav.B.x0)/nav.C),iz=Math.floor((z-nav.B.z0)/nav.C);let bi=-1,bd=1e9;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=nav.col.get((ix+a)*nav.nz+iz+b);if(l)for(const i of l){const n=nav.nodes[i],d=Math.hypot(n.x-x,n.z-z)+Math.abs(n.y-y)*2;if(d<bd){bd=d;bi=i;}}}return bi;}
-function astar(nav,s,g,team){const N=nav.nodes,dg=nav.dg&&nav.dg[team==='CT'?'CT':'T'],gs=new Float32Array(N.length).fill(1e9),from=new Int32Array(N.length).fill(-1),cl=new Uint8Array(N.length),h=[];
- const push=(i,f)=>{h.push([f,i]);let k=h.length-1;while(k>0){const p=(k-1)>>1;if(h[p][0]<=h[k][0])break;[h[p],h[k]]=[h[k],h[p]];k=p;}},
- pop=()=>{const t=h[0],l=h.pop();if(h.length){h[0]=l;let k=0;for(;;){const a=2*k+1,b=a+1;let m=k;if(a<h.length&&h[a][0]<h[m][0])m=a;if(b<h.length&&h[b][0]<h[m][0])m=b;if(m===k)break;[h[m],h[k]]=[h[k],h[m]];k=m;}}return t;};
- gs[s]=0;push(s,0);let it=0;const G=N[g];while(h.length&&it++<30000){const i=pop()[1];if(cl[i])continue;cl[i]=1;if(i===g)break;const n=N[i];for(const j of n.a){if(cl[j])continue;const m=N[j],c=gs[i]+Math.hypot(m.x-n.x,m.z-n.z)+Math.abs(m.y-n.y)*.5+(dg?dg[j]*1.2:0);if(c<gs[j]){gs[j]=c;from[j]=i;push(j,c+Math.hypot(m.x-G.x,m.z-G.z));}}}
- if(from[g]<0&&s!==g)return null;const p=[];for(let i=g;i!==-1;i=from[i]){p.push(i);if(i===s)break;}return p.reverse();}
+function astar(nav,s,g,team){
+ const N=nav.nodes,n=N.length,dg=nav.dg&&nav.dg[team==='CT'?'CT':'T'],t0=performance.now();
+ let W=nav._as;
+ if(!W||W.gs.length!==n)W=nav._as= {gs:new Float32Array(n),from:new Int32Array(n),cl:new Int32Array(n),op:new Int32Array(n),st:0,hf:new Float32Array(1024),hi:new Int32Array(1024)};
+ let st=++W.st;
+ if(st>2147483000){W.op.fill(0);W.cl.fill(0);W.st=st=1;}
+ let hn=0,hf=W.hf,hi=W.hi;
+ const push=(i,f)=>{
+  if(hn>=hf.length){const a=new Float32Array(hn*2),b=new Int32Array(hn*2);a.set(hf);b.set(hi);W.hf=hf=a;W.hi=hi=b;}
+  let k=hn++;
+  while(k>0){const p=(k-1)>>1;if(hf[p]<=f)break;hf[k]=hf[p];hi[k]=hi[p];k=p;}
+  hf[k]=f;hi[k]=i;
+ };
+ const pop=()=>{
+  const r=hi[0],lf=hf[--hn],li=hi[hn];
+  if(hn>0){let k=0;for(;;){let c=2*k+1;if(c>=hn)break;if(c+1<hn&&hf[c+1]<hf[c])c++;if(hf[c]>=lf)break;hf[k]=hf[c];hi[k]=hi[c];k=c;}hf[k]=lf;hi[k]=li;}
+  return r;
+ };
+ const G=N[g],hh=i=>Math.hypot(N[i].x-G.x,N[i].z-G.z);
+ W.gs[s]=0;W.op[s]=st;W.from[s]=-1;push(s,hh(s));
+ let it=0,best=s,bh=hh(s);
+ while(hn&&it++<8000){
+  if((it&127)===0&&performance.now()-t0>3.5)break;
+  const i=pop();if(W.cl[i]===st)continue;W.cl[i]=st;if(i===g){best=g;break;}
+  const h0=hh(i);if(h0<bh){bh=h0;best=i;}
+  const a=N[i];
+  for(const j of a.a){
+   if(W.cl[j]===st)continue;
+   const m=N[j],c=W.gs[i]+Math.hypot(m.x-a.x,m.z-a.z)+Math.abs(m.y-a.y)*.5+(dg?dg[j]*.4:0);
+   if(W.op[j]!==st||c<W.gs[j]){W.op[j]=st;W.gs[j]=c;W.from[j]=i;push(j,c+hh(j));}
+  }
+ }
+ if(best===s&&s!==g)return null;
+ const p=[];for(let i=best;i!==-1;i=W.from[i]){p.push(i);if(i===s)break;}
+ return p.reverse();
+}
 const BOT_SIM_STEP=1/30;let BOT_SIM_ACC=0,BOT_PLAN_BUDGET=0;
 function botGoto(b,g,dt){const nav=world.nav;if(!nav)return[g.x-b.p.x,g.z-b.p.z];
  if(!nav.dgL){nav.dgL=1;try{const j=JSON.parse(localStorage.getItem('dg:'+S.map+':'+nav.nodes.length)||'null');if(j&&j.T&&j.T.length===nav.nodes.length)nav.dg={T:Float32Array.from(j.T),CT:Float32Array.from(j.CT)};}catch(e){}}
  const now=performance.now();
- if(nav.dg&&now-(nav.dgN||0)>5000){nav.dgN=now;if((nav.dgS=(nav.dgS||0)+1)%6===0){try{localStorage.setItem('dg:'+S.map+':'+nav.nodes.length,JSON.stringify({T:Array.from(nav.dg.T,v=>Math.round(v)),CT:Array.from(nav.dg.CT,v=>Math.round(v))}));}catch(e){}}for(const k in nav.dg){const a=nav.dg[k];for(let i=0;i<a.length;i++)a[i]*=.985;}}
+ if(nav.dg&&now-(nav.dgN||0)>5000){nav.dgN=now;if(false){try{localStorage.setItem('dg:'+S.map+':'+nav.nodes.length,JSON.stringify({T:Array.from(nav.dg.T,v=>Math.round(v)),CT:Array.from(nav.dg.CT,v=>Math.round(v))}));}catch(e){}}for(const k in nav.dg){const a=nav.dg[k];for(let i=0;i<a.length;i++)a[i]*=.985;}}
  const shift=Math.hypot((b.gx===undefined?g.x:b.gx)-g.x,(b.gz===undefined?g.z:b.gz)-g.z);
  const expired=(b.pt=(b.pt===undefined?0:b.pt)-dt)<=0;
  const needPlan=!!b.forceRepath||(!b.path&&now>=(b.noPathUntil||0))||(!!b.path&&(expired||shift>320));
@@ -1687,7 +1747,7 @@ function dmTick(dt,now){decalTick();stepTick(dt);ragTick(dt);rpTick(dt);PROP_INP
  sgTick(dt);
  if(reloadT>0){reloadT-=dt;if(reloadT<=0){reloadT=0;if(vm)vm.rate(1);const id=S.load[cs],w=W[id],a=ammoOf(id),n=Math.min(w.mag-a.m,a.r);a.m+=n;a.r-=n;}}
  if(P.dead&&!BM.on&&!ONL){P.rt-=dt;if(P.rt<=0){P.hp=100;P.ar=100;P.hel=true;P.dead=false;third=false;S.load=S.load.map((x,i)=>x||defLoad()[i]);AM={};GN={hegrenade:1,flashbang:2,smokegrenade:1};reloadT=0;punch=punchY=0;applyLoadout();restart(true);}}
- BOT_SIM_ACC=Math.min(BOT_SIM_STEP*3,BOT_SIM_ACC+dt);let botPasses=0;while(BOT_SIM_ACC>=BOT_SIM_STEP&&botPasses<3){BOT_PLAN_BUDGET=bots.length>=12?2:3;for(const b of bots)botTick(b,BOT_SIM_STEP);BOT_SIM_ACC-=BOT_SIM_STEP;botPasses++;}
+ BOT_SIM_ACC=Math.min(BOT_SIM_STEP*3,BOT_SIM_ACC+dt);let botPasses=0;BOT_PLAN_BUDGET=bots.length>=12?1:2;while(BOT_SIM_ACC>=BOT_SIM_STEP&&botPasses<3){for(const b of bots)botTick(b,BOT_SIM_STEP);BOT_SIM_ACC-=BOT_SIM_STEP;botPasses++;}
  const id=S.load[cs],a=W[id]&&W[id].mag?ammoOf(id):null;
  if(HUD_OLD)$('dm').textContent=(P.dead?'YOU DIED · respawning\n':'')+''+(WBY[id]?WBY[id].name:'')+(id in SIL&&SIL[id]?' [SIL]':'')+(BURST[id]?' [BURST]':'')+(a?'  '+a.m+'/'+a.r:'')+(reloadT>0?' (reload)':'')+'\n'+[['hegrenade','HE'],['flashbang','FB'],['smokegrenade','SG']].map(([g,n])=>id===g?'['+n+' '+GN[g]+']':n+' '+GN[g]).join(' ')+'\nFrags '+P.fr+' · Deaths '+P.de+' · limit '+FL+(S.gm.mode==='tdm'?'\nT '+TSC.T+' – CT '+TSC.CT+' (you: '+P.team+')':'')+(BM.on?bombHud():'')+(ONL?netHud():'')+(S.gm.time>0?' · '+Math.floor(gmT/60)+':'+String(Math.floor(gmT%60)).padStart(2,'0'):'');}
 function wepRow(w,o){const ks=[['mdl','Model']];
@@ -1732,7 +1792,7 @@ function splat(x,y,z){if(!DEC.splat){const c=document.createElement('canvas');c.
  const k=5+Math.random()*10;_dd.position.set(x,y+.9,z);_dd.rotation.set(-Math.PI/2,0,Math.random()*6);_dd.scale.set(k,k,1);_dd.updateMatrix();decalAdd(DEC.splat,_dd.matrix);}let bGeo=null,bMat=null,NEAR=null;
 function applyBloodColor(){const c=S.gfx.bloodColor||'#a00808';if(bMat)bMat.color.set(c);if(DEC.splat)DEC.splat.im.material.color.set(c).multiplyScalar(.85);}
 function blood(p,d,n){if(!(S.gfx.blood>0))return;if(!bGeo){bGeo=new THREE.BoxGeometry(2.2,2.2,2.2);bMat=new THREE.MeshBasicMaterial({color:new THREE.Color(S.gfx.bloodColor||'#a00808'),fog:false});}
- for(let i=0,N=Math.round((n||8)*2.2*S.gfx.blood);i<N;i++){const m=new THREE.Mesh(bGeo,bMat);m.position.set(p.x,p.y,p.z);scene.add(m);BL.push({m,v:new THREE.Vector3(d.x*130+(Math.random()-.5)*200,d.y*80+Math.random()*150,d.z*130+(Math.random()-.5)*200),t:.6+Math.random()*.6});}}
+ for(let i=0,N=Math.min(Math.round((n||8)*2.2*S.gfx.blood),(Q()==='low'?36:80)-BL.length);i<N;i++){const m=new THREE.Mesh(bGeo,bMat);m.position.set(p.x,p.y,p.z);scene.add(m);BL.push({m,v:new THREE.Vector3(d.x*130+(Math.random()-.5)*200,d.y*80+Math.random()*150,d.z*130+(Math.random()-.5)*200),t:.6+Math.random()*.6});}}
 /* ---------- Shared rigid-body physics for dropped weapons, grenades and C4 ----------
    World collision uses swept OBB surface samples against BSP triangles / static map meshes.
    Props share a 15-axis OBB solver, friction, angular impulse and sleep support. */
@@ -2549,7 +2609,7 @@ function shadowTick(dt,now){
  // Keep the shadow map live, but cap expensive redraws after newly spawned corpses/props.
  const shadowHz=Q()==='low'?6:Q()==='med'?8:12;if(now>=shadowNextUpdate){sun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;shadowNextUpdate=now+1000/shadowHz;}
  // Scan new scene objects less often.
- if(now>=shadowScanAt){shadowScanAt=now+1400;markRealShadowTree(world.grp);markRealShadowTree(PH.g);
+ if(now>=shadowScanAt){shadowScanAt=now+1400;if(!world._sm){world._sm=1;markRealShadowTree(world.grp);}markRealShadowTree(PH.g);
   for(const b of bots)markRealShadowTree(b.m||b.H&&b.H.g);
   for(const r of RPLIST())markRealShadowTree(r.m||r.H&&r.H.g);
   // Physical props use lightweight non-shadow-casting meshes to avoid expensive dynamic shadow passes.
