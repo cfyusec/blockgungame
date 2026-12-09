@@ -445,7 +445,7 @@ try{const oldN=localStorage.getItem('gs_player_name'),oldL=localStorage.getItem(
 const profileName=()=>String(S.profile&&S.profile.name||'Player').replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,14)||'Player';
 const profileLogo=()=>{const v=S.profile&&S.profile.logo||'';return /^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(v)?v:'';};
 S.fov=70; /* FOV is locked at 70 */
-if(S.gfx&&S.gfx.sqAuto){S.gfx.shadowQuality='max';delete S.gfx.sqAuto;}
+if(S.gfx&&S.gfx.sqAuto){S.gfx.shadowQuality='low';delete S.gfx.sqAuto;}
 S.gfx=Object.assign({blood:1,fog:'auto',smoke:'high',holes:80,tracers:true,rag:true,adapt:true,cull:true,shadow:true,shadowQuality:'low',shadowDist:2200,bloodColor:'#a00808',aspect:'auto'},S.gfx);S.gfx.aspect=['auto','16:9','16:10','4:3','5:4','21:9'].includes(S.gfx.aspect)?S.gfx.aspect:'auto';S.gfx.shadow=true;S.gfx.shadowDist=clamp(+S.gfx.shadowDist||2200,1000,3000);S.gfx.shadowQuality=S.gfx.shadowQuality||'low';
 S.vo=Object.assign({x:0,y:0,z:0},S.vo);
 S.xh=Object.assign({style:'cross',color:'#4cff4c',size:8,thick:2,gap:4},S.xh);
@@ -897,7 +897,7 @@ function setPlayer(m){if(pm)pv.remove(pm.wrap);pm=m;pph.visible=!m;if(!m)return;
  const idle=f(new RegExp('^'+NX+'.*(idle|stand|look)','i'),0),run=f(new RegExp('^'+NX+'.*run','i'),idle),walk=f(new RegExp('^'+NX+'.*walk','i'),run);
  const cidle=f(/(crouch|duck).*idle|^crouch$|^duck$/i,idle),cmove=f(/(crouch|duck).*(run|walk|move)|crawl/i,cidle),jump=f(/^(?!.*long).*jump/i,f(/jump/i,idle));
  pseq={idle,run,walk,cidle,cmove,jump};m.setIdle(idle);m.play(idle);m.update(0);
- pv.remove(wrap);wrap.position.y=0;wrap.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(wrap);if(isFinite(bb.min.y)&&Math.abs(bb.min.y)<100)wrap.position.y=-bb.min.y;pv.add(wrap);if(ghostOn)wrap.traverse(o=>{if(!o.isMesh)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m){m.colorWrite=false;m.depthWrite=false;}});});}
+ pv.remove(wrap);wrap.position.y=0;wrap.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(wrap);if(isFinite(bb.min.y)&&Math.abs(bb.min.y)<100)wrap.position.y=-bb.min.y;pv.add(wrap);markRealShadowTree(wrap);applyBodyGhostTree(wrap,!third&&!P.dead);}
 function animPlayer(m,sp,dt){const q=pseq,wk=K.ShiftLeft||K.ShiftRight;let i,r=1,hold=false;
  if(!P.g){i=q.jump;hold=true;}else if(P.duck)i=sp>20?q.cmove:q.cidle;else if(sp>20)i=(wk||sp<190)?q.walk:q.run;else i=q.idle;
  const s=m.seqs[i];if(P.g&&sp>20&&s){const gs=s.gs>5?s.gs:(i===q.walk?130:i===q.cmove?83:250);r=clamp(sp/gs,0.3,2.4);}
@@ -2625,7 +2625,7 @@ function markRealShadowTree(root){if(!root||!root.traverse)return;root.traverse(
  else{o.castShadow=true;o.receiveShadow=true;}
  shadowMarked.add(o);
  });}
-function shadowQualityForGame(){const q=Q();if(q==='low')return'verylow';if(q==='med')return'low';return S.gfx.shadowQuality||'low';}
+function shadowQualityForGame(){return S.gfx.shadowQuality||'low';}
 function setupRealShadowQuality(){
  const gl=R.getContext(),limit=gl.getParameter(gl.MAX_TEXTURE_SIZE)||4096,q=shadowQualityForGame();
  // Six selectable tiers. Keep the GPU's maximum texture size as the hard limit.
@@ -2636,7 +2636,7 @@ function setupRealShadowQuality(){
   if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
   sun.shadow.needsUpdate=true;
  }
- const sc=sun.shadow.camera;const D=clamp(+S.gfx.shadowDist||2200,300,6000);sc.left=-D;sc.right=D;sc.top=D;sc.bottom=-D;sc.near=1;sc.far=7800;sc.updateProjectionMatrix();
+ const sc=sun.shadow.camera;sc.layers.enable(1);const D=clamp(+S.gfx.shadowDist||2200,1000,3000);sc.left=-D;sc.right=D;sc.top=D;sc.bottom=-D;sc.near=1;sc.far=7800;sc.updateProjectionMatrix();
  const texel=(2*D)/size;const tch=('ontouchstart' in window)||navigator.maxTouchPoints>0;sun.shadow.bias=tch?-0.0003:-0.00008-0.00004*Math.min(6,D/1000);sun.shadow.normalBias=clamp(texel*(tch?2.6:1.8),.9,40);sun.shadow.radius=4;
  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 }
@@ -2807,7 +2807,8 @@ let gameResizeQueued=false;
 let shF=0;function shadowThrottle(){}
 const _cf=new THREE.Vector3();let dimLast=false,ghostOn=false;
 /* First person: the player's own body is invisible to the camera (no colour / depth write) but still casts its shadow, so you can see your own shadow. */
-function bodyGhost(on){if(on===ghostOn)return;ghostOn=on;pv.traverse(o=>{if(!o.isMesh)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m){m.colorWrite=!on;m.depthWrite=!on;}});});}
+function applyBodyGhostTree(root,on){if(!root||!root.traverse)return;root.traverse(o=>{if(!o.isMesh)return;o.layers.set(on?1:0);if(on){o.castShadow=true;}const mats=Array.isArray(o.material)?o.material:[o.material];for(const m of mats)if(m){m.colorWrite=!on;m.depthWrite=!on;}});}
+function bodyGhost(on){if(on===ghostOn){return;}ghostOn=on;applyBodyGhostTree(pv,on);}
 function resize(){
  // Render the selected aspect ratio into the FULL display. Unlike letterbox mode,
  // this deliberately stretches 4:3 / 5:4 to fill a widescreen panel like CS stretched res.
