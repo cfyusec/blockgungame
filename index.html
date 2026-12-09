@@ -692,7 +692,7 @@ function boxMap(n,L,SP,ST){const g=new THREE.Group(),BX=[],tex=gridTex();
    b.rot=true;b.u=u;b.h=h;b.c=c;b.pl={};b.x0=c[0]-x[0];b.x1=c[0]+x[0];b.y0=c[1]-x[1];b.y1=c[1]+x[1];b.z0=c[2]-x[2];b.z1=c[2]+x[2];b.lo=[b.x0-16,b.y0-72,b.z0-16];b.hi=[b.x1+16,b.y1,b.z1+16];}
   const ge=new THREE.BoxGeometry(w,th,d),uv=ge.attributes.uv,dm=[[d,th],[d,th],[w,d],[w,d],[w,th],[w,th]];
   for(let f=0;f<6;f++)for(let i=0;i<4;i++){const k=f*4+i;uv.setXY(k,uv.getX(k)*dm[f][0]/64,uv.getY(k)*dm[f][1]/64);}
-  const m=new THREE.Mesh(ge,new THREE.MeshLambertMaterial({map:tex,color:safeMatColor(col)}));m.position.set(cx,top-th/2,cz);if(rx||ry||rz){m.rotation.order='YXZ';m.rotation.set(rx*Math.PI/180,ry*Math.PI/180,rz*Math.PI/180);}g.add(m);};
+  const m=new THREE.Mesh(ge,new THREE.MeshLambertMaterial({map:tex,color:safeMatColor(col)}));b.mesh=m;m.position.set(cx,top-th/2,cz);if(rx||ry||rz){m.rotation.order='YXZ';m.rotation.set(rx*Math.PI/180,ry*Math.PI/180,rz*Math.PI/180);}g.add(m);};
  if(L){L.forEach(b=>add(b[0],b[1],b[2],b[3],b[4],b[6],'',b[5],b[7],b[8],b[9]));}else{
   add(0,0,-1000,1600,2400,0xb8c4d0);
   for(let i=1;i<=8;i++)add(-600,16*i,-60-i*48,120,48,0xd0d8e0);
@@ -702,14 +702,52 @@ function boxMap(n,L,SP,ST){const g=new THREE.Group(),BX=[],tex=gridTex();
   [64,128,192,256,320].forEach(q=>{z-=q;add(300,64,z-48,128,96,0x90b0f0);z-=96;});
   add(560,200,-700,32,800,0xe0c070,'',200);
  }
+ // JSON-map spatial broad phase. This indexes every map block without removing or
+ // merging any geometry. Existing exact AABB/OBB narrow-phase tests still decide hits.
+ const BOX_GRID_SIZE=256,boxGrid=new Map(),boxKey=(ix,iz)=>ix+','+iz;
+ for(const q of BX){
+  const ix0=Math.floor(q.lo[0]/BOX_GRID_SIZE),ix1=Math.floor(q.hi[0]/BOX_GRID_SIZE);
+  const iz0=Math.floor(q.lo[2]/BOX_GRID_SIZE),iz1=Math.floor(q.hi[2]/BOX_GRID_SIZE);
+  for(let ix=ix0;ix<=ix1;ix++)for(let iz=iz0;iz<=iz1;iz++){
+   const key=boxKey(ix,iz);let bucket=boxGrid.get(key);
+   if(!bucket)boxGrid.set(key,bucket=[]);
+   bucket.push(q);
+  }
+ }
+ let boxQueryStamp=0;
+ const boxQueryScratch=[],rayQueryScratch=[];
+ const collectBoxCandidates=(x0,z0,x1,z1,out)=>{
+  out.length=0;
+  const ix0=Math.floor(Math.min(x0,x1)/BOX_GRID_SIZE),ix1=Math.floor(Math.max(x0,x1)/BOX_GRID_SIZE);
+  const iz0=Math.floor(Math.min(z0,z1)/BOX_GRID_SIZE),iz1=Math.floor(Math.max(z0,z1)/BOX_GRID_SIZE);
+  // Very long traces are rare; full scan is safer and cheaper than visiting hundreds of cells.
+  if((ix1-ix0+1)*(iz1-iz0+1)>160){out.push(...BX);return out;}
+  const stamp=++boxQueryStamp;
+  for(let ix=ix0;ix<=ix1;ix++)for(let iz=iz0;iz<=iz1;iz++){
+   const bucket=boxGrid.get(boxKey(ix,iz));if(!bucket)continue;
+   for(const q of bucket)if(q._queryStamp!==stamp){q._queryStamp=stamp;out.push(q);}
+  }
+  return out;
+ };
+ const rayCandidates=(o,d,max)=>{
+  const endX=o.x+d.x*max,endZ=o.z+d.z*max;
+  const boxes=collectBoxCandidates(o.x,o.z,endX,endZ,boxQueryScratch),out=rayQueryScratch;
+  out.length=0;for(const q of boxes)if(q.mesh)out.push(q.mesh);
+  return out;
+ };
+ const boxCandidatesAt=(x,z)=>{
+  const key=boxKey(Math.floor(x/BOX_GRID_SIZE),Math.floor(z/BOX_GRID_SIZE));
+  return boxGrid.get(key)||[];
+ };
  /* rotated boxes: Minkowski sum (OBB + player AABB) as convex plane set, cached per player height */
  const hull=(q,hh,R=16)=>{const key=hh+'_'+R;if(q.pl[key])return q.pl[key];const u=q.u,a=q.h,c=q.c,E=[[1,0,0],[0,1,0],[0,0,1]],cand=[...u,...E],out=[];
   for(const ui of u)for(const ej of E){const n=[ui[1]*ej[2]-ui[2]*ej[1],ui[2]*ej[0]-ui[0]*ej[2],ui[0]*ej[1]-ui[1]*ej[0]],l=Math.hypot(n[0],n[1],n[2]);if(l>1e-6)cand.push([n[0]/l,n[1]/l,n[2]/l]);}
   for(const n of cand){let ra=0;for(let i=0;i<3;i++)ra+=Math.abs(n[0]*u[i][0]+n[1]*u[i][1]+n[2]*u[i][2])*a[i];const rb=R*Math.abs(n[0])+hh/2*Math.abs(n[1])+R*Math.abs(n[2]),off=n[0]*c[0]+n[1]*(c[1]-hh/2)+n[2]*c[2];out.push([n[0],n[1],n[2],off+ra+rb],[-n[0],-n[1],-n[2],-off+ra+rb]);}
   return q.pl[key]=out;};
- const free=(x,y,z,dk)=>{const hh=dk?36:72;for(const q of BX)if(x>q.lo[0]&&x<q.hi[0]&&y>q.y0-hh&&y<q.hi[1]&&z>q.lo[2]&&z<q.hi[2]&&(!q.rot||hull(q,hh).every(p=>p[0]*x+p[1]*y+p[2]*z<p[3])))return false;return true;};
+ const free=(x,y,z,dk)=>{const hh=dk?36:72;for(const q of boxCandidatesAt(x,z))if(x>q.lo[0]&&x<q.hi[0]&&y>q.y0-hh&&y<q.hi[1]&&z>q.lo[2]&&z<q.hi[2]&&(!q.rot||hull(q,hh).every(p=>p[0]*x+p[1]*y+p[2]*z<p[3])))return false;return true;};
  const trace=(ax,ay,az,bx,by,bz,dk)=>{const hh=dk==='n'?16:dk?36:72,a=[ax,ay,az],d=[bx-ax,by-ay,bz-az];let best=1,bn=null,hb=null;
-  for(const q of BX){
+  const candidates=collectBoxCandidates(ax,az,bx,bz,boxQueryScratch);
+  for(const q of candidates){
    if(q.rot){let t2=-1e9,f2=1e9,n2=null,ms2=false;for(const p of hull(q,hh,dk==='n'?8:16)){const d0=p[0]*ax+p[1]*ay+p[2]*az-p[3],d1=p[0]*bx+p[1]*by+p[2]*bz-p[3];if(d0>0&&d1>0){ms2=true;break;}if(d0<=0&&d1<=0)continue;const t=d0/(d0-d1);if(d0>0){if(t>t2){t2=t;n2=p;}}else if(t<f2)f2=t;}
     if(!ms2&&n2&&t2<f2&&t2<best){best=t2;bn=[n2[0],n2[1],n2[2]];hb=q;}continue;}
    let tn=-1e9,tf=1e9,ka=-1,ks=0,miss=false;
@@ -719,7 +757,7 @@ function boxMap(n,L,SP,ST){const g=new THREE.Group(),BX=[],tex=gridTex();
    if(!miss&&ka>=0&&tn<tf&&tn>=0&&tn<best){best=tn;bn=[0,0,0];bn[ka]=ks;hb=q;}}
   if(!bn)return{f:1,x:bx,y:by,z:bz,n:null,all:false};
   return{f:best,x:ax+d[0]*best+bn[0]*0.02,y:ay+d[1]*best+bn[1]*0.02,z:az+d[2]*best+bn[2]*0.02,n:bn,all:false,box:hb};};
- return{small:true,grp:g,trace,free,spawn:SP?SPf(SP[0]):L&&L[0]?{x:L[0][0],y:L[0][1],z:L[0][2],yaw:0}:{x:0,y:0,z:100,yaw:0},spawns:SP?SP.map(SPf):L?L.map(b=>({x:b[0],y:b[1],z:b[2],yaw:0})):undefined,killY:L?Math.min(...L.map(b=>b[1]-b[5]))-600:-500,fog:[2500,9000],sites:ST?ST.map(a=>({x:a[0],y:a[2]||0,z:a[1],r:260})):undefined,bounds:L?{x0:Math.min(...L.map(b=>b[0]-b[3]/2)),x1:Math.max(...L.map(b=>b[0]+b[3]/2)),z0:Math.min(...L.map(b=>b[2]-b[4]/2)),z1:Math.max(...L.map(b=>b[2]+b[4]/2)),y0:-100,y1:Math.max(...L.map(b=>b[1]))+100}:{x0:-800,x1:800,z0:-2200,z1:200,y0:-100,y1:500}};
+ return{small:true,grp:g,trace,free,rayCandidates,spawn:SP?SPf(SP[0]):L&&L[0]?{x:L[0][0],y:L[0][1],z:L[0][2],yaw:0}:{x:0,y:0,z:100,yaw:0},spawns:SP?SP.map(SPf):L?L.map(b=>({x:b[0],y:b[1],z:b[2],yaw:0})):undefined,killY:L?Math.min(...L.map(b=>b[1]-b[5]))-600:-500,fog:[2500,9000],sites:ST?ST.map(a=>({x:a[0],y:a[2]||0,z:a[1],r:260})):undefined,bounds:L?{x0:Math.min(...L.map(b=>b[0]-b[3]/2)),x1:Math.max(...L.map(b=>b[0]+b[3]/2)),z0:Math.min(...L.map(b=>b[2]-b[4]/2)),z1:Math.max(...L.map(b=>b[2]+b[4]/2)),y0:-100,y1:Math.max(...L.map(b=>b[1]))+100}:{x0:-800,x1:800,z0:-2200,z1:200,y0:-100,y1:500}};
 }
 /* ---------- Scene ---------- */
 const AA0=(()=>{const q=S.q||'auto',t=('ontouchstart' in window)||navigator.maxTouchPoints>0;return q==='high'||((q==='auto'||q==='med')&&!t);})();
@@ -1189,7 +1227,7 @@ function setZoom(l){zoomLv=l;zoomFov=l?ZF[S.load[cs]][l-1]:0;const sn=l&&SNIP.in
 function toggleZoom(){const id=S.load[cs];if(P.dead||reloadT>0||!(SNIP.includes(id)||SCP.includes(id)))return;setZoom(SCP.includes(id)?(zoomLv?0:1):(zoomLv+1)%3);rescopeAt=0;playSnd(id,'zoom');}
 const silP=()=>silAnim>0?Math.sin((1-silAnim/silDur)*Math.PI):0;
 const RC=new THREE.Raycaster(),TR=[];
-function wallH(o,d,max){const rt=world.rt;if(rt){const h=rtRay(rt,o.x,o.y,o.z,d.x,d.y,d.z,max);return h?{t:h.t,p:new THREE.Vector3(o.x+d.x*h.t,o.y+d.y*h.t,o.z+d.z*h.t),n:new THREE.Vector3(h.nx,h.ny,h.nz)}:{t:max};}RC.set(new THREE.Vector3(o.x,o.y,o.z),new THREE.Vector3(d.x,d.y,d.z));RC.far=max;const h=RC.intersectObjects(world.grp.children,true).find(q=>q.object.material&&!q.object.material.transparent);return h?{t:h.distance,p:h.point,n:h.face?h.face.normal.clone().transformDirection(h.object.matrixWorld):null}:{t:max};}
+function wallH(o,d,max){const rt=world.rt;if(rt){const h=rtRay(rt,o.x,o.y,o.z,d.x,d.y,d.z,max);return h?{t:h.t,p:new THREE.Vector3(o.x+d.x*h.t,o.y+d.y*h.t,o.z+d.z*h.t),n:new THREE.Vector3(h.nx,h.ny,h.nz)}:{t:max};}RC.set(new THREE.Vector3(o.x,o.y,o.z),new THREE.Vector3(d.x,d.y,d.z));RC.far=max;const objs=world.rayCandidates?world.rayCandidates(o,d,max):world.grp.children,h=RC.intersectObjects(objs,world.rayCandidates?false:true).find(q=>q.object.material&&!q.object.material.transparent);return h?{t:h.distance,p:h.point,n:h.face?h.face.normal.clone().transformDirection(h.object.matrixWorld):null}:{t:max};}
 const wallT=(o,d,m)=>wallH(o,d,m).t;
 const HOLES=[];let holeMat=null,holeGeo=null;
 /* Decals (bullet holes + blood splats): one InstancedMesh each = one draw call however many marks there are. Ring buffer of 20000 slots (no practical limit).
