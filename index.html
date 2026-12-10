@@ -801,7 +801,7 @@ function boxMap(n,L,SP,ST){const g=new THREE.Group(),BX=[],tex=gridTex();
 }
 /* ---------- Scene ---------- */
 const AA0=(()=>{const q=S.q||'auto',t=('ontouchstart' in window)||navigator.maxTouchPoints>0;return q==='high'||((q==='auto'||q==='med')&&!t);})();
-const cv=$('cv'),R=new THREE.WebGLRenderer({canvas:cv,antialias:AA0,powerPreference:'high-performance',stencil:false});R.autoClear=false;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;
+const cv=$('cv'),R=new THREE.WebGLRenderer({canvas:cv,antialias:AA0,powerPreference:'high-performance',stencil:false});R.autoClear=false;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=false;
 const scene=new THREE.Scene(),SKY=0xcfe0f0;scene.background=new THREE.Color(SKY);
 const SUNV=new THREE.Vector3(500,650,320).normalize(); /* direction towards the sun: sky disc, light, shadows and viewmodel lighting all use it */
 const dome=(()=>{const g=new THREE.SphereGeometry(5000,40,28),p=g.attributes.position,c=new Float32Array(p.count*3),top=new THREE.Color(0x2f6fcf),hz=new THREE.Color(0xcfe0f0),bt=new THREE.Color(0xd8c9a4),warm=new THREE.Color(0xfff0c8),t=new THREE.Color();
@@ -833,16 +833,17 @@ const puffTex=seed=>{const c=document.createElement('canvas');c.width=c.height=2
     lit=clamp(.5+.55*((ox*SUNV.x+oy*SUNV.y+oz*SUNV.z)/W)+.9*oy/W,0,1);m.material.color.setRGB(.6+.4*lit,.66+.34*lit,.8+.2*lit);cl.p.push({ox,oy,oz,sz,m,base:.86+R()*.14});cloudG.add(m);}CLD.push(cl);}})();
 /* Clouds live in the world (so they have parallax and volume) and wrap around the player; they drift with the wind, fade with distance
    and when puffs cover the sun the sun disc / glow / sunlight / shadows fade out (SUNCOV 0..1). */
-function cloudUpdate(dt){const vis=Q()!=='low';cloudG.visible=vis;if(!vis||!world){SUNCOV=0;SUNSPR.d.material.opacity=1;SUNSPR.g.material.opacity=1;return;}
+function cloudUpdate(dt){const vis=Q()!=='low';cloudG.visible=vis;if(!vis||!world){SUNCOV=0;SUNSPR.d.material.opacity=1;SUNSPR.g.material.opacity=1;sun.intensity=.75;dynamicSun.intensity=.5;return;}
  const cx=cam.position.x,cy=cam.position.y,cz=cam.position.z,yb=(world.bounds?world.bounds.y1:300)+1800,T=7000,lim=Q()==='med'?12:99;let clear=1,k=0;
  for(const cl of CLD){const on=k++<lim;cl.cx+=dt*55;cl.cz+=dt*14;const sx=cl.cx+T*Math.round((cx-cl.cx)/T),sz_=cl.cz+T*Math.round((cz-cl.cz)/T);
   for(const q of cl.p){const m=q.m;if(!on){m.visible=false;continue;}const x=sx+q.ox,y=yb+cl.h*2+q.oy*2,z=sz_+q.oz,dx=x-cx,dy=y-cy,dz=z-cz,d=Math.hypot(dx,dy,dz)||1,a=q.base*clamp((4700-d)/1200,0,1);
    m.position.set(x,y,z);m.visible=a>.01;m.material.opacity=a;
    if(a>.01){const ca=(dx*SUNV.x+dy*SUNV.y+dz*SUNV.z)/d;if(ca>.9){const th=Math.acos(Math.min(1,ca)),rho=q.sz*.42/d;if(th<rho)clear*=1-Math.min(1,(1-th/rho)*1.4)*a*.9;}}}}
- SUNCOV+=((1-clear)-SUNCOV)*Math.min(1,dt*3);SUNSPR.d.material.opacity=1-.93*SUNCOV;SUNSPR.g.material.opacity=1-.97*SUNCOV;sun.intensity=1.25*(1-.4*SUNCOV);}
+ SUNCOV+=((1-clear)-SUNCOV)*Math.min(1,dt*3);SUNSPR.d.material.opacity=1-.93*SUNCOV;SUNSPR.g.material.opacity=1-.97*SUNCOV;const sunEnergy=1.25*(1-.4*SUNCOV);sun.intensity=sunEnergy*.60;dynamicSun.intensity=sunEnergy*.40;}
 scene.add(new THREE.HemisphereLight(0xffffff,0x55534c,0.68));
-const sun=new THREE.DirectionalLight(0xfff0d0,1.25);sun.position.copy(SUNV).multiplyScalar(1000);sun.castShadow=true;scene.add(sun);scene.add(sun.target);
-const cam=new THREE.PerspectiveCamera(90,1,3,14000);cam.rotation.order='YXZ';
+const sun=new THREE.DirectionalLight(0xfff0d0,.75);sun.position.copy(SUNV).multiplyScalar(1000);sun.castShadow=true;sun.shadow.camera.layers.set(0);scene.add(sun);scene.add(sun.target);
+const dynamicSun=new THREE.DirectionalLight(0xfff0d0,.5);dynamicSun.position.copy(SUNV).multiplyScalar(3600);dynamicSun.castShadow=true;dynamicSun.shadow.camera.layers.set(1);scene.add(dynamicSun);scene.add(dynamicSun.target);
+const cam=new THREE.PerspectiveCamera(90,1,3,14000);cam.rotation.order='YXZ';cam.layers.enable(1);
 const vs=new THREE.Scene(),vcam=new THREE.PerspectiveCamera(74,1,0.5,300);
 const vhemi=new THREE.HemisphereLight(0xffffff,0x9a9aa8,1.1);vs.add(vhemi);const vl=new THREE.DirectionalLight(0xfff4e0,0.5);vl.position.set(1,2,2);vs.add(vl);
 const safeMatColor=c=>(c===undefined||c===null||!Number.isFinite(Number(c)))?0x888888:c;
@@ -940,7 +941,7 @@ function equip(n,quiet){SGR=null;nextFire=0;if(!quiet)drawUntil=performance.now(
  if(typeof tcLayout==='function')tcLayout();if(!quiet)flash((WBY[S.load[n]]||{name:['Primary','Secondary','Knife'][n]}).name+(vm?'':' (no model)'));}
 const mapTxt=m=>['shoot','stab','stabmiss','reload','inspect','draw','idle'].map(k=>{const l=findSeq(m,k);return{shoot:'Fire (LMB)',stab:'Stab hit (RMB)',stabmiss:'Stab miss (RMB)',reload:'Reload (R)',inspect:'Inspect (F)',draw:'Draw',idle:'Idle'}[k]+': '+(l.length?l.map(i=>m.seqs[i].n).join('/'):'—');}).join(' · ');
 function setPlayer(m){if(pm)pv.remove(pm.wrap);pm=m;pph.visible=!m;if(!m)return;
- const wrap=new THREE.Group(),inner=new THREE.Group();inner.rotation.x=-Math.PI/2;wrap.rotation.y=Math.PI/2;inner.add(m.grp);wrap.add(inner);m.wrap=wrap;pv.add(wrap);
+ const wrap=new THREE.Group(),inner=new THREE.Group();inner.rotation.x=-Math.PI/2;wrap.rotation.y=Math.PI/2;inner.add(m.grp);wrap.add(inner);m.wrap=wrap;pv.add(wrap);markDynamicShadowTree(wrap);
  const f=(r,d)=>{const i=m.seqs.findIndex(s=>r.test(s.n));return i<0?d:i},NX='(?!.*(crouch|duck|crawl|aim|shoot|reload|die|death|flinch|gut))';
  const idle=f(new RegExp('^'+NX+'.*(idle|stand|look)','i'),0),run=f(new RegExp('^'+NX+'.*run','i'),idle),walk=f(new RegExp('^'+NX+'.*walk','i'),run);
  const cidle=f(/(crouch|duck).*idle|^crouch$|^duck$/i,idle),cmove=f(/(crouch|duck).*(run|walk|move)|crawl/i,cidle),jump=f(/^(?!.*long).*jump/i,f(/jump/i,idle));
@@ -1520,8 +1521,8 @@ function ragStart2(H,g,from,hs,G,damage,seed){let rs_=(seed|0)||((Math.random()*
  if(H.hat&&H.head){H.ragHat={pos:H.hat.position.clone(),rot:H.hat.rotation.clone()};H.head.attach(H.hat);}
  const parts={},mkPart=(key,o,off,rot)=>{const par=o.parent,p0=o.position.clone(),r0=o.rotation.clone();scene.attach(o);const pvt=new THREE.Group();scene.add(pvt);pvt.attach(o);o.position.copy(off);o.rotation.copy(rot);parts[key]={o,par,p0,r0,pvt};},Z=new THREE.Vector3(),ZE=new THREE.Euler(0,0,0);
  mkPart('lA',H.lA,Z,ZE);mkPart('rA',H.rA,Z,ZE);mkPart('head',H.head,Z,new THREE.Euler(0,0,Math.PI));mkPart('bd',H.bd,new THREE.Vector3(0,-46,0),ZE);mkPart('lL',H.lL,Z,ZE);mkPart('rL',H.rL,Z,ZE);
- // Detached ragdoll parts remain visible and collidable, but are excluded from the dynamic shadow pass.
- if(H!==PCORPSE)for(const part of Object.values(parts))part.pvt.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;o.userData.noDynamicShadow=true;}});
+ // Detached ragdoll pieces belong to the moving-actor shadow layer and keep casting/receiving shadows.
+ for(const part of Object.values(parts))part.pvt.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.layers.set(1);if(o.userData)delete o.userData.noDynamicShadow;}});
  H.rag={pts,cons,segs,skip,idx,parts,t:0,still:0,rest:false,acc:0,ks:[[H.lK,H.lK.position.clone(),H.lK.rotation.clone()],[H.rK,H.rK.position.clone(),H.rK.rotation.clone()]]};
  ragApply(H);RAGS.push(H);}
 function ragApply(H){const R=H.rag,I=R.idx,P=k=>R.pts[I[k]],pr=R.parts,lS=P('lS'),rS=P('rS'),ne=P('neck'),lh=P('lHip'),rh=P('rHip'),hd=P('head');
@@ -1636,7 +1637,7 @@ let PCORPSE=null;
 function pcClear(){if(PCORPSE){ragClear(PCORPSE);scene.remove(PCORPSE.g);PCORPSE=null;}PH.g.visible=true;}
 function playerRag(from,hs,grp,damage,seed){try{pcClear();const H=mkHuman(0xe8743b);setSkin(H,P.team);H.g.rotation.order='YXZ';H.g.position.set(P.p.x,P.p.y,P.p.z);H.g.rotation.y=yaw;
  for(const k of['lL','rL','lK','rK','lA','rA','bd','head']){H[k].position.copy(PH[k].position);H[k].rotation.copy(PH[k].rotation);}
- scene.add(H.g);H.g.updateMatrixWorld(true);copyBodyMarks(PH,H);markRealShadowTree(H.g);PCORPSE=H;PH.g.visible=false;ragStart(H,H.g,from,hs,grp,damage,seed);}catch(e){console.warn('[player corpse]',e);}}
+ scene.add(H.g);H.g.updateMatrixWorld(true);copyBodyMarks(PH,H);markDynamicShadowTree(H.g);PCORPSE=H;PH.g.visible=false;ragStart(H,H.g,from,hs,grp,damage,seed);}catch(e){console.warn('[player corpse]',e);}}
 function clearAllRags(){pcClear();for(const H of RAGS.slice())unragdoll(H);}
 function clearRoundRags(){for(const H of RAGS.slice())if(H!==PCORPSE)unragdoll(H);}
 function ragClear(H){eyesOpen(H);if(H.gs){H.gs.visible=true;if(H.gunSaved){const g_=H.gunSaved;H.gunSaved=null;setGun(H,g_);}}if(!H.rag)return;for(const k in H.rag.parts)scene.remove(H.rag.parts[k].pvt);H.rag=null;H.ragHat=null;const i=RAGS.indexOf(H);if(i>=0)RAGS.splice(i,1);}
@@ -1645,7 +1646,7 @@ function animHuman(H,v,dt,cr){if(H.rag)return;H.ph+=v*dt*.045;H.amp+=(Math.min(1
  H.lA.rotation.x=1.05-s*.25;H.lA.rotation.y=.35;H.rA.rotation.x=1.4+Math.sin(t*1.7)*.02+s*.12;
  H.bd.position.y=Math.abs(Math.sin(H.ph))*1.8*a*(1-c)-14*c;H.bd.rotation.x=-.1*a-.12*c;H.bd.rotation.y=Math.sin(H.ph)*.12*a;H.head.rotation.y=-Math.sin(H.ph)*.1*a;H.tor.rotation.z=Math.sin(t*1.4)*.02;}
 const FIXT=[[-300,-600],[300,-1000],[0,-1500],[-450,-2000],[450,-2500]];
-function mkBot(n,col,home,passive,fixed,team){const H=mkHuman(col),g=H.g;g.rotation.order='YXZ';scene.add(g);setSkin(H,team);
+function mkBot(n,col,home,passive,fixed,team){const H=mkHuman(col),g=H.g;g.rotation.order='YXZ';scene.add(g);markDynamicShadowTree(g);setSkin(H,team);
  const npc=document.createElement('canvas');npc.width=128;npc.height=36;const np=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(npc),fog:false,transparent:true}));np.scale.set(52,15,1);np.position.set(0,88,0);np.visible=false;g.add(np);
  const b={m:g,p:new THREE.Vector3(),H,n,team,fr:0,de:0,cd:1,sw:0,sd:1,rt:0,np,npc,home,passive,fixed,ph:Math.random()*6,vx:0,vz:0,yaw:0,blind:0,money:800};botSpawn(b);bots.push(b);}
 function initBots(){for(const b of bots){ragClear(b.H);scene.remove(b.m);}bots=[];const tr=S.map==='train',tdm=S.gm.mode!=='dm',k=S.gm.bots,TC={T:0xb5651d,CT:0x3a6ab0},C=[0x7a3a3a,0x3a6a4a,0x3a4a8a,0x8a6a2a,0x6a3a7a],ot=S.gm.team==='T'?'CT':'T';P.team=tdm&&!tr?S.gm.team:'p';setSkin(PH,P.team);
@@ -2835,8 +2836,8 @@ function syncCtl(){{const a=$('pcrel'),b=$('pcins');if(a)a.checked=tcPos('reload
 <label><span>Shadow distance</span><input type="range" id="gshadowd" min="1000" max="3000" step="100"><b id="gshadowdn"></b></label>
 <label><input type="checkbox" id="gadapt"> Adaptive resolution (lowers render scale automatically when FPS drops)</label>
 <label><input type="checkbox" id="gcull"> Cull back faces on BSP maps (faster; applies on next map load, turn off if walls vanish)</label>
-<p><small>Quality Low / Auto on phones turns off anti-aliasing; changing Quality needs a page reload for anti-aliasing to change.</small></p>`);
- $('qual').value=S.q;$('fpscap').value=String(S.cap);$('qual').onchange=e=>{S.q=e.target.value;pcApply();};$('fpscap').onchange=e=>{S.cap=+e.target.value;save();};$('gadapt').checked=S.gfx.adapt!==false;$('gcull').checked=S.gfx.cull!==false;$('gadapt').onchange=e=>{S.gfx.adapt=e.target.checked;if(!e.target.checked){ADP.f=1;resize();}save();};$('gcull').onchange=e=>{S.gfx.cull=e.target.checked;save();};$('gshadow').checked=true;$('gshadow').disabled=true;$('gshadowq').value=shadowQualityForGame();$('gshadowq').disabled=(Q()==='low'||Q()==='med');$('gshadowq').onchange=e=>{S.gfx.shadowQuality=e.target.value;save();shadowQualityLast='';try{setupRealShadowQuality();sun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;}catch(_){}};{const sd=$('gshadowd'),sn=$('gshadowdn'),sh=()=>{S.gfx.shadowDist=clamp(+S.gfx.shadowDist||2200,1000,3000);sd.value=S.gfx.shadowDist;sn.textContent=Math.round(S.gfx.shadowDist);};sh();sd.min='1000';sd.max='3000';sd.oninput=e=>{S.gfx.shadowDist=clamp(+e.target.value,1000,3000);sh();save();try{setupRealShadowQuality();sun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;}catch(_){}};}
+<p><small>Static map shadows bake once per map. Only players, bots and ragdolls refresh dynamic shadows (PC 60 Hz, phones 30 Hz). Dynamic shadow resolution is capped for performance. Quality Low / Auto on phones turns off anti-aliasing; changing render Quality needs a page reload for anti-aliasing to change.</small></p>`);
+ $('qual').value=S.q;$('fpscap').value=String(S.cap);$('qual').onchange=e=>{S.q=e.target.value;pcApply();};$('fpscap').onchange=e=>{S.cap=+e.target.value;save();};$('gadapt').checked=S.gfx.adapt!==false;$('gcull').checked=S.gfx.cull!==false;$('gadapt').onchange=e=>{S.gfx.adapt=e.target.checked;if(!e.target.checked){ADP.f=1;resize();}save();};$('gcull').onchange=e=>{S.gfx.cull=e.target.checked;save();};$('gshadow').checked=true;$('gshadow').disabled=true;$('gshadowq').value=shadowQualityForGame();$('gshadowq').disabled=false;$('gshadowq').onchange=e=>{S.gfx.shadowQuality=['verylow','low','normal','high','ultra','max'].includes(e.target.value)?e.target.value:'low';save();shadowQualityLast='';staticShadowBakedWorld=null;staticShadowBakedKey='';try{setupRealShadowQuality();sun.shadow.needsUpdate=true;dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;}catch(err){console.warn('[shadow quality]',err);}};{const sd=$('gshadowd'),sn=$('gshadowdn'),sh=()=>{S.gfx.shadowDist=clamp(+S.gfx.shadowDist||2200,1000,3000);sd.value=S.gfx.shadowDist;sn.textContent=Math.round(S.gfx.shadowDist);};sh();sd.min='1000';sd.max='3000';sd.oninput=e=>{S.gfx.shadowDist=clamp(+e.target.value,1000,3000);sh();save();try{setupDynamicShadowCamera();dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;}catch(_){}};}
  const G=S.gfx,bn=()=>{$('gbloodn').textContent=Math.round(G.blood*100)+'%';};
  $('gaspect').value=G.aspect||'auto';$('gaspect').onchange=e=>{G.aspect=e.target.value;save();resize();};
  $('gblood').value=G.blood;$('gfog').value=G.fog;$('gsmoke').value=G.smoke;$('gtrace').checked=!!G.tracers;bn();
@@ -2888,51 +2889,70 @@ function lightTick(dt,now){if(!world)return;
 let shadowScanAt=0,shadowMapSize=0;
 const shadowMarked=new WeakSet();
 function markRealShadowTree(root){if(!root||!root.traverse)return;root.traverse(o=>{
- if(!o.isMesh||shadowMarked.has(o))return;if(o.userData&&o.userData.noDynamicShadow){o.castShadow=false;o.receiveShadow=false;shadowMarked.add(o);return;}
-  const mats=Array.isArray(o.material)?o.material:[o.material];
- // Canvas/UI sprites, translucent particles and additive effects should not cast opaque silhouettes.
- const basic=mats.length&&mats.every(m=>m&&m.isMeshBasicMaterial);
- const translucent=mats.some(m=>m&&(m.transparent||m.opacity<.98));
- if(basic||translucent){o.castShadow=false;o.receiveShadow=false;}
- else{o.castShadow=true;o.receiveShadow=true;}
+ if(!o.isMesh)return;
+ o.layers.set(0);
+ if(o.userData&&o.userData.noDynamicShadow){o.castShadow=false;o.receiveShadow=false;shadowMarked.add(o);return;}
+ const mats=Array.isArray(o.material)?o.material:[o.material],basic=mats.length&&mats.every(m=>m&&m.isMeshBasicMaterial),translucent=mats.some(m=>m&&(m.transparent||m.opacity<.98));
+ if(basic||translucent){o.castShadow=false;o.receiveShadow=false;}else{o.castShadow=true;o.receiveShadow=true;}
  shadowMarked.add(o);
  });}
+function markDynamicShadowTree(root){if(!root||!root.traverse)return;root.traverse(o=>{
+ if(!o.isMesh)return;
+ o.layers.set(1);
+ const mats=Array.isArray(o.material)?o.material:[o.material],basic=mats.length&&mats.every(m=>m&&m.isMeshBasicMaterial),translucent=mats.some(m=>m&&(m.transparent||m.opacity<.98)),skip=!!(o.userData&&o.userData.noDynamicShadow);
+ o.castShadow=!(basic||translucent||skip);
+ o.receiveShadow=!(basic||translucent);
+ });}
+function markShadowReceiverOnly(root){if(!root||!root.traverse)return;root.traverse(o=>{if(!o.isMesh)return;o.layers.set(1);o.castShadow=false;o.receiveShadow=true;});}
 function shadowQualityForGame(){return S.gfx.shadowQuality||'low';}
+let dynamicShadowMapSize=0;
+let shadowEnabledLast=null,shadowQualityLast='',dynamicShadowNextUpdate=0;
+let staticShadowBakedWorld=null,staticShadowBakedKey='',staticShadowBakeCount=0,dynamicShadowRenderCount=0;
+function staticShadowLayout(){
+ const b=world&&world.bounds?world.bounds:{x0:cam.position.x-1800,x1:cam.position.x+1800,z0:cam.position.z-1800,z1:cam.position.z+1800,y0:cam.position.y-700,y1:cam.position.y+700};
+ const x0=Number.isFinite(+b.x0)?+b.x0:cam.position.x-1800,x1=Number.isFinite(+b.x1)?+b.x1:cam.position.x+1800,z0=Number.isFinite(+b.z0)?+b.z0:cam.position.z-1800,z1=Number.isFinite(+b.z1)?+b.z1:cam.position.z+1800,y0=Number.isFinite(+b.y0)?+b.y0:cam.position.y-700,y1=Number.isFinite(+b.y1)?+b.y1:cam.position.y+700;
+ const cx=(x0+x1)*.5,cy=(y0+y1)*.5,cz=(z0+z1)*.5,spanX=Math.max(1,x1-x0),spanZ=Math.max(1,z1-z0),spanY=Math.max(1,y1-y0);
+ const D=Math.max(1024,Math.hypot(spanX,spanZ)*.52+spanY*.34+160);
+ return{cx,cy,cz,D,far:Math.max(12000,D*3+5000),key:[world&&world.key||S.map,x0,x1,z0,z1,y0,y1,shadowMapSize,SUNV.x,SUNV.y,SUNV.z].map(v=>Number.isFinite(+v)?(+v).toFixed(2):String(v)).join('|')};
+}
+function setupStaticShadowCamera(){if(!world)return;const a=staticShadowLayout(),sc=sun.shadow.camera;sun.target.position.set(a.cx,a.cy,a.cz);sun.position.copy(sun.target.position).addScaledVector(SUNV,Math.max(5000,a.D*2.2));sc.left=-a.D;sc.right=a.D;sc.top=a.D;sc.bottom=-a.D;sc.near=1;sc.far=a.far;sc.updateProjectionMatrix();const touch=('ontouchstart' in window)||navigator.maxTouchPoints>0;sun.shadow.normalBias=clamp((2*a.D/Math.max(512,shadowMapSize))*(touch?2.6:1.8),.9,40);sun.target.updateMatrixWorld(true);sun.updateMatrixWorld(true);return a;}
+function updateDynamicShadowLightPosition(){const center=cam.position;dynamicSun.target.position.set(center.x,center.y,center.z);dynamicSun.position.copy(center).addScaledVector(SUNV,3600);dynamicSun.target.updateMatrixWorld(true);dynamicSun.updateMatrixWorld(true);}
+function setupDynamicShadowCamera(){const D=clamp(+S.gfx.shadowDist||2200,1000,3000),sc=dynamicSun.shadow.camera;sc.left=-D;sc.right=D;sc.top=D;sc.bottom=-D;sc.near=1;sc.far=7800;sc.updateProjectionMatrix();updateDynamicShadowLightPosition();}
 function setupRealShadowQuality(){
  const gl=R.getContext(),limit=gl.getParameter(gl.MAX_TEXTURE_SIZE)||4096,q=shadowQualityForGame();
- // Six selectable tiers. Keep the GPU's maximum texture size as the hard limit.
- const requested=({verylow:512,low:1024,normal:2048,high:4096,ultra:6144,max:8192})[q]||8192;
- const size=Math.max(512,Math.min(requested,limit));
- if(size!==shadowMapSize){
-  shadowMapSize=size;sun.shadow.mapSize.set(size,size);
-  if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
-  sun.shadow.needsUpdate=true;
- }
- const sc=sun.shadow.camera;const D=clamp(+S.gfx.shadowDist||2200,1000,3000);sc.left=-D;sc.right=D;sc.top=D;sc.bottom=-D;sc.near=1;sc.far=7800;sc.updateProjectionMatrix();
- const texel=(2*D)/size;const tch=('ontouchstart' in window)||navigator.maxTouchPoints>0;sun.shadow.bias=tch?-0.0003:-0.00008-0.00004*Math.min(6,D/1000);sun.shadow.normalBias=clamp(texel*(tch?2.6:1.8),.9,40);sun.shadow.radius=4;
- sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+ const requested=({verylow:512,low:1024,normal:2048,high:4096,ultra:6144,max:8192})[q]||1024,size=Math.max(512,Math.min(requested,limit));
+ const touch=('ontouchstart' in window)||navigator.maxTouchPoints>0,dynCap=touch?2048:4096,dynSize=Math.max(512,Math.min(size,dynCap,limit));
+ let staticChanged=false,dynamicChanged=false;
+ if(size!==shadowMapSize){shadowMapSize=size;sun.shadow.mapSize.set(size,size);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}staticChanged=true;}
+ if(dynSize!==dynamicShadowMapSize){dynamicShadowMapSize=dynSize;dynamicSun.shadow.mapSize.set(dynSize,dynSize);if(dynamicSun.shadow.map){dynamicSun.shadow.map.dispose();dynamicSun.shadow.map=null;}dynamicChanged=true;}
+ const D=clamp(+S.gfx.shadowDist||2200,1000,3000),texel=(2*D)/dynSize;
+ sun.shadow.bias=touch?-0.0003:-0.00008-0.00004*Math.min(6,D/1000);sun.shadow.normalBias=clamp(((2*staticShadowLayoutSafeD())/size)*(touch?2.6:1.8),.9,40);sun.shadow.radius=4;
+ dynamicSun.shadow.bias=touch?-0.00034:-0.0001;dynamicSun.shadow.normalBias=clamp(texel*(touch?2.2:1.6),.6,24);dynamicSun.shadow.radius=3;
+ sun.shadow.autoUpdate=false;dynamicSun.shadow.autoUpdate=false;sun.shadow.camera.layers.set(0);dynamicSun.shadow.camera.layers.set(1);
+ R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=false;R.shadowMap.type=THREE.PCFSoftShadowMap;
+ if(staticChanged){staticShadowBakedWorld=null;staticShadowBakedKey='';sun.shadow.needsUpdate=true;}
+ if(dynamicChanged)dynamicSun.shadow.needsUpdate=true;
+ if(staticChanged||dynamicChanged)R.shadowMap.needsUpdate=true;
+ setupDynamicShadowCamera();
 }
-let shadowEnabledLast=null,shadowQualityLast='',shadowNextUpdate=0;
+function staticShadowLayoutSafeD(){if(!world)return 2200;const a=staticShadowLayout();return a.D||2200;}
+function markCurrentDynamicShadowCasters(){markDynamicShadowTree(PH&&PH.g);markDynamicShadowTree(pv);if(pm&&pm.wrap)markDynamicShadowTree(pm.wrap);for(const b of bots){markDynamicShadowTree(b.m);if(b.H)markDynamicShadowTree(b.H.g);}for(const r of RPLIST()){markDynamicShadowTree(r.m);if(r.H)markDynamicShadowTree(r.H.g);}for(const H of RAGS)if(H&&H.rag)for(const part of Object.values(H.rag.parts||{}))markDynamicShadowTree(part.pvt);}
 function shadowTick(dt,now){
  const enabled=!!world;
- if(shadowEnabledLast!==enabled){shadowEnabledLast=enabled;R.shadowMap.enabled=enabled;sun.castShadow=enabled;if(enabled){shadowMapSize=0;shadowNextUpdate=0;setupRealShadowQuality();R.shadowMap.needsUpdate=true;sun.shadow.needsUpdate=true;}}
+ if(shadowEnabledLast!==enabled){shadowEnabledLast=enabled;R.shadowMap.enabled=enabled;sun.castShadow=enabled;dynamicSun.castShadow=enabled;if(enabled){shadowMapSize=0;dynamicShadowMapSize=0;setupRealShadowQuality();staticShadowBakedWorld=null;staticShadowBakedKey='';dynamicShadowNextUpdate=0;}}
  if(!enabled)return;
- const quality=shadowQualityForGame();if(quality!==shadowQualityLast){shadowQualityLast=quality;shadowMapSize=0;shadowNextUpdate=0;setupRealShadowQuality();}
- // Keep the shadow frustum centred on the active view so the player never walks outside it.
- const center=cam.position;sun.target.position.set(center.x,center.y,center.z);
- sun.position.copy(center).addScaledVector(SUNV,3600);
- sun.target.updateMatrixWorld(true);sun.updateMatrixWorld(true);
- // Keep the shadow map live, but cap expensive redraws after newly spawned corpses/props.
- const shadowHz=60;if(now>=shadowNextUpdate){sun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;shadowNextUpdate=now+1000/shadowHz;}
- // Scan new scene objects less often.
- if(now>=shadowScanAt){shadowScanAt=now+1400;if(!world._sm){world._sm=1;markRealShadowTree(world.grp);}markRealShadowTree(PH.g);
-  for(const b of bots)markRealShadowTree(b.m||b.H&&b.H.g);
-  for(const r of RPLIST())markRealShadowTree(r.m||r.H&&r.H.g);
-  // Physical props use lightweight non-shadow-casting meshes to avoid expensive dynamic shadow passes.
-  if(RADIO.g)markRealShadowTree(RADIO.g);
-  if(bombMesh)markRealShadowTree(bombMesh);
+ const quality=shadowQualityForGame();if(quality!==shadowQualityLast){shadowQualityLast=quality;setupRealShadowQuality();staticShadowBakedWorld=null;staticShadowBakedKey='';dynamicShadowNextUpdate=0;}
+ // Map geometry must be assigned to the static layer before its first shadow bake.
+ if(!world._sm){world._sm=1;markRealShadowTree(world.grp);markCurrentDynamicShadowCasters();}
+ if(now>=shadowScanAt){shadowScanAt=now+900;markCurrentDynamicShadowCasters();}
+ const layout=staticShadowLayout();if(staticShadowBakedWorld!==world||staticShadowBakedKey!==layout.key){
+  setupStaticShadowCamera();sun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;staticShadowBakedWorld=world;staticShadowBakedKey=layout.key;staticShadowBakeCount++;
  }
+ updateDynamicShadowLightPosition();const shadowHz=(('ontouchstart' in window)||navigator.maxTouchPoints>0)?30:60;
+ if(now>=dynamicShadowNextUpdate){dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;dynamicShadowNextUpdate=now+1000/shadowHz;dynamicShadowRenderCount++;}
 }
+window.__shadowBakeStats=()=>({staticBakes:staticShadowBakeCount,dynamicRefreshes:dynamicShadowRenderCount,staticMapSize:shadowMapSize,dynamicMapSize:dynamicShadowMapSize,staticMapCached:!!(sun.shadow.map&&staticShadowBakedWorld===world),dynamicLayer:dynamicSun.shadow.camera.layers.mask,staticLayer:sun.shadow.camera.layers.mask});
+
 /* ---------- Training Range radio: 3D prop + 2D buy-menu-style controller, sound/song playlist, no radio HUD ---------- */
 const RADIO={g:null,p:new THREE.Vector3(),list:[],i:-1,audio:null,hp:null,lp:null,gain:null,noiseG:null,on:false,loading:false,occT:0,occ:1,occTarget:1,dial:null,title:'',near:false,stat:0,buttons:[],uiOpen:false,uiWasPlaying:false,uiAt:0,seeking:false,manualPause:false,awaitingNext:false,syncOwner:'',syncAt:0,syncSeq:0,lastStateStamp:0,lastBroadcastWall:0,pendingState:null,pendingSeek:null,playRetryAt:0};
 const RADIO_R=500,RADIO_FULL=40,RADIO_USE_R=150;
@@ -3010,7 +3030,7 @@ function radioPlace(){radioRemove();if(!world||!radioTrainingOnly())return;
  // In multiplayer every client derives the same radio location from the map's first spawn.
  const base=ONL&&world.spawns&&world.spawns.length?world.spawns[0]:(world.spawn||P.p),ry=ONL?(base.yaw||0):yaw,dist=105,x=base.x-Math.sin(ry)*dist,z=base.z-Math.cos(ry)*dist;let fy=base.y===undefined?P.p.y:base.y;
  try{const hk=world.small?'n':true,tr=world.trace(x,fy+160,z,x,fy-500,z,hk);if(!tr.all&&tr.f<1&&tr.n&&tr.n[1]>.7&&world.free(x,tr.y+1,z,false))fy=tr.y;}catch(e){}
- const g=mkRadioMesh();g.scale.setScalar(1.2);g.position.set(x,fy,z);g.rotation.y=ry;scene.add(g);RADIO.g=g;RADIO.p.set(x,fy+46,z);markRealShadowTree(g);}
+ const g=mkRadioMesh();g.scale.setScalar(1.2);g.position.set(x,fy,z);g.rotation.y=ry;scene.add(g);RADIO.g=g;RADIO.p.set(x,fy+46,z);markShadowReceiverOnly(g);}
 function radioRemove(){if(RADIO.g){scene.remove(RADIO.g);RADIO.g=null;}RADIO.dial=null;RADIO.buttons=[];}
 function radioUse(){if(RADIO.uiOpen){radioCloseUI();return true;}if(!RADIO.on||!RADIO.g||!playing||P.dead||!radioTrainingOnly())return false;
  const d=Math.hypot(P.p.x-RADIO.p.x,P.p.y-RADIO.p.y,P.p.z-RADIO.p.z);if(d>RADIO_USE_R)return false;
