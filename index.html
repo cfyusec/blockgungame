@@ -841,7 +841,7 @@ function cloudUpdate(dt){const vis=Q()!=='low';cloudG.visible=vis;if(!vis||!worl
    if(a>.01){const ca=(dx*SUNV.x+dy*SUNV.y+dz*SUNV.z)/d;if(ca>.9){const th=Math.acos(Math.min(1,ca)),rho=q.sz*.42/d;if(th<rho)clear*=1-Math.min(1,(1-th/rho)*1.4)*a*.9;}}}}
  SUNCOV+=((1-clear)-SUNCOV)*Math.min(1,dt*3);SUNSPR.d.material.opacity=1-.93*SUNCOV;SUNSPR.g.material.opacity=1-.97*SUNCOV;const sunEnergy=1.25*(1-.4*SUNCOV);sun.intensity=sunEnergy*.60;dynamicSun.intensity=sunEnergy*.40;}
 scene.add(new THREE.HemisphereLight(0xffffff,0x55534c,0.68));
-const sun=new THREE.DirectionalLight(0xfff0d0,.75);sun.position.copy(SUNV).multiplyScalar(1000);sun.castShadow=false;scene.add(sun);scene.add(sun.target);
+const sun=new THREE.DirectionalLight(0xfff0d0,.75);sun.position.copy(SUNV).multiplyScalar(1000);sun.castShadow=true;sun.shadow.camera.layers.set(0);scene.add(sun);scene.add(sun.target);
 const dynamicSun=new THREE.DirectionalLight(0xfff0d0,.5);dynamicSun.position.copy(SUNV).multiplyScalar(3600);dynamicSun.castShadow=true;dynamicSun.shadow.camera.layers.set(1);scene.add(dynamicSun);scene.add(dynamicSun.target);
 const cam=new THREE.PerspectiveCamera(90,1,3,14000);cam.rotation.order='YXZ';cam.layers.enable(1);
 const vs=new THREE.Scene(),vcam=new THREE.PerspectiveCamera(74,1,0.5,300);
@@ -1522,7 +1522,7 @@ function ragStart2(H,g,from,hs,G,damage,seed){let rs_=(seed|0)||((Math.random()*
  const parts={},mkPart=(key,o,off,rot)=>{const par=o.parent,p0=o.position.clone(),r0=o.rotation.clone();scene.attach(o);const pvt=new THREE.Group();scene.add(pvt);pvt.attach(o);o.position.copy(off);o.rotation.copy(rot);parts[key]={o,par,p0,r0,pvt};},Z=new THREE.Vector3(),ZE=new THREE.Euler(0,0,0);
  mkPart('lA',H.lA,Z,ZE);mkPart('rA',H.rA,Z,ZE);mkPart('head',H.head,Z,new THREE.Euler(0,0,Math.PI));mkPart('bd',H.bd,new THREE.Vector3(0,-46,0),ZE);mkPart('lL',H.lL,Z,ZE);mkPart('rL',H.rL,Z,ZE);
  // Detached ragdoll pieces belong to the moving-actor shadow layer and keep casting/receiving shadows.
- for(const part of Object.values(parts))part.pvt.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=false;o.layers.set(1);if(o.userData)delete o.userData.noDynamicShadow;}});
+ for(const part of Object.values(parts))part.pvt.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.layers.set(1);if(o.userData)delete o.userData.noDynamicShadow;}});
  H.rag={pts,cons,segs,skip,idx,parts,t:0,still:0,rest:false,acc:0,ks:[[H.lK,H.lK.position.clone(),H.lK.rotation.clone()],[H.rK,H.rK.position.clone(),H.rK.rotation.clone()]]};
  ragApply(H);RAGS.push(H);}
 function ragApply(H){const R=H.rag,I=R.idx,P=k=>R.pts[I[k]],pr=R.parts,lS=P('lS'),rS=P('rS'),ne=P('neck'),lh=P('lHip'),rh=P('rHip'),hd=P('head');
@@ -2836,8 +2836,8 @@ function syncCtl(){{const a=$('pcrel'),b=$('pcins');if(a)a.checked=tcPos('reload
 <label><span>Shadow distance</span><input type="range" id="gshadowd" min="1000" max="3000" step="100"><b id="gshadowdn"></b></label>
 <label><input type="checkbox" id="gadapt"> Adaptive resolution (lowers render scale automatically when FPS drops)</label>
 <label><input type="checkbox" id="gcull"> Cull back faces on BSP maps (faster; applies on next map load, turn off if walls vanish)</label>
-<p><small>Static map shadows are generated in nearby 2048-unit light-space tiles and cached in IndexedDB. Only tiles around the player are generated; visited tiles are reused on return. Players, bots and all ragdolls cast live shadows but do not receive actor self-shadows. Dynamic actor shadows refresh at PC 60 Hz / phones 30 Hz. Tile resolution is GPU/device capped and cached separately for each Shadow Quality.</small></p>`);
- $('qual').value=S.q;$('fpscap').value=String(S.cap);$('qual').onchange=e=>{S.q=e.target.value;pcApply();};$('fpscap').onchange=e=>{S.cap=+e.target.value;save();};$('gadapt').checked=S.gfx.adapt!==false;$('gcull').checked=S.gfx.cull!==false;$('gadapt').onchange=e=>{S.gfx.adapt=e.target.checked;if(!e.target.checked){ADP.f=1;resize();}save();};$('gcull').onchange=e=>{S.gfx.cull=e.target.checked;save();};$('gshadow').checked=true;$('gshadow').disabled=true;$('gshadowq').value=shadowQualityForGame();$('gshadowq').disabled=false;$('gshadowq').onchange=e=>{S.gfx.shadowQuality=['verylow','low','normal','high','ultra','max'].includes(e.target.value)?e.target.value:'low';save();shadowQualityLast='';try{setupRealShadowQuality();gsShadowQualityReset();dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;}catch(err){console.warn('[shadow quality]',err);}};{const sd=$('gshadowd'),sn=$('gshadowdn'),sh=()=>{S.gfx.shadowDist=clamp(+S.gfx.shadowDist||2200,1000,3000);sd.value=S.gfx.shadowDist;sn.textContent=Math.round(S.gfx.shadowDist);};sh();sd.min='1000';sd.max='3000';sd.oninput=e=>{S.gfx.shadowDist=clamp(+e.target.value,1000,3000);sh();save();try{setupDynamicShadowCamera();dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;}catch(_){}};}
+<p><small>Static map shadows bake once per map. Only players, bots and ragdolls refresh dynamic shadows (PC 60 Hz, phones 30 Hz). Dynamic shadow resolution is capped for performance. Quality Low / Auto on phones turns off anti-aliasing; changing render Quality needs a page reload for anti-aliasing to change.</small></p>`);
+ $('qual').value=S.q;$('fpscap').value=String(S.cap);$('qual').onchange=e=>{S.q=e.target.value;pcApply();};$('fpscap').onchange=e=>{S.cap=+e.target.value;save();};$('gadapt').checked=S.gfx.adapt!==false;$('gcull').checked=S.gfx.cull!==false;$('gadapt').onchange=e=>{S.gfx.adapt=e.target.checked;if(!e.target.checked){ADP.f=1;resize();}save();};$('gcull').onchange=e=>{S.gfx.cull=e.target.checked;save();};$('gshadow').checked=true;$('gshadow').disabled=true;$('gshadowq').value=shadowQualityForGame();$('gshadowq').disabled=false;$('gshadowq').onchange=e=>{S.gfx.shadowQuality=['verylow','low','normal','high','ultra','max'].includes(e.target.value)?e.target.value:'low';save();shadowQualityLast='';staticShadowBakedWorld=null;staticShadowBakedKey='';try{setupRealShadowQuality();sun.shadow.needsUpdate=true;dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;}catch(err){console.warn('[shadow quality]',err);}};{const sd=$('gshadowd'),sn=$('gshadowdn'),sh=()=>{S.gfx.shadowDist=clamp(+S.gfx.shadowDist||2200,1000,3000);sd.value=S.gfx.shadowDist;sn.textContent=Math.round(S.gfx.shadowDist);};sh();sd.min='1000';sd.max='3000';sd.oninput=e=>{S.gfx.shadowDist=clamp(+e.target.value,1000,3000);sh();save();try{setupDynamicShadowCamera();dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;}catch(_){}};}
  const G=S.gfx,bn=()=>{$('gbloodn').textContent=Math.round(G.blood*100)+'%';};
  $('gaspect').value=G.aspect||'auto';$('gaspect').onchange=e=>{G.aspect=e.target.value;save();resize();};
  $('gblood').value=G.blood;$('gfog').value=G.fog;$('gsmoke').value=G.smoke;$('gtrace').checked=!!G.tracers;bn();
@@ -2886,145 +2886,72 @@ function lightTick(dt,now){if(!world)return;
  const k=Math.min(1,dt*4);LV.v+=(LV.tv-LV.v)*k;LV.sun+=(LV.ts-LV.sun)*k;
  const L=LV.v*(.62+.38*LV.sun);vhemi.intensity=.45+.85*L;vl.intensity=(.08+.62*LV.sun*LV.v)*(1-.45*SUNCOV);
  _ql.copy(cam.quaternion).invert();vl.position.copy(SUNV).applyQuaternion(_ql);}
-/* ---------- Streamed static-map shadow cache + dynamic actor shadows ----------
-   Static shadow tiles are baked only from world.grp (map geometry), never from
-   player/bot/ragdoll models. Tiles are created near the player, kept in a small GPU
-   atlas and persisted in IndexedDB for later visits / future sessions.
-*/
-const GS_SHADOW_TILE_WORLD=2048,GS_SHADOW_GRID=4,GS_SHADOW_SLOTS=GS_SHADOW_GRID*GS_SHADOW_GRID,GS_SHADOW_VERSION='gss-tile-v4-r128-output';
-const GS_SHADOW_DB='goldsrc-static-shadow-cache-v3';
-const gsShadowRight=new THREE.Vector3(),gsShadowUp=new THREE.Vector3(),gsShadowForward=SUNV.clone().negate();
-const gsShadowWorldUp=new THREE.Vector3(0,1,0);
-gsShadowRight.crossVectors(gsShadowForward,gsShadowWorldUp).normalize();gsShadowUp.crossVectors(gsShadowRight,gsShadowForward).normalize();
-const gsShadowBiasMatrix=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
-const gsShadowUniforms={atlas:{value:null},matrices:{value:Array.from({length:GS_SHADOW_SLOTS},()=>new THREE.Matrix4())},slots:{value:Array.from({length:GS_SHADOW_SLOTS},()=>new THREE.Vector4(-1,0,0,0))},atlasSize:{value:1},bias:{value:.00065},strength:{value:.82}};
-let shadowScanAt=0,dynamicShadowMapSize=0,shadowEnabledLast=null,shadowQualityLast='',dynamicShadowNextUpdate=0,dynamicShadowRenderCount=0;
-let gsShadowAtlasData=null,gsShadowAtlasTexture=null,gsShadowTileTarget=null,gsShadowTileResolution=0,gsShadowAtlasSize=0;
-let gsShadowStaticScene=null,gsShadowStaticRoot=null,gsShadowDepthMats=[],gsShadowCamera=null,gsShadowDepthRange=12000,gsShadowDepthMid=0;
-let gsShadowWorldRef=null,gsShadowCacheId='',gsShadowCache=new Map(),gsShadowSlotRecords=Array(GS_SHADOW_SLOTS).fill(null),gsShadowQueue=[],gsShadowQueued=new Set(),gsShadowDemand=new Set(),gsShadowNextBake=0;
-let gsShadowDbPromise=null,gsShadowBakeCount=0,gsShadowDbHitCount=0,gsShadowMissCount=0,gsShadowShaderMaterials=0;
-const gsShadowBiasVec=new THREE.Vector2();
-function shadowQualityForGame(){return S.gfx.shadowQuality||'low';}
-function gsShadowIsPhone(){return ('ontouchstart' in window)||navigator.maxTouchPoints>0;}
-function gsShadowResolution(){const q=shadowQualityForGame(),map={verylow:128,low:192,normal:256,high:384,ultra:512,max:640};let n=map[q]||192;if(gsShadowIsPhone())n=Math.min(n,256);const gl=R.getContext(),limit=gl.getParameter(gl.MAX_TEXTURE_SIZE)||2048;return Math.max(64,Math.min(n,Math.floor(limit/GS_SHADOW_GRID)));}
-function gsShadowFingerprint(w){if(!w||!w.grp)return 'none';let h=2166136261,count=0,verts=0;w.grp.updateMatrixWorld(true);w.grp.traverse(o=>{if(!o.isMesh||!o.geometry)return;count++;const g=o.geometry,a=g.attributes&&g.attributes.position,n=a?a.count:0;verts+=n;h=Math.imul(h^n,16777619);const p=o.getWorldPosition(new THREE.Vector3());for(const v of [p.x,p.y,p.z])h=Math.imul(h^Math.round(v*4),16777619);if(a&&n){const step=Math.max(1,Math.floor(n/12));for(let i=0;i<n;i+=step){h=Math.imul(h^Math.round(a.getX(i)*4),16777619);h=Math.imul(h^Math.round(a.getY(i)*4),16777619);h=Math.imul(h^Math.round(a.getZ(i)*4),16777619);}}});const b=w.bounds||{};return[String(w.key||S.map),count,verts,(b.x0||0).toFixed(1),(b.x1||0).toFixed(1),(b.y0||0).toFixed(1),(b.y1||0).toFixed(1),(b.z0||0).toFixed(1),(b.z1||0).toFixed(1),(h>>>0).toString(36)].join('|');}
-function gsShadowDB(){if(!('indexedDB'in window))return Promise.resolve(null);if(gsShadowDbPromise)return gsShadowDbPromise;gsShadowDbPromise=new Promise(resolve=>{try{const q=indexedDB.open(GS_SHADOW_DB,1);q.onupgradeneeded=()=>{const db=q.result;if(!db.objectStoreNames.contains('tiles'))db.createObjectStore('tiles',{keyPath:'key'});};q.onsuccess=()=>resolve(q.result);q.onerror=()=>resolve(null);q.onblocked=()=>resolve(null);}catch(e){resolve(null);}});return gsShadowDbPromise;}
-function gsShadowDBGet(key){return gsShadowDB().then(db=>new Promise(resolve=>{if(!db)return resolve(null);try{const q=db.transaction('tiles','readonly').objectStore('tiles').get(key);q.onsuccess=()=>resolve(q.result&&q.result.pixels?q.result.pixels:null);q.onerror=()=>resolve(null);}catch(e){resolve(null);}}));}
-function gsShadowDBPut(key,pixels,cacheId){return gsShadowDB().then(db=>new Promise(resolve=>{if(!db)return resolve(false);try{const tx=db.transaction('tiles','readwrite');tx.objectStore('tiles').put({key,cacheId,pixels:new Uint8Array(pixels),used:Date.now()});tx.oncomplete=()=>resolve(true);tx.onerror=()=>resolve(false);tx.onabort=()=>resolve(false);}catch(e){resolve(false);}})).then(ok=>{if(ok)gsShadowTrimDB(cacheId);return ok;});}
-function gsShadowTrimDB(cacheId){gsShadowDB().then(db=>{if(!db)return;try{const tx=db.transaction('tiles','readwrite'),st=tx.objectStore('tiles'),q=st.getAll();q.onsuccess=()=>{const a=(q.result||[]).filter(x=>x.cacheId===cacheId).sort((x,y)=>(y.used||0)-(x.used||0));for(let i=56;i<a.length;i++)st.delete(a[i].key);};}catch(e){}});}
-function gsShadowResetAtlas(){const res=gsShadowResolution(),size=res*GS_SHADOW_GRID;if(gsShadowAtlasTexture)gsShadowAtlasTexture.dispose();if(gsShadowTileTarget)gsShadowTileTarget.dispose();gsShadowTileResolution=res;gsShadowAtlasSize=size;gsShadowAtlasData=new Uint8Array(size*size*4);gsShadowAtlasData.fill(255);gsShadowAtlasTexture=new THREE.DataTexture(gsShadowAtlasData,size,size,THREE.RGBAFormat,THREE.UnsignedByteType);gsShadowAtlasTexture.flipY=false;gsShadowAtlasTexture.generateMipmaps=false;gsShadowAtlasTexture.minFilter=THREE.NearestFilter;gsShadowAtlasTexture.magFilter=THREE.NearestFilter;gsShadowAtlasTexture.wrapS=gsShadowAtlasTexture.wrapT=THREE.ClampToEdgeWrapping;gsShadowAtlasTexture.needsUpdate=true;gsShadowTileTarget=new THREE.WebGLRenderTarget(res,res,{format:THREE.RGBAFormat,type:THREE.UnsignedByteType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:true,stencilBuffer:false});gsShadowTileTarget.texture.generateMipmaps=false;gsShadowUniforms.atlas.value=gsShadowAtlasTexture;gsShadowUniforms.atlasSize.value=size;for(let i=0;i<GS_SHADOW_SLOTS;i++){gsShadowSlotRecords[i]=null;gsShadowUniforms.slots.value[i].set(-1,0,0,0);gsShadowUniforms.matrices.value[i].identity();}gsShadowCache.clear();gsShadowQueue.length=0;gsShadowQueued.clear();gsShadowDemand.clear();}
-function gsShadowMakeDepthMaterial(src){if(!src)return new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});const m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:src.map||null,alphaMap:src.alphaMap||null,alphaTest:src.alphaTest||0,side:src.side===undefined?THREE.FrontSide:src.side,displacementMap:src.displacementMap||null,displacementScale:src.displacementScale||1,displacementBias:src.displacementBias||0});m.depthWrite=true;m.colorWrite=true;gsShadowDepthMats.push(m);return m;}
-function gsShadowBuildStaticScene(w){if(gsShadowStaticRoot){gsShadowStaticScene&&gsShadowStaticScene.remove(gsShadowStaticRoot);gsShadowStaticRoot.traverse(o=>{});gsShadowStaticRoot=null;}for(const m of gsShadowDepthMats)m.dispose();gsShadowDepthMats=[];gsShadowStaticScene=new THREE.Scene();gsShadowStaticRoot=w&&w.grp?w.grp.clone(true):null;if(!gsShadowStaticRoot)return;gsShadowStaticRoot.updateMatrixWorld(true);gsShadowStaticRoot.traverse(o=>{if(!o.isMesh||!o.geometry)return;const src=o.material,make=m=>{if(m&&m.transparent&&m.opacity<.98){const d=gsShadowMakeDepthMaterial(m);d.colorWrite=false;d.depthWrite=false;return d;}return gsShadowMakeDepthMaterial(m);};o.material=Array.isArray(src)?src.map(make):make(src);o.castShadow=false;o.receiveShadow=false;o.layers.set(0);});gsShadowStaticScene.add(gsShadowStaticRoot);}
-function gsPatchStaticMapMaterial(m){
- if(!m||m.userData&&m.userData.gsStaticTileShadow)return;
- if(!(m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshStandardMaterial))return;
- m.userData=m.userData||{};
- const prev=m.onBeforeCompile,prevKey=m.customProgramCacheKey?m.customProgramCacheKey.bind(m):()=>'';
- m.onBeforeCompile=function(shader,renderer){
-  if(prev)prev.call(this,shader,renderer);
-  const NL=String.fromCharCode(10);
-  shader.uniforms.uGsStaticShadowAtlas=gsShadowUniforms.atlas;
-  shader.uniforms.uGsStaticShadowMatrices=gsShadowUniforms.matrices;
-  shader.uniforms.uGsStaticShadowSlots=gsShadowUniforms.slots;
-  shader.uniforms.uGsStaticShadowAtlasSize=gsShadowUniforms.atlasSize;
-  shader.uniforms.uGsStaticShadowBias=gsShadowUniforms.bias;
-  shader.uniforms.uGsStaticShadowStrength=gsShadowUniforms.strength;
-
-  const common='#include <common>';
-  if(!shader.vertexShader.includes(common)||!shader.fragmentShader.includes(common)){
-   console.warn('[static shadow] Three.js shader common chunk not found; map material left unpatched.');
-   return;
-  }
-  const worldVarying='varying vec3 vGsStaticShadowWorldPos;';
-  shader.vertexShader=shader.vertexShader.replace(common,common+NL+worldVarying);
-  const skin='#include <skinning_vertex>',begin='#include <begin_vertex>';
-  const worldPosition='vGsStaticShadowWorldPos=(modelMatrix*vec4(transformed,1.0)).xyz;';
-  if(shader.vertexShader.includes(skin))shader.vertexShader=shader.vertexShader.replace(skin,skin+NL+worldPosition);
-  else if(shader.vertexShader.includes(begin))shader.vertexShader=shader.vertexShader.replace(begin,begin+NL+worldPosition);
-  else {console.warn('[static shadow] no vertex position chunk found.');return;}
-
-  const fc=[
-   'varying vec3 vGsStaticShadowWorldPos;',
-   'uniform sampler2D uGsStaticShadowAtlas;',
-   'uniform mat4 uGsStaticShadowMatrices['+GS_SHADOW_SLOTS+'];',
-   'uniform vec4 uGsStaticShadowSlots['+GS_SHADOW_SLOTS+'];',
-   'uniform float uGsStaticShadowAtlasSize;',
-   'uniform float uGsStaticShadowBias;',
-   'uniform float uGsStaticShadowStrength;',
-   'float gsUnpackStaticDepth(vec4 c){return dot(c,vec4(1.0/16777216.0,1.0/65536.0,1.0/256.0,1.0))*(255.0/256.0);}',
-   'float gsStaticShadowVisibility(vec3 wp){',
-   ' float vis=1.0;',
-   ' for(int i=0;i<'+GS_SHADOW_SLOTS+';i++){',
-   '  vec4 slot=uGsStaticShadowSlots[i];',
-   '  if(slot.x<0.0)continue;',
-   '  vec4 q=uGsStaticShadowMatrices[i]*vec4(wp,1.0);',
-   '  if(q.w<=0.0)continue;',
-   '  vec3 p=q.xyz/q.w;',
-   '  if(p.x<0.004||p.x>0.996||p.y<0.004||p.y>0.996||p.z<0.0||p.z>1.0)continue;',
-   '  vec2 uv=(slot.xy+p.xy*slot.z)/uGsStaticShadowAtlasSize;',
-   '  vec2 lo=(slot.xy+vec2(1.5))/uGsStaticShadowAtlasSize;',
-   '  vec2 hi=(slot.xy+vec2(slot.z-1.5))/uGsStaticShadowAtlasSize;',
-   '  float shadow=0.0;',
-   '  for(int x=-1;x<=1;x+=2){for(int y=-1;y<=1;y+=2){',
-   '   vec2 suv=clamp(uv+vec2(float(x),float(y))/uGsStaticShadowAtlasSize,lo,hi);',
-   '   float stored=gsUnpackStaticDepth(texture2D(uGsStaticShadowAtlas,suv));',
-   '   shadow+=(p.z-uGsStaticShadowBias>stored)?0.28:1.0;',
-   '  }}',
-   '  vis=min(vis,shadow*0.25);',
-   '  break;',
-   ' }',
-   ' return mix(1.0,vis,uGsStaticShadowStrength);',
-   '}'
-  ].join(NL);
-  shader.fragmentShader=shader.fragmentShader.replace(common,common+NL+fc);
-
-  // Three.js r128 uses <output_fragment>. Later Three.js releases use <opaque_fragment>.
-  // Inject before the output chunk so outgoingLight is still available in the lit shader.
-  const applyStaticShadow='outgoingLight*=gsStaticShadowVisibility(vGsStaticShadowWorldPos);';
-  const outputR128='#include <output_fragment>',outputModern='#include <opaque_fragment>';
-  if(shader.fragmentShader.includes(outputR128)){
-   shader.fragmentShader=shader.fragmentShader.replace(outputR128,applyStaticShadow+NL+outputR128);
-  }else if(shader.fragmentShader.includes(outputModern)){
-   shader.fragmentShader=shader.fragmentShader.replace(outputModern,applyStaticShadow+NL+outputModern);
-  }else{
-   // Fallback for the r128 MeshLambert/Phong source if the output chunk was already expanded.
-   const finalColor='gl_FragColor = vec4( outgoingLight, diffuseColor.a );';
-   const compactColor='gl_FragColor=vec4(outgoingLight,diffuseColor.a);';
-   if(shader.fragmentShader.includes(finalColor))shader.fragmentShader=shader.fragmentShader.replace(finalColor,applyStaticShadow+NL+finalColor);
-   else if(shader.fragmentShader.includes(compactColor))shader.fragmentShader=shader.fragmentShader.replace(compactColor,applyStaticShadow+NL+compactColor);
-   else{console.warn('[static shadow] no fragment output chunk found; map material left unpatched.');return;}
-  }
-  shader.__gsStaticMapShadowPatched=true;
- };
- m.customProgramCacheKey=()=>prevKey()+'|gs-static-shadow-tiles-v4-r128-output';
- m.userData.gsStaticTileShadow=true;
- m.needsUpdate=true;
- gsShadowShaderMaterials++;
-}
-function gsPatchWorldMaterials(w){if(!w||!w.grp)return;const seen=new Set();w.grp.traverse(o=>{if(!o.isMesh)return;for(const m of(Array.isArray(o.material)?o.material:[o.material]))if(m&&!seen.has(m)){seen.add(m);gsPatchStaticMapMaterial(m);}});}
-function gsShadowDepthBounds(w){const b=w&&w.bounds?w.bounds:{x0:-2000,x1:2000,y0:-500,y1:1000,z0:-2000,z1:2000},xs=[b.x0,b.x1],ys=[b.y0,b.y1],zs=[b.z0,b.z1];let mn=Infinity,mx=-Infinity;for(const x of xs)for(const y of ys)for(const z of zs){const d=x*SUNV.x+y*SUNV.y+z*SUNV.z;mn=Math.min(mn,d);mx=Math.max(mx,d);}gsShadowDepthMid=(mn+mx)*.5;gsShadowDepthRange=Math.max(500,mx-mn)+1000;gsShadowUniforms.bias.value=clamp(2.0/gsShadowDepthRange,.00008,.00045);}
-function gsShadowMatrixForTile(tx,ty){const cx=(tx+.5)*GS_SHADOW_TILE_WORLD,cy=(ty+.5)*GS_SHADOW_TILE_WORLD,center=gsShadowRight.clone().multiplyScalar(cx).addScaledVector(gsShadowUp,cy).addScaledVector(SUNV,gsShadowDepthMid),cam=gsShadowCamera;cam.left=-GS_SHADOW_TILE_WORLD*.505;cam.right=GS_SHADOW_TILE_WORLD*.505;cam.top=GS_SHADOW_TILE_WORLD*.505;cam.bottom=-GS_SHADOW_TILE_WORLD*.505;cam.near=.1;cam.far=gsShadowDepthRange+500;cam.up.copy(gsShadowUp);cam.position.copy(center).addScaledVector(SUNV,gsShadowDepthRange*.5+220);cam.lookAt(center);cam.updateProjectionMatrix();cam.updateMatrixWorld(true);const vp=new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);return gsShadowBiasMatrix.clone().multiply(vp);}
-function gsShadowCopyTilePixels(pixels,slot){const res=gsShadowTileResolution,x0=(slot%GS_SHADOW_GRID)*res,y0=Math.floor(slot/GS_SHADOW_GRID)*res,row=res*4;for(let y=0;y<res;y++){const src=y*row,dst=((y0+y)*gsShadowAtlasSize+x0)*4;gsShadowAtlasData.set(pixels.subarray(src,src+row),dst);}gsShadowAtlasTexture.needsUpdate=true;}
-function gsShadowUploadRecord(rec,pixels,source){if(!rec||!pixels||pixels.length!==gsShadowTileResolution*gsShadowTileResolution*4)return false;const current=gsShadowSlotRecords[rec.slot];if(!current||current.key!==rec.key||rec.cacheId!==gsShadowCacheId)return false;gsShadowCopyTilePixels(pixels,rec.slot);const res=gsShadowTileResolution,slotX=(rec.slot%GS_SHADOW_GRID)*res,slotY=Math.floor(rec.slot/GS_SHADOW_GRID)*res;gsShadowUniforms.slots.value[rec.slot].set(slotX,slotY,res,gsShadowAtlasSize);gsShadowUniforms.matrices.value[rec.slot].copy(gsShadowMatrixForTile(rec.tx,rec.ty));rec.ready=true;rec.source=source;rec.lastUse=performance.now();gsShadowCache.set(rec.key,rec);return true;}
-function gsShadowReserveSlot(key,tx,ty){const old=gsShadowCache.get(key);if(old){old.lastUse=performance.now();return old;}let slot=gsShadowSlotRecords.findIndex(x=>!x);if(slot<0){let best=Infinity;for(let i=0;i<GS_SHADOW_SLOTS;i++){const x=gsShadowSlotRecords[i];if(!x) {slot=i;break;}if(gsShadowDemand.has(x.key))continue;if(x.lastUse<best){best=x.lastUse;slot=i;}}if(slot<0){for(let i=0;i<GS_SHADOW_SLOTS;i++)if(gsShadowSlotRecords[i].lastUse<best){best=gsShadowSlotRecords[i].lastUse;slot=i;}}const ev=gsShadowSlotRecords[slot];if(ev){gsShadowCache.delete(ev.key);gsShadowUniforms.slots.value[slot].set(-1,0,0,0);const res=gsShadowTileResolution,x0=(slot%GS_SHADOW_GRID)*res,y0=Math.floor(slot/GS_SHADOW_GRID)*res,row=res*4;for(let y=0;y<res;y++)gsShadowAtlasData.fill(255,((y0+y)*gsShadowAtlasSize+x0)*4,((y0+y)*gsShadowAtlasSize+x0+res)*4);gsShadowAtlasTexture.needsUpdate=true;}}
- const rec={key,cacheId:gsShadowCacheId,tx,ty,slot,ready:false,lastUse:performance.now(),source:'pending'};gsShadowSlotRecords[slot]=rec;gsShadowCache.set(key,rec);return rec;}
-function gsShadowIdbKey(tx,ty){return gsShadowCacheId+'|'+tx+','+ty;}
-function gsShadowBakeTile(rec){if(!gsShadowStaticScene||!gsShadowCamera||!gsShadowTileTarget||!world||rec.cacheId!==gsShadowCacheId)return false;try{const mat=gsShadowMatrixForTile(rec.tx,rec.ty),oldTarget=R.getRenderTarget(),oldVp=R.getViewport(new THREE.Vector4()),oldSc=R.getScissor(new THREE.Vector4()),oldScTest=R.getScissorTest(),oldAuto=R.autoClear,oldColor=R.getClearColor(new THREE.Color()),oldAlpha=R.getClearAlpha();R.autoClear=true;R.setRenderTarget(gsShadowTileTarget);R.setViewport(0,0,gsShadowTileResolution,gsShadowTileResolution);R.setScissorTest(false);R.setClearColor(0xffffff,1);R.clear(true,true,true);R.render(gsShadowStaticScene,gsShadowCamera);const pixels=new Uint8Array(gsShadowTileResolution*gsShadowTileResolution*4);R.readRenderTargetPixels(gsShadowTileTarget,0,0,gsShadowTileResolution,gsShadowTileResolution,pixels);R.setRenderTarget(oldTarget);R.setViewport(oldVp);R.setScissor(oldSc);R.setScissorTest(oldScTest);R.setClearColor(oldColor,oldAlpha);R.autoClear=oldAuto;const ok=gsShadowUploadRecord(rec,pixels,'baked');if(ok){gsShadowBakeCount++;gsShadowDBPut(rec.key,pixels,rec.cacheId);}return ok;}catch(e){try{R.setRenderTarget(null);R.autoClear=false;}catch(_){}console.warn('[static shadow tile bake]',e);return false;}}
-async function gsShadowLoadOrBake(rec){let pixels=null;try{pixels=await gsShadowDBGet(rec.key);}catch(e){}if(rec.cacheId!==gsShadowCacheId||gsShadowSlotRecords[rec.slot]!==rec)return;if(pixels){const data=pixels instanceof Uint8Array?pixels:new Uint8Array(pixels);if(gsShadowUploadRecord(rec,data,'indexeddb')){gsShadowDbHitCount++;return;}}gsShadowMissCount++;gsShadowBakeTile(rec);}
-function gsShadowRequestTile(tx,ty,dist=0){const key=gsShadowIdbKey(tx,ty),old=gsShadowCache.get(key);if(old){old.lastUse=performance.now()-dist*1000;return;}if(gsShadowQueued.has(key))return;gsShadowQueued.add(key);gsShadowQueue.push({key,tx,ty,dist,cacheId:gsShadowCacheId});}
-function gsShadowUpdateDemand(){if(!world||!P||!P.p)return;const tx=Math.floor(P.p.dot(gsShadowRight)/GS_SHADOW_TILE_WORLD),ty=Math.floor(P.p.dot(gsShadowUp)/GS_SHADOW_TILE_WORLD),wanted=[],radius=(+S.gfx.shadowDist||2200)>2600?2:1;for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++)wanted.push({x:tx+x,y:ty+y,d:x*x+y*y});wanted.sort((a,b)=>a.d-b.d);gsShadowDemand=new Set(wanted.map(v=>gsShadowIdbKey(v.x,v.y)));for(const q of wanted)gsShadowRequestTile(q.x,q.y,q.d);const current=gsShadowCache.get(gsShadowIdbKey(tx,ty));if(current)current.lastUse=performance.now();}
-function gsShadowProcessQueue(now){if(!gsShadowQueue.length||now<gsShadowNextBake||!gsShadowStaticScene)return;gsShadowQueue.sort((a,b)=>a.dist-b.dist);const q=gsShadowQueue.shift();gsShadowQueued.delete(q.key);if(q.cacheId!==gsShadowCacheId)return;const rec=gsShadowReserveSlot(q.key,q.tx,q.ty);if(rec.ready)return;gsShadowNextBake=now+(gsShadowIsPhone()?240:110);gsShadowLoadOrBake(rec);}
-function gsShadowResetForWorld(w,qualityReset=false){gsShadowWorldRef=w;gsShadowQueue.length=0;gsShadowQueued.clear();gsShadowDemand.clear();gsShadowCache.clear();gsShadowSlotRecords.fill(null);if(gsShadowAtlasTexture){gsShadowAtlasTexture.dispose();gsShadowAtlasTexture=null;}if(gsShadowTileTarget){gsShadowTileTarget.dispose();gsShadowTileTarget=null;}gsShadowStaticScene=null;gsShadowStaticRoot=null;for(const m of gsShadowDepthMats)m.dispose();gsShadowDepthMats=[];if(!w||!w.grp){gsShadowCacheId='';return;}gsShadowTileResolution=gsShadowResolution();gsShadowAtlasSize=gsShadowTileResolution*GS_SHADOW_GRID;gsShadowAtlasData=new Uint8Array(gsShadowAtlasSize*gsShadowAtlasSize*4);gsShadowAtlasData.fill(255);gsShadowAtlasTexture=new THREE.DataTexture(gsShadowAtlasData,gsShadowAtlasSize,gsShadowAtlasSize,THREE.RGBAFormat,THREE.UnsignedByteType);gsShadowAtlasTexture.flipY=false;gsShadowAtlasTexture.generateMipmaps=false;gsShadowAtlasTexture.minFilter=THREE.NearestFilter;gsShadowAtlasTexture.magFilter=THREE.NearestFilter;gsShadowAtlasTexture.wrapS=gsShadowAtlasTexture.wrapT=THREE.ClampToEdgeWrapping;gsShadowAtlasTexture.needsUpdate=true;gsShadowTileTarget=new THREE.WebGLRenderTarget(gsShadowTileResolution,gsShadowTileResolution,{format:THREE.RGBAFormat,type:THREE.UnsignedByteType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:true,stencilBuffer:false});gsShadowTileTarget.texture.generateMipmaps=false;gsShadowCacheId=GS_SHADOW_VERSION+'|'+gsShadowFingerprint(w)+'|tile'+gsShadowTileResolution+'|world'+GS_SHADOW_TILE_WORLD+'|sun'+SUNV.x.toFixed(4)+','+SUNV.y.toFixed(4)+','+SUNV.z.toFixed(4);gsShadowUniforms.atlas.value=gsShadowAtlasTexture;gsShadowUniforms.atlasSize.value=gsShadowAtlasSize;for(let i=0;i<GS_SHADOW_SLOTS;i++){gsShadowUniforms.slots.value[i].set(-1,0,0,0);gsShadowUniforms.matrices.value[i].identity();}gsShadowCamera=new THREE.OrthographicCamera(-GS_SHADOW_TILE_WORLD/2,GS_SHADOW_TILE_WORLD/2,GS_SHADOW_TILE_WORLD/2,-GS_SHADOW_TILE_WORLD/2,.1,12000);gsShadowDepthBounds(w);gsShadowStaticScene=new THREE.Scene();gsShadowStaticRoot=w.grp.clone(true);gsShadowStaticRoot.updateMatrixWorld(true);gsShadowStaticRoot.traverse(o=>{if(!o.isMesh||!o.geometry)return;const src=o.material,depth=m=>{const dm=gsShadowMakeDepthMaterial(m);return dm;};o.material=Array.isArray(src)?src.map(depth):depth(src);o.castShadow=false;o.receiveShadow=false;o.layers.set(0);if(Array.isArray(src)&&src.every(m=>m&&m.transparent&&m.opacity<.98))o.visible=false;else if(src&&src.transparent&&src.opacity<.98)o.visible=false;});gsShadowStaticScene.add(gsShadowStaticRoot);markRealShadowTree(w.grp);gsPatchWorldMaterials(w);}
-function gsShadowQualityReset(){if(world)gsShadowResetForWorld(world,true);}
-function markRealShadowTree(root){if(!root||!root.traverse)return;root.traverse(o=>{if(!o.isMesh)return;o.layers.set(0);o.castShadow=false;o.receiveShadow=true;});}
-function markDynamicShadowTree(root){if(!root||!root.traverse)return;root.traverse(o=>{if(!o.isMesh)return;o.layers.set(1);const mats=Array.isArray(o.material)?o.material:[o.material],basic=mats.length&&mats.every(m=>m&&m.isMeshBasicMaterial),translucent=mats.some(m=>m&&(m.transparent||m.opacity<.98)),skip=!!(o.userData&&o.userData.noDynamicShadow);o.castShadow=!(basic||translucent||skip);o.receiveShadow=false;});}
+let shadowScanAt=0,shadowMapSize=0;
+const shadowMarked=new WeakSet();
+function markRealShadowTree(root){if(!root||!root.traverse)return;root.traverse(o=>{
+ if(!o.isMesh)return;
+ o.layers.set(0);
+ if(o.userData&&o.userData.noDynamicShadow){o.castShadow=false;o.receiveShadow=false;shadowMarked.add(o);return;}
+ const mats=Array.isArray(o.material)?o.material:[o.material],basic=mats.length&&mats.every(m=>m&&m.isMeshBasicMaterial),translucent=mats.some(m=>m&&(m.transparent||m.opacity<.98));
+ if(basic||translucent){o.castShadow=false;o.receiveShadow=false;}else{o.castShadow=true;o.receiveShadow=true;}
+ shadowMarked.add(o);
+ });}
+function markDynamicShadowTree(root){if(!root||!root.traverse)return;root.traverse(o=>{
+ if(!o.isMesh)return;
+ o.layers.set(1);
+ const mats=Array.isArray(o.material)?o.material:[o.material],basic=mats.length&&mats.every(m=>m&&m.isMeshBasicMaterial),translucent=mats.some(m=>m&&(m.transparent||m.opacity<.98)),skip=!!(o.userData&&o.userData.noDynamicShadow);
+ o.castShadow=!(basic||translucent||skip);
+ o.receiveShadow=!(basic||translucent);
+ });}
 function markShadowReceiverOnly(root){if(!root||!root.traverse)return;root.traverse(o=>{if(!o.isMesh)return;o.layers.set(1);o.castShadow=false;o.receiveShadow=true;});}
-function setupDynamicShadowCamera(){const D=clamp(+S.gfx.shadowDist||2200,1000,3000),sc=dynamicSun.shadow.camera;sc.left=-D;sc.right=D;sc.top=D;sc.bottom=-D;sc.near=1;sc.far=7800;sc.updateProjectionMatrix();const center=cam.position;dynamicSun.target.position.set(center.x,center.y,center.z);dynamicSun.position.copy(center).addScaledVector(SUNV,3600);dynamicSun.target.updateMatrixWorld(true);dynamicSun.updateMatrixWorld(true);}
-function setupRealShadowQuality(){const gl=R.getContext(),limit=gl.getParameter(gl.MAX_TEXTURE_SIZE)||4096,q=shadowQualityForGame(),requested=({verylow:512,low:1024,normal:2048,high:4096,ultra:6144,max:8192})[q]||1024,touch=gsShadowIsPhone(),dynCap=touch?2048:4096,dynSize=Math.max(512,Math.min(requested,dynCap,limit));if(dynSize!==dynamicShadowMapSize){dynamicShadowMapSize=dynSize;dynamicSun.shadow.mapSize.set(dynSize,dynSize);if(dynamicSun.shadow.map){dynamicSun.shadow.map.dispose();dynamicSun.shadow.map=null;}dynamicSun.shadow.needsUpdate=true;}dynamicSun.shadow.bias=touch?-0.00034:-0.0001;dynamicSun.shadow.normalBias=clamp((2*clamp(+S.gfx.shadowDist||2200,1000,3000)/dynSize)*(touch?2.2:1.6),.6,24);dynamicSun.shadow.radius=3;dynamicSun.shadow.autoUpdate=false;dynamicSun.shadow.camera.layers.set(1);sun.castShadow=false;R.shadowMap.enabled=true;R.shadowMap.autoUpdate=false;R.shadowMap.type=THREE.PCFSoftShadowMap;setupDynamicShadowCamera();}
-function markCurrentDynamicShadowCasters(){markDynamicShadowTree(PH&&PH.g);markDynamicShadowTree(pv);if(pm&&pm.wrap)markDynamicShadowTree(pm.wrap);for(const b of bots){markDynamicShadowTree(b.m);if(b.H)markDynamicShadowTree(b.H.g);}for(const r of RPLIST()){markDynamicShadowTree(r.m);if(r.H)markDynamicShadowTree(r.H.g);}for(const H of RAGS)if(H&&H.rag)for(const part of Object.values(H.rag.parts||{}))markDynamicShadowTree(part.pvt);if(typeof PROP_TICK_LIST!=='undefined')for(const k of PROP_TICK_LIST)if(k&&k.m)markDynamicShadowTree(k.m);}
-function shadowTick(dt,now){const enabled=!!world;if(shadowEnabledLast!==enabled){shadowEnabledLast=enabled;R.shadowMap.enabled=enabled;sun.castShadow=false;dynamicSun.castShadow=enabled;if(enabled){dynamicShadowMapSize=0;setupRealShadowQuality();dynamicShadowNextUpdate=0;}}if(!enabled)return;const q=shadowQualityForGame();if(q!==shadowQualityLast){shadowQualityLast=q;setupRealShadowQuality();gsShadowQualityReset();dynamicShadowNextUpdate=0;}if(gsShadowWorldRef!==world)gsShadowResetForWorld(world);if(now>=shadowScanAt){shadowScanAt=now+900;markCurrentDynamicShadowCasters();}gsShadowUpdateDemand();gsShadowProcessQueue(now);setupDynamicShadowCamera();const hz=gsShadowIsPhone()?30:60;if(now>=dynamicShadowNextUpdate){dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;dynamicShadowNextUpdate=now+1000/hz;dynamicShadowRenderCount++;}}
-window.__shadowBakeStats=()=>({staticTilesCached:gsShadowCache.size,staticTilesPending:gsShadowQueue.length,staticTilesBaked:gsShadowBakeCount,staticTilesLoadedFromDB:gsShadowDbHitCount,staticTileMisses:gsShadowMissCount,staticTileResolution:gsShadowTileResolution,staticAtlasSize:gsShadowAtlasSize,staticMapOnly:!!gsShadowStaticScene,shaderMaterials:gsShadowShaderMaterials,dynamicRefreshes:dynamicShadowRenderCount,dynamicMapSize:dynamicShadowMapSize,dynamicActorsReceiveShadow:false,cacheId:gsShadowCacheId});
-window.__gsStaticShadowDebug=()=>({worldReady:!!(world&&world.grp),staticSceneReady:!!gsShadowStaticScene,staticAtlasReady:!!gsShadowAtlasTexture,staticTilesCached:gsShadowCache.size,staticTilesReady:[...gsShadowCache.values()].filter(x=>x.ready).length,staticTilesPending:gsShadowQueue.length,patchedWorldMaterials:gsShadowShaderMaterials,fragmentOutputChunk:'Three r128: output_fragment',staticStrength:gsShadowUniforms.strength.value,staticShadowOnlyFromWorld:true});
+function shadowQualityForGame(){return S.gfx.shadowQuality||'low';}
+let dynamicShadowMapSize=0;
+let shadowEnabledLast=null,shadowQualityLast='',dynamicShadowNextUpdate=0;
+let staticShadowBakedWorld=null,staticShadowBakedKey='',staticShadowBakeCount=0,dynamicShadowRenderCount=0;
+function staticShadowLayout(){
+ const b=world&&world.bounds?world.bounds:{x0:cam.position.x-1800,x1:cam.position.x+1800,z0:cam.position.z-1800,z1:cam.position.z+1800,y0:cam.position.y-700,y1:cam.position.y+700};
+ const x0=Number.isFinite(+b.x0)?+b.x0:cam.position.x-1800,x1=Number.isFinite(+b.x1)?+b.x1:cam.position.x+1800,z0=Number.isFinite(+b.z0)?+b.z0:cam.position.z-1800,z1=Number.isFinite(+b.z1)?+b.z1:cam.position.z+1800,y0=Number.isFinite(+b.y0)?+b.y0:cam.position.y-700,y1=Number.isFinite(+b.y1)?+b.y1:cam.position.y+700;
+ const cx=(x0+x1)*.5,cy=(y0+y1)*.5,cz=(z0+z1)*.5,spanX=Math.max(1,x1-x0),spanZ=Math.max(1,z1-z0),spanY=Math.max(1,y1-y0);
+ const D=Math.max(1024,Math.hypot(spanX,spanZ)*.52+spanY*.34+160);
+ return{cx,cy,cz,D,far:Math.max(12000,D*3+5000),key:[world&&world.key||S.map,x0,x1,z0,z1,y0,y1,shadowMapSize,SUNV.x,SUNV.y,SUNV.z].map(v=>Number.isFinite(+v)?(+v).toFixed(2):String(v)).join('|')};
+}
+function setupStaticShadowCamera(){if(!world)return;const a=staticShadowLayout(),sc=sun.shadow.camera;sun.target.position.set(a.cx,a.cy,a.cz);sun.position.copy(sun.target.position).addScaledVector(SUNV,Math.max(5000,a.D*2.2));sc.left=-a.D;sc.right=a.D;sc.top=a.D;sc.bottom=-a.D;sc.near=1;sc.far=a.far;sc.updateProjectionMatrix();const touch=('ontouchstart' in window)||navigator.maxTouchPoints>0;sun.shadow.normalBias=clamp((2*a.D/Math.max(512,shadowMapSize))*(touch?2.6:1.8),.9,40);sun.target.updateMatrixWorld(true);sun.updateMatrixWorld(true);return a;}
+function updateDynamicShadowLightPosition(){const center=cam.position;dynamicSun.target.position.set(center.x,center.y,center.z);dynamicSun.position.copy(center).addScaledVector(SUNV,3600);dynamicSun.target.updateMatrixWorld(true);dynamicSun.updateMatrixWorld(true);}
+function setupDynamicShadowCamera(){const D=clamp(+S.gfx.shadowDist||2200,1000,3000),sc=dynamicSun.shadow.camera;sc.left=-D;sc.right=D;sc.top=D;sc.bottom=-D;sc.near=1;sc.far=7800;sc.updateProjectionMatrix();updateDynamicShadowLightPosition();}
+function setupRealShadowQuality(){
+ const gl=R.getContext(),limit=gl.getParameter(gl.MAX_TEXTURE_SIZE)||4096,q=shadowQualityForGame();
+ const requested=({verylow:512,low:1024,normal:2048,high:4096,ultra:6144,max:8192})[q]||1024,size=Math.max(512,Math.min(requested,limit));
+ const touch=('ontouchstart' in window)||navigator.maxTouchPoints>0,dynCap=touch?2048:4096,dynSize=Math.max(512,Math.min(size,dynCap,limit));
+ let staticChanged=false,dynamicChanged=false;
+ if(size!==shadowMapSize){shadowMapSize=size;sun.shadow.mapSize.set(size,size);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}staticChanged=true;}
+ if(dynSize!==dynamicShadowMapSize){dynamicShadowMapSize=dynSize;dynamicSun.shadow.mapSize.set(dynSize,dynSize);if(dynamicSun.shadow.map){dynamicSun.shadow.map.dispose();dynamicSun.shadow.map=null;}dynamicChanged=true;}
+ const D=clamp(+S.gfx.shadowDist||2200,1000,3000),texel=(2*D)/dynSize;
+ sun.shadow.bias=touch?-0.0003:-0.00008-0.00004*Math.min(6,D/1000);sun.shadow.normalBias=clamp(((2*staticShadowLayoutSafeD())/size)*(touch?2.6:1.8),.9,40);sun.shadow.radius=4;
+ dynamicSun.shadow.bias=touch?-0.00034:-0.0001;dynamicSun.shadow.normalBias=clamp(texel*(touch?2.2:1.6),.6,24);dynamicSun.shadow.radius=3;
+ sun.shadow.autoUpdate=false;dynamicSun.shadow.autoUpdate=false;sun.shadow.camera.layers.set(0);dynamicSun.shadow.camera.layers.set(1);
+ R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=false;R.shadowMap.type=THREE.PCFSoftShadowMap;
+ if(staticChanged){staticShadowBakedWorld=null;staticShadowBakedKey='';sun.shadow.needsUpdate=true;}
+ if(dynamicChanged)dynamicSun.shadow.needsUpdate=true;
+ if(staticChanged||dynamicChanged)R.shadowMap.needsUpdate=true;
+ setupDynamicShadowCamera();
+}
+function staticShadowLayoutSafeD(){if(!world)return 2200;const a=staticShadowLayout();return a.D||2200;}
+function markCurrentDynamicShadowCasters(){markDynamicShadowTree(PH&&PH.g);markDynamicShadowTree(pv);if(pm&&pm.wrap)markDynamicShadowTree(pm.wrap);for(const b of bots){markDynamicShadowTree(b.m);if(b.H)markDynamicShadowTree(b.H.g);}for(const r of RPLIST()){markDynamicShadowTree(r.m);if(r.H)markDynamicShadowTree(r.H.g);}for(const H of RAGS)if(H&&H.rag)for(const part of Object.values(H.rag.parts||{}))markDynamicShadowTree(part.pvt);}
+function shadowTick(dt,now){
+ const enabled=!!world;
+ if(shadowEnabledLast!==enabled){shadowEnabledLast=enabled;R.shadowMap.enabled=enabled;sun.castShadow=enabled;dynamicSun.castShadow=enabled;if(enabled){shadowMapSize=0;dynamicShadowMapSize=0;setupRealShadowQuality();staticShadowBakedWorld=null;staticShadowBakedKey='';dynamicShadowNextUpdate=0;}}
+ if(!enabled)return;
+ const quality=shadowQualityForGame();if(quality!==shadowQualityLast){shadowQualityLast=quality;setupRealShadowQuality();staticShadowBakedWorld=null;staticShadowBakedKey='';dynamicShadowNextUpdate=0;}
+ // Map geometry must be assigned to the static layer before its first shadow bake.
+ if(!world._sm){world._sm=1;markRealShadowTree(world.grp);markCurrentDynamicShadowCasters();}
+ if(now>=shadowScanAt){shadowScanAt=now+900;markCurrentDynamicShadowCasters();}
+ const layout=staticShadowLayout();if(staticShadowBakedWorld!==world||staticShadowBakedKey!==layout.key){
+  setupStaticShadowCamera();sun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;staticShadowBakedWorld=world;staticShadowBakedKey=layout.key;staticShadowBakeCount++;
+ }
+ updateDynamicShadowLightPosition();const shadowHz=(('ontouchstart' in window)||navigator.maxTouchPoints>0)?30:60;
+ if(now>=dynamicShadowNextUpdate){dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;dynamicShadowNextUpdate=now+1000/shadowHz;dynamicShadowRenderCount++;}
+}
+window.__shadowBakeStats=()=>({staticBakes:staticShadowBakeCount,dynamicRefreshes:dynamicShadowRenderCount,staticMapSize:shadowMapSize,dynamicMapSize:dynamicShadowMapSize,staticMapCached:!!(sun.shadow.map&&staticShadowBakedWorld===world),dynamicLayer:dynamicSun.shadow.camera.layers.mask,staticLayer:sun.shadow.camera.layers.mask});
 
 /* ---------- Training Range radio: 3D prop + 2D buy-menu-style controller, sound/song playlist, no radio HUD ---------- */
 const RADIO={g:null,p:new THREE.Vector3(),list:[],i:-1,audio:null,hp:null,lp:null,gain:null,noiseG:null,on:false,loading:false,occT:0,occ:1,occTarget:1,dial:null,title:'',near:false,stat:0,buttons:[],uiOpen:false,uiWasPlaying:false,uiAt:0,seeking:false,manualPause:false,awaitingNext:false,syncOwner:'',syncAt:0,syncSeq:0,lastStateStamp:0,lastBroadcastWall:0,pendingState:null,pendingSeek:null,playRetryAt:0};
