@@ -1,0 +1,233 @@
+'use strict';
+const http = require('node:http');
+const crypto = require('node:crypto');
+const { WebSocketServer, WebSocket } = require('ws');
+
+const HOST = process.env.HOST || '0.0.0.0';
+const PORT = Number(process.env.PORT) || 8787;
+const MAX_PLAYERS = 32;
+const MAX_SNAPSHOT_RATE = 18;
+const MAX_RAGDOLL_RATE = 15;
+const MAX_SPEED = 1150;
+const rooms = new Map();
+const hash = value => crypto.createHash('sha256').update(String(value)).digest();
+const token = () => crypto.randomBytes(32).toString('base64url');
+const safeText = (v, n=24) => String(v || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0,n) || 'Player';
+const safeCode = v => /^[A-Z0-9]{4}$/.test(String(v || '').toUpperCase());
+const same = (a,b) => { try { const x=Buffer.isBuffer(a)?a:Buffer.from(String(a)), y=Buffer.isBuffer(b)?b:Buffer.from(String(b)); return x.length===y.length && crypto.timingSafeEqual(x,y); } catch { return false; } };
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const weapons = {
+  ak47:[36,.98,95,8000],m4a1:[33,.97,88,8000],aug:[32,.96,90,8000],sg552:[33,.955,90,8000],galil:[30,.98,88,8000],famas:[30,.96,83,8000],
+  awp:[115,.99,1500,12000],scout:[75,.98,1250,9000],g3sg1:[80,.98,250,10000],sg550:[70,.98,250,10000],
+  deagle:[54,.81,225,7000],glock18:[25,.75,165,6000],usp:[34,.79,150,6500],p228:[32,.8,150,6000],fiveseven:[20,.885,150,6000],elite:[36,.75,120,6000],
+  mp5:[26,.84,75,6500],p90:[26,.84,70,6500],tmp:[20,.85,70,6000],mac10:[29,.82,75,6000],ump45:[30,.82,105,6500],m249:[18,.97,80,8000],
+  m3:[30,.72,880,4200],xm1014:[20,.7,250,4200],knife:[34,1,280,100]
+};
+function publicPlayer(p) {
+  return {id:p.id,name:p.name,team:p.team,k:p.k,d:p.d,dead:!!p.dead,hp:p.hp,ar:p.ar,role:p.role,connected:p.ws.readyState===WebSocket.OPEN};
+}
+function roster(room) { return [...room.players.values()].map(publicPlayer); }
+function send(ws,msg) { if(ws && ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify(msg)); }
+function broadcast(room,msg,except=null) { for(const p of room.players.values()) if(p.ws!==except) send(p.ws,msg); }
+function sendRoster(room) { broadcast(room,{type:'roster',players:roster(room)}); }
+function admin(p) { return p && (p.role==='owner'||p.role==='admin'); }
+function json(res,status,data) {
+  const b=Buffer.from(JSON.stringify(data));
+  res.writeHead(status,{'content-type':'application/json; charset=utf-8','content-length':b.length,'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'content-type','cache-control':'no-store'});
+  res.end(b);
+}
+function readJson(req) {
+  return new Promise((resolve,reject)=>{let body='';req.on('data',c=>{body+=c;if(body.length>32768){reject(new Error('Request too large'));req.destroy();}});req.on('end',()=>{try{resolve(body?JSON.parse(body):{});}catch{reject(new Error('Invalid JSON'));}});req.on('error',reject);});
+}
+const server=http.createServer(async(req,res)=>{
+  const url=new URL(req.url,'http://localhost');
+  if(req.method==='OPTIONS')return json(res,204,{});
+  if(req.method==='GET'&&url.pathname==='/health')return json(res,200,{ok:true,service:'blockgungame-hybrid-socket',rooms:rooms.size});
+  if(req.method==='POST'&&url.pathname==='/api/rooms/register'){
+    try{
+      const b=await readJson(req),code=String(b.code||'').toUpperCase();
+      if(!safeCode(code))return json(res,400,{ok:false,error:'Room code must be four characters'});
+      if(rooms.has(code))return json(res,409,{ok:false,error:'This room is already registered on the game server'});
+      const ownerToken=token(),cfg=b.cfg||{};
+      const room={code,name:safeText(b.name||code,32),passwordHash:String(b.passwordHash||'').slice(0,80),
+        ownerHash:hash(ownerToken),cfg:{mode:['dm','tdm','bomb','knife','sniper','pistol','train'].includes(cfg.mode)?cfg.mode:'dm',
+        max:clamp(+cfg.max||10,2,MAX_PLAYERS),ff:!!cfg.ff,frag:clamp(+cfg.frag||30,5,200)},
+        players:new Map(),drops:new Map(),bans:new Set(),round:1,createdAt:Date.now(),lastEmpty:0};
+      rooms.set(code,room);
+      return json(res,201,{ok:true,ownerToken});
+    }catch(e){return json(res,400,{ok:false,error:e.message||'Could not register room'});}
+  }
+  return json(res,404,{ok:false,error:'Not found'});
+});
+const wss=new WebSocketServer({server,path:'/ws',maxPayload:48*1024,perMessageDeflate:false});
+
+function handleJoin(ws,b) {
+  const code=String(b.room||'').toUpperCase(),room=rooms.get(code),id=String(b.id||'');
+  if(!room)return send(ws,{type:'error',error:'Room not registered. The host must recreate the room after the game server restarts.'});
+  if(!/^[A-Za-z0-9_-]{6,40}$/.test(id))return send(ws,{type:'error',error:'Invalid player identity'});
+  if(room.bans.has(id))return send(ws,{type:'error',error:'You are banned from this room'});
+  if(room.players.size>=room.cfg.max&&!room.players.has(id))return send(ws,{type:'error',error:'Room is full'});
+  if(room.passwordHash&&!same(room.passwordHash,String(b.passwordHash||'')))return send(ws,{type:'error',error:'Wrong room password'});
+  const role=b.ownerToken&&same(room.ownerHash,hash(b.ownerToken))?'owner':'player';
+  const previous=room.players.get(id);if(previous){try{previous.ws.close(4000,'Reconnected');}catch{}room.players.delete(id);}
+  const p={id,name:safeText(b.name),team:['T','CT','p'].includes(b.team)?b.team:'p',role,ws,
+    x:null,y:null,z:null,yaw:0,pitch:0,duck:false,dead:false,hp:100,ar:100,k:0,d:0,weapons:[],
+    joined:Date.now(),lastState:0,lastRag:0,lastShot:0,lastShotData:null,lastHe:0,teamKills:[],strikes:0};
+  room.players.set(id,p);room.lastEmpty=0;ws.player=p;ws.room=room;
+  send(ws,{type:'welcome',id,role,config:room.cfg,players:roster(room)});
+  sendRoster(room);
+}
+function strike(room,p,reason) {
+  p.strikes++;send(p.ws,{type:'anti-cheat',message:reason,strikes:p.strikes});
+  if(p.strikes>=7)removePlayer(room,p,'Repeated invalid packets',true);
+}
+function removePlayer(room,p,reason,ban=false) {
+  if(!p)return;
+  if(ban)room.bans.add(p.id);
+  room.players.delete(p.id);p.ws.room=null;p.ws.player=null;
+  send(p.ws,{type:'kicked',reason:safeText(reason,100)});
+  try{p.ws.close(4001,'Removed from room');}catch{}
+  sendRoster(room);if(!room.players.size)room.lastEmpty=Date.now();
+}
+function acceptSnapshot(room,p,msg) {
+  const a=msg.a;
+  if(!Array.isArray(a)||a.length<11)return strike(room,p,'Malformed player snapshot');
+  const x=Number(a[1]),y=Number(a[2]),z=Number(a[3]),yaw=Number(a[4]),pitch=Number(a[5]);
+  if(![x,y,z,yaw,pitch].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>2e6)return strike(room,p,'Invalid position/rotation');
+  const now=Date.now();
+  if(p.lastState&&now-p.lastState<1000/MAX_SNAPSHOT_RATE-3)return;
+  if(p.x!==null&&p.lastState){
+    const dt=clamp((now-p.lastState)/1000,.03,.5),speed=Math.hypot(x-p.x,y-p.y,z-p.z)/dt;
+    if(speed>MAX_SPEED){send(p.ws,{type:'state-correction',x:p.x,y:p.y,z:p.z});strike(room,p,'Movement speed exceeded server limit');return;}
+  }
+  p.lastState=now;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.pitch=clamp(pitch,-1.6,1.6);p.duck=!!a[6];
+  const active=String(a[8]||'');if(p.weapons.includes(active)||active==='')p.active=active;
+  const events=Array.isArray(msg.e)?msg.e.slice(0,20):[];
+  const accepted=[];
+  for(const raw of events){
+    if(!raw||typeof raw!=='object')continue;
+    const t=String(raw.t||'');
+    if(t==='s'){
+      const w=String(raw.w||'').toLowerCase(),spec=weapons[w],o=raw.o,d=raw.d;
+      if(!spec||!p.weapons.includes(w)||!Array.isArray(o)||!Array.isArray(d)||o.length!==3||d.length!==3||![...o,...d].every(v=>Number.isFinite(+v)))continue;
+      const ms=spec[2],time=Date.now();if(p.lastShot&&time-p.lastShot<ms*.8)continue;
+      if(Math.hypot(+o[0]-p.x,+o[1]-(p.y+(p.duck?36:64)),+o[2]-p.z)>220)continue;
+      const len=Math.hypot(+d[0],+d[1],+d[2]);if(len<.8||len>1.2)continue;
+      p.lastShot=time;p.lastShotData={at:time,weapon:w,o:o.map(Number),d:d.map(v=>Number(v)/len),silent:!!raw.sl};
+      accepted.push({...raw,f:p.id,w,sl:raw.sl?1:0});continue;
+    }
+    if(t==='h'){
+      const target=room.players.get(String(raw.to||'')),w=String(raw.w||'').toLowerCase(),shot=p.lastShotData,spec=weapons[w],point=raw.p;
+      if(!target||target===p||target.dead||p.dead||!spec||!shot||shot.weapon!==w||Date.now()-shot.at>380||!Array.isArray(point)||point.length!==3||!point.every(v=>Number.isFinite(+v)))continue;
+      const sameTeam=(room.cfg.mode==='tdm'||room.cfg.mode==='bomb')&&target.team===p.team;
+      if(sameTeam&&!(room.cfg.mode==='bomb'&&room.cfg.ff))continue;
+      const px=+point[0],py=+point[1],pz=+point[2],ty=target.y,th=target.duck?54:88;
+      if(Math.hypot(px-target.x,pz-target.z)>39||py<ty-8||py>ty+th)continue;
+      const vx=px-shot.o[0],vy=py-shot.o[1],vz=pz-shot.o[2],along=vx*shot.d[0]+vy*shot.d[1]+vz*shot.d[2];
+      const off=Math.hypot(vx-shot.d[0]*along,vy-shot.d[1]*along,vz-shot.d[2]*along);
+      const dist=Math.hypot(vx,vy,vz);
+      if(along<0||dist>spec[3]||off>Math.max(35,dist*.025))continue;
+      const group=raw.g==='h'&&py>ty+th*.58?'h':(py<ty+22?'l':'c');
+      const base=Math.max(1,spec[0]*Math.pow(spec[1],dist/500)),mult=group==='h'?4:group==='l'?.75:1;
+      const dmg=base*mult,ratio=group==='l'?1:1.2;
+      let actual=dmg;
+      if(target.ar>0&&group!=='l'){const absorbed=(dmg-dmg*ratio*.5)*.5;if(absorbed>target.ar){actual=dmg-target.ar*2;target.ar=0;}else{target.ar-=absorbed;actual=dmg*ratio*.5;}}
+      target.hp=Math.max(0,target.hp-actual);
+      const hit={t:'h',server:true,f:p.id,to:target.id,d:Math.round(dmg),ar:ratio,g:group,w,p:[px,py,pz],n:Array.isArray(raw.n)?raw.n.slice(0,3):shot.d.map(v=>-v),m:raw.m==='slash'?'slash':'bullet'};
+      accepted.push(hit);p.lastShotData=null;
+      if(target.hp<=0){
+        target.dead=true;target.de++;p.k++;target.deathAt=Date.now();target.deathPos=[target.x,target.y,target.z];
+        const seed=crypto.randomInt(1,2147483646);
+        accepted.push({t:'d',server:true,id:target.id,by:p.id,w,h:group==='h',g:group,dmg:Math.round(dmg),rs:seed,
+          kp:[p.x,p.y,p.z],vp:[target.x,target.y,target.z],vy:p.yaw});
+        if(sameTeam&&room.cfg.mode==='bomb'&&room.cfg.ff){
+          p.teamKills=p.teamKills.filter(r=>r>=room.round-1&&r<=room.round);p.teamKills.push(room.round);
+          p.money=Math.max(0,(p.money||0)-2500);
+          accepted.push({t:'teamkill-penalty',server:true,f:p.id,id:p.id,amount:2500});
+          if(p.teamKills.length>=3){removePlayer(room,p,'3 team kills within 2 rounds',true);break;}
+        }
+      }
+      continue;
+    }
+    if(t==='d'||t==='teamkill-kick'||t==='teamkill-penalty')continue;
+    if(t==='r'){
+      if(p.dead&&Date.now()-p.deathAt>=2200&&room.cfg.mode!=='bomb'){
+        p.dead=false;p.hp=100;p.ar=0;p.x=p.y=p.z=null;p.lastState=0;
+        accepted.push({t:'r',server:true,id:p.id,f:p.id});
+      }
+      continue;
+    }
+    if(t==='p'){
+      const id=String(raw.id||''),uid=String(raw.uid||'');
+      if(!weapons[id]||!p.weapons.includes(id)||!Array.isArray(raw.p)||!Array.isArray(raw.v)||raw.p.length!==3||raw.v.length!==3||![...raw.p,...raw.v].every(v=>Number.isFinite(+v)))continue;
+      p.weapons=p.weapons.filter(w=>w!==id);
+      room.drops.set(uid,{uid,id,pos:raw.p.map(Number),owner:p.id,created:Date.now()});
+      accepted.push({...raw,f:p.id});continue;
+    }
+    if(t==='u'){
+      const uid=String(raw.uid||''),drop=room.drops.get(uid);if(!drop||p.x===null||Math.hypot(p.x-drop.pos[0],p.y-drop.pos[1],p.z-drop.pos[2])>220)continue;
+      room.drops.delete(uid);p.weapons.push(drop.id);accepted.push({...raw,f:p.id});continue;
+    }
+    if(t==='g'){
+      if(!['hegrenade','flashbang','smokegrenade'].includes(raw.id)||!Array.isArray(raw.p)||!Array.isArray(raw.v)||raw.p.length!==3||raw.v.length!==3||![...raw.p,...raw.v].every(v=>Number.isFinite(+v)))continue;
+      if(raw.id==='hegrenade'){p.lastHe=Date.now();p.lastHePos=raw.p.map(Number);}
+      accepted.push({...raw,f:p.id});continue;
+    }
+    if(t==='bomb-newround'){
+      if(p.role!=='owner'&&p.role!=='admin')continue;
+      const r=Math.max(room.round+1,Number(raw.round)||room.round+1);room.round=r;accepted.push({...raw,f:p.id,round:r});continue;
+    }
+    if(t==='bomb-round'||t==='bomb-plant'||t==='bomb-drop'||t==='bomb-pick'){
+      accepted.push({...raw,f:p.id});continue;
+    }
+    if(t==='rl'||t==='in'){accepted.push({...raw,f:p.id});}
+  }
+  if(accepted.length)broadcast(room,{type:'snapshot',payload:{a:[p.id,x,y,z,p.yaw,p.pitch,p.duck?1:0,p.dead?1:0,p.active||a[8]||'',a[9],a[10]],e:accepted}},p.ws);
+  else broadcast(room,{type:'snapshot',payload:{a:[p.id,x,y,z,p.yaw,p.pitch,p.duck?1:0,p.dead?1:0,p.active||a[8]||'',a[9],a[10]],e:[]}},p.ws);
+  if(!p.lastRoster||now-p.lastRoster>350){p.lastRoster=now;sendRoster(room);}
+}
+function handleAdmin(room,p,m){
+  if(!admin(p))return send(p.ws,{type:'admin-result',ok:false,error:'Admin permission required'});
+  const target=room.players.get(String(m.target||'')),action=String(m.action||'');
+  if(action==='start'){broadcast(room,{type:'start'});return send(p.ws,{type:'admin-result',ok:true,message:'Start sent'});}
+  if(!target)return send(p.ws,{type:'admin-result',ok:false,error:'Player not found'});
+  if(target.role==='owner')return send(p.ws,{type:'admin-result',ok:false,error:'Room owner is protected'});
+  if(action==='kick'||action==='ban'){
+    if(action==='ban')room.bans.add(target.id);
+    room.players.delete(target.id);send(target.ws,{type:'kicked',reason:action==='ban'?'Banned by room owner/admin':'Kicked by room owner/admin'});
+    try{target.ws.close(4001,'Removed from room');}catch{}
+    sendRoster(room);send(p.ws,{type:'admin-result',ok:true,message:action.toUpperCase()+' complete'});return;
+  }
+  if(p.role!=='owner')return send(p.ws,{type:'admin-result',ok:false,error:'Only owner can change admin roles'});
+  if(action==='promote')target.role='admin';
+  else if(action==='demote')target.role='player';
+  else return send(p.ws,{type:'admin-result',ok:false,error:'Unknown action'});
+  sendRoster(room);send(p.ws,{type:'admin-result',ok:true,message:'Role updated'});
+}
+function handleMessage(ws,m){
+  const p=ws.player,room=ws.room;
+  if(!p){if(m.type==='join')return handleJoin(ws,m);return send(ws,{type:'error',error:'Join a room first'});}
+  if(!room||room.players.get(p.id)!==p)return;
+  if(m.type==='snapshot')return acceptSnapshot(room,p,m);
+  if(m.type==='team'){if(['T','CT','p'].includes(m.team))p.team=m.team;sendRoster(room);return;}
+  if(m.type==='loadout'){
+    if(!Array.isArray(m.weapons)||m.weapons.length>8)return strike(room,p,'Invalid weapon inventory');
+    p.weapons=m.weapons.filter(x=>typeof x==='string'&&weapons[x.toLowerCase()]).map(x=>x.toLowerCase());return;
+  }
+  if(m.type==='ragdoll'){
+    const pts=m.points,now=Date.now();
+    if(!p.dead||!Array.isArray(pts)||pts.length<24||pts.length>120||pts.length%6||pts.some(v=>!Number.isFinite(+v)||Math.abs(+v)>2e6))return strike(room,p,'Invalid ragdoll snapshot');
+    if(now-p.lastRag<1000/MAX_RAGDOLL_RATE-2)return;
+    if(p.deathPos)for(let i=0;i<pts.length;i+=6)if(Math.hypot(+pts[i]-p.deathPos[0],+pts[i+1]-p.deathPos[1],+pts[i+2]-p.deathPos[2])>900)return strike(room,p,'Ragdoll moved too far from death location');
+    p.lastRag=now;broadcast(room,{type:'ragdoll',id:p.id,points:pts.map(Number),rest:!!m.rest},p.ws);return;
+  }
+  if(m.type==='admin')return handleAdmin(room,p,m);
+  if(m.type==='leave'){room.players.delete(p.id);ws.room=null;ws.player=null;sendRoster(room);return;}
+}
+wss.on('connection',(ws)=>{
+  ws.on('message',raw=>{let m;try{m=JSON.parse(raw.toString());}catch{return send(ws,{type:'error',error:'Bad JSON'});}try{handleMessage(ws,m);}catch(e){console.error('[ws]',e);send(ws,{type:'error',error:'Server error'});}});
+  ws.on('close',()=>{const p=ws.player,r=ws.room;if(p&&r&&r.players.get(p.id)===p){r.players.delete(p.id);sendRoster(r);if(!r.players.size)r.lastEmpty=Date.now();}});
+  ws.on('error',e=>console.warn('[ws]',e.message));
+});
+setInterval(()=>{const now=Date.now();for(const [code,r] of rooms)if(!r.players.size&&r.lastEmpty&&now-r.lastEmpty>30*60*1000)rooms.delete(code);},60000).unref();
+server.listen(PORT,HOST,()=>console.log('Block Gun Game socket listening on '+PORT));
