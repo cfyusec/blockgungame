@@ -24,7 +24,7 @@ const weapons = {
   m3:[30,.72,880,4200],xm1014:[20,.7,250,4200],knife:[34,1,280,100]
 };
 function publicPlayer(p) {
-  return {id:p.id,name:p.name,team:p.team,k:p.k,d:p.d,dead:!!p.dead,hp:p.hp,ar:p.ar,role:p.role,connected:p.ws.readyState===WebSocket.OPEN};
+  return {id:p.id,name:p.name,team:p.team,k:p.k,d:p.d,dead:!!p.dead,hp:p.hp,ar:p.ar,x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,duck:!!p.duck,role:p.role,connected:p.ws.readyState===WebSocket.OPEN};
 }
 function roster(room) { return [...room.players.values()].map(publicPlayer); }
 function send(ws,msg) { if(ws && ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify(msg)); }
@@ -104,7 +104,7 @@ function acceptSnapshot(room,p,msg) {
   p.lastState=now;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.pitch=clamp(pitch,-1.6,1.6);p.duck=!!a[6];
   const active=String(a[8]||'');if(p.weapons.includes(active)||active==='')p.active=active;
   const events=Array.isArray(msg.e)?msg.e.slice(0,20):[];
-  const accepted=[];
+  const accepted=[];let rosterChanged=false;
   for(const raw of events){
     if(!raw||typeof raw!=='object')continue;
     const t=String(raw.t||'');
@@ -137,7 +137,7 @@ function acceptSnapshot(room,p,msg) {
       const hit={t:'h',server:true,f:p.id,to:target.id,d:Math.round(dmg),ar:ratio,g:group,w,p:[px,py,pz],n:Array.isArray(raw.n)?raw.n.slice(0,3):shot.d.map(v=>-v),m:raw.m==='slash'?'slash':'bullet'};
       accepted.push(hit);p.lastShotData=null;
       if(target.hp<=0){
-        target.dead=true;target.de++;p.k++;target.deathAt=Date.now();target.deathPos=[target.x,target.y,target.z];
+        target.dead=true;target.hp=0;target.de++;p.k++;target.deathAt=Date.now();target.deathPos=[target.x,target.y,target.z];rosterChanged=true;
         const seed=crypto.randomInt(1,2147483646);
         accepted.push({t:'d',server:true,id:target.id,by:p.id,w,h:group==='h',g:group,dmg:Math.round(dmg),rs:seed,
           kp:[p.x,p.y,p.z],vp:[target.x,target.y,target.z],vy:p.yaw});
@@ -187,7 +187,7 @@ function acceptSnapshot(room,p,msg) {
   broadcast(room,{type:'snapshot',payload:statePayload},p.ws);
   const attackerEvents=accepted.filter(ev=>ev.t==='d'||ev.t==='teamkill-penalty');
   if(attackerEvents.length)send(p.ws,{type:'snapshot',payload:{a:statePayload.a,e:attackerEvents}});
-  if(!p.lastRoster||now-p.lastRoster>350){p.lastRoster=now;sendRoster(room);}
+  if(rosterChanged){p.lastRoster=now;sendRoster(room);}else if(!p.lastRoster||now-p.lastRoster>350){p.lastRoster=now;sendRoster(room);}
 }
 function handleAdmin(room,p,m){
   if(!admin(p))return send(p.ws,{type:'admin-result',ok:false,error:'Admin permission required'});
@@ -220,9 +220,10 @@ function handleMessage(ws,m){
   }
   if(m.type==='ragdoll'){
     const pts=m.points,now=Date.now();
-    if(!p.dead||!Array.isArray(pts)||pts.length<24||pts.length>120||pts.length%6||pts.some(v=>!Number.isFinite(+v)||Math.abs(+v)>2e6))return strike(room,p,'Invalid ragdoll snapshot');
+    // Ragdolls are cosmetic physics and may be launched by bullets, grenades or C4.
+    // Drop invalid corpse snapshots; never turn ragdoll motion into player strikes/kicks.
+    if(!p.dead||!Array.isArray(pts)||pts.length<24||pts.length>120||pts.length%6||pts.some(v=>!Number.isFinite(+v)||Math.abs(+v)>2e6))return;
     if(now-p.lastRag<1000/MAX_RAGDOLL_RATE-2)return;
-    if(p.deathPos)for(let i=0;i<pts.length;i+=6)if(Math.hypot(+pts[i]-p.deathPos[0],+pts[i+1]-p.deathPos[1],+pts[i+2]-p.deathPos[2])>900)return strike(room,p,'Ragdoll moved too far from death location');
     p.lastRag=now;broadcast(room,{type:'ragdoll',id:p.id,points:pts.map(Number),rest:!!m.rest},p.ws);return;
   }
   if(m.type==='admin')return handleAdmin(room,p,m);
