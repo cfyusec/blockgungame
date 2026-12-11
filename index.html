@@ -2625,7 +2625,19 @@ function takeHit(e){if(P.dead||!ONL||noPvP())return;const a=RPL.get(e.f);if(isNe
  const me={update:pushMe};me.update({hp:Math.max(0,P.hp),ar:Math.round(P.ar)});
  if(P.hp<=0){if(ISHOST&&RCFG&&RCFG.mode==='bomb'&&RCFG.ff&&a&&a.team===MYTEAM)registerOnlineTeamkill(e.f,ME);const rs=(Math.random()*2147483646|0)+1,kp=a?[q1(a.p.x),q1(a.p.y),q1(a.p.z)]:null;netDie(a,e.w,e.g,dmg,rs,kp);me.update({d:P.de});evSend({t:'d',id:ME,by:e.f,w:e.w,h:e.g==='h',g:e.g,dmg:Math.round(dmg),rs,kp,vp:[q1(P.p.x),q1(P.p.y),q1(P.p.z)],vy:q1(yaw)});
   setTimeout(()=>{if(!ONL||RCFG&&RCFG.mode==='bomb')return;netRespawn();me.update({hp:100,ar:100});evSend({t:'r',id:ME});},3000);}}
-function onEv(e){if(!e||!ONL)return;if(e.t==='teamkill-penalty'){if(e.server){if(e.id===ME){P.money=Math.max(0,P.money-TEAMKILL_PENALTY);flash('TEAM KILL · -{const h=hostOf();if(!h||e.f!==h.id||!RCFG||RCFG.mode!=='bomb')return;if(e.id===ME)finishMatch('KICKED · Teamkill limit exceeded ('+(e.count||3)+' in 2 rounds)');else flash((RPL.get(e.id)?.n||'Player')+' kicked for repeated team kills',2600);return;}if(e.t==='rl'||e.t==='in'){const r0=RPL.get(e.f);if(r0)specAct(r0,e.t==='rl'?'reload':'inspect');return;}
+function onEv(e){if(!e||!ONL)return;
+ if(e.t==='teamkill-penalty'){
+  if(e.server){if(e.id===ME){P.money=Math.max(0,P.money-TEAMKILL_PENALTY);flash('TEAM KILL · -$'+TEAMKILL_PENALTY,2200);hudBars();}return;}
+  const h=hostOf();if(!h||e.f!==h.id||!RCFG||RCFG.mode!=='bomb')return;
+  if(e.id===ME){P.money=Math.max(0,P.money-TEAMKILL_PENALTY);flash('TEAM KILL · -$'+TEAMKILL_PENALTY,2200);hudBars();}return;
+ }
+ if(e.t==='teamkill-kick'){
+  if(!e.server){const h=hostOf();if(!h||e.f!==h.id||!RCFG||RCFG.mode!=='bomb')return;}
+  if(e.id===ME)finishMatch('KICKED · Teamkill limit exceeded ('+(e.count||3)+' in 2 rounds)');
+  else flash((RPL.get(e.id)?.n||'Player')+' kicked for repeated team kills',2600);
+  return;
+ }
+ if(e.t==='rl'||e.t==='in'){const r0=RPL.get(e.f);if(r0)specAct(r0,e.t==='rl'?'reload':'inspect');return;}
  if(e.t==='bomb-newround'){applyNetBombNewRound(e.round);return;}if(e.t==='bomb-plant'){if((e.round??BM.round)===BM.round&&!BM.planted)setBombPlanted({x:e.p[0],y:e.p[1],z:e.p[2]});return;}if(e.t==='bomb-round'){applyBombRound(e.w,e.msg||'Round over',e.round);return;}
  if(e.t==='bomb-drop'){if(BM.drop&&BM.drop.mesh)scene.remove(BM.drop.mesh);const mesh=c4Drop();BM.drop=makeBombDrop(mesh,e.p,e.v);BM.carrier=null;return;}if(e.t==='bomb-pick'){if(BM.drop&&BM.drop.mesh)scene.remove(BM.drop.mesh);BM.drop=null;const p=e.by===ME?P:RPL.get(e.by);BM.carrier=p||null;return;}if(e.t==='g'){const m=nadeFlightMesh(e.id),r=RPL.get(e.f),v={x:e.v[0],y:e.v[1],z:e.v[2]},body=propRigidInit(m,{x:e.p[0],y:e.p[1],z:e.p[2]},v,'nade');scene.add(m);NADES.push(propBodyFields(body,{id:e.id,t:GR[e.id],team:r?r.team:'x',net:true,f:e.f}));return;}
  if(e.t==='p'){const k=dropPickup(e.id,{x:e.p[0],y:e.p[1],z:e.p[2]},{x:e.v[0],y:e.v[1],z:e.v[2]},e.a);k.uid=e.uid;k.cool=.5;return;}
