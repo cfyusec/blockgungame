@@ -47,8 +47,9 @@ const server=http.createServer(async(req,res)=>{
     try{
       const b=await readJson(req),code=String(b.code||'').toUpperCase();
       if(!safeCode(code))return json(res,400,{ok:false,error:'Room code must be four characters'});
-      if(rooms.has(code))return json(res,409,{ok:false,error:'This room is already registered on the game server'});
-      const ownerToken=token(),cfg=b.cfg||{};
+      const suppliedOwnerToken=String(b.ownerToken||'');
+      if(rooms.has(code)){const existing=rooms.get(code);if(suppliedOwnerToken&&same(existing.ownerHash,hash(suppliedOwnerToken)))return json(res,200,{ok:true,ownerToken:suppliedOwnerToken,existing:true});return json(res,409,{ok:false,error:'This room is already registered on the game server'});}
+      const ownerToken=suppliedOwnerToken.length>=32?suppliedOwnerToken:token(),cfg=b.cfg||{};
       const room={code,name:safeText(b.name||code,32),passwordHash:String(b.passwordHash||'').slice(0,80),
         ownerHash:hash(ownerToken),cfg:{mode:['dm','tdm','bomb','knife','sniper','pistol','train'].includes(cfg.mode)?cfg.mode:'dm',
         max:clamp(+cfg.max||10,2,MAX_PLAYERS),ff:!!cfg.ff,frag:clamp(+cfg.frag||30,5,200)},
@@ -182,8 +183,10 @@ function acceptSnapshot(room,p,msg) {
     }
     if(t==='rl'||t==='in'){accepted.push({...raw,f:p.id});}
   }
-  if(accepted.length)broadcast(room,{type:'snapshot',payload:{a:[p.id,x,y,z,p.yaw,p.pitch,p.duck?1:0,p.dead?1:0,p.active||a[8]||'',a[9],a[10]],e:accepted}},p.ws);
-  else broadcast(room,{type:'snapshot',payload:{a:[p.id,x,y,z,p.yaw,p.pitch,p.duck?1:0,p.dead?1:0,p.active||a[8]||'',a[9],a[10]],e:[]}},p.ws);
+  const statePayload={a:[p.id,x,y,z,p.yaw,p.pitch,p.duck?1:0,p.dead?1:0,p.active||a[8]||'',a[9],a[10]],e:accepted};
+  broadcast(room,{type:'snapshot',payload:statePayload},p.ws);
+  const attackerEvents=accepted.filter(ev=>ev.t==='d'||ev.t==='teamkill-penalty');
+  if(attackerEvents.length)send(p.ws,{type:'snapshot',payload:{a:statePayload.a,e:attackerEvents}});
   if(!p.lastRoster||now-p.lastRoster>350){p.lastRoster=now;sendRoster(room);}
 }
 function handleAdmin(room,p,m){
@@ -205,6 +208,7 @@ function handleAdmin(room,p,m){
   sendRoster(room);send(p.ws,{type:'admin-result',ok:true,message:'Role updated'});
 }
 function handleMessage(ws,m){
+  if(m.type==='ping'){send(ws,{type:'pong',time:Number(m.time)||Date.now()});return;}
   const p=ws.player,room=ws.room;
   if(!p){if(m.type==='join')return handleJoin(ws,m);return send(ws,{type:'error',error:'Join a room first'});}
   if(!room||room.players.get(p.id)!==p)return;
@@ -225,9 +229,12 @@ function handleMessage(ws,m){
   if(m.type==='leave'){room.players.delete(p.id);ws.room=null;ws.player=null;sendRoster(room);return;}
 }
 wss.on('connection',(ws)=>{
+  ws.isAlive=true;
+  ws.on('pong',()=>{ws.isAlive=true;});
   ws.on('message',raw=>{let m;try{m=JSON.parse(raw.toString());}catch{return send(ws,{type:'error',error:'Bad JSON'});}try{handleMessage(ws,m);}catch(e){console.error('[ws]',e);send(ws,{type:'error',error:'Server error'});}});
   ws.on('close',()=>{const p=ws.player,r=ws.room;if(p&&r&&r.players.get(p.id)===p){r.players.delete(p.id);sendRoster(r);if(!r.players.size)r.lastEmpty=Date.now();}});
   ws.on('error',e=>console.warn('[ws]',e.message));
 });
+setInterval(()=>{for(const ws of wss.clients){if(ws.isAlive===false){try{ws.terminate();}catch(_){}continue;}ws.isAlive=false;try{ws.ping();}catch(_){}}},30000).unref();
 setInterval(()=>{const now=Date.now();for(const [code,r] of rooms)if(!r.players.size&&r.lastEmpty&&now-r.lastEmpty>30*60*1000)rooms.delete(code);},60000).unref();
 server.listen(PORT,HOST,()=>console.log('Block Gun Game socket listening on '+PORT));
