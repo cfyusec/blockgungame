@@ -53,7 +53,7 @@ const server=http.createServer(async(req,res)=>{
       const room={code,name:safeText(b.name||code,32),passwordHash:String(b.passwordHash||'').slice(0,80),
         ownerHash:hash(ownerToken),cfg:{mode:['dm','tdm','bomb','knife','sniper','pistol','train'].includes(cfg.mode)?cfg.mode:'dm',
         max:clamp(+cfg.max||10,2,MAX_PLAYERS),ff:!!cfg.ff,frag:clamp(+cfg.frag||30,5,200)},
-        players:new Map(),drops:new Map(),bans:new Set(),round:1,createdAt:Date.now(),lastEmpty:0};
+        players:new Map(),drops:new Map(),bans:new Set(),round:1,createdAt:Date.now(),lastEmpty:0,startedAt:0,warmupUntil:0};
       rooms.set(code,room);
       return json(res,201,{ok:true,ownerToken});
     }catch(e){return json(res,400,{ok:false,error:e.message||'Could not register room'});}
@@ -75,7 +75,7 @@ function handleJoin(ws,b) {
     x:null,y:null,z:null,yaw:0,pitch:0,duck:false,dead:false,hp:100,ar:100,k:0,d:0,weapons:[],
     joined:Date.now(),lastState:0,lastRag:0,lastShot:0,lastShotData:null,lastHe:0,teamKills:[],strikes:0};
   room.players.set(id,p);room.lastEmpty=0;ws.player=p;ws.room=room;
-  send(ws,{type:'welcome',id,role,config:room.cfg,players:roster(room)});
+  send(ws,{type:'welcome',id,role,config:room.cfg,players:roster(room),startedAt:room.startedAt||0,warmupUntil:room.warmupUntil||0});
   sendRoster(room);
 }
 function strike(room,p,reason) {
@@ -121,7 +121,7 @@ function acceptSnapshot(room,p,msg) {
       const target=room.players.get(String(raw.to||'')),w=String(raw.w||'').toLowerCase(),shot=p.lastShotData,spec=weapons[w],point=raw.p;
       if(!target||target===p||target.dead||p.dead||!spec||!shot||shot.weapon!==w||Date.now()-shot.at>380||!Array.isArray(point)||point.length!==3||!point.every(v=>Number.isFinite(+v)))continue;
       const sameTeam=(room.cfg.mode==='tdm'||room.cfg.mode==='bomb')&&target.team===p.team;
-      if(sameTeam&&!(room.cfg.mode==='bomb'&&room.cfg.ff))continue;
+      if(sameTeam&&!(room.cfg.mode==='bomb'&&room.cfg.ff&&(!room.warmupUntil||Date.now()>=room.warmupUntil)))continue;
       const px=+point[0],py=+point[1],pz=+point[2],ty=target.y,th=target.duck?54:88;
       if(Math.hypot(px-target.x,pz-target.z)>39||py<ty-8||py>ty+th)continue;
       const vx=px-shot.o[0],vy=py-shot.o[1],vz=pz-shot.o[2],along=vx*shot.d[0]+vy*shot.d[1]+vz*shot.d[2];
@@ -141,7 +141,7 @@ function acceptSnapshot(room,p,msg) {
         const seed=crypto.randomInt(1,2147483646);
         accepted.push({t:'d',server:true,id:target.id,by:p.id,w,h:group==='h',g:group,dmg:Math.round(dmg),rs:seed,
           kp:[p.x,p.y,p.z],vp:[target.x,target.y,target.z],vy:p.yaw});
-        if(sameTeam&&room.cfg.mode==='bomb'&&room.cfg.ff){
+        if(sameTeam&&room.cfg.mode==='bomb'&&room.cfg.ff&&(!room.warmupUntil||Date.now()>=room.warmupUntil)){
           p.teamKills=p.teamKills.filter(r=>r>=room.round-1&&r<=room.round);p.teamKills.push(room.round);
           p.money=Math.max(0,(p.money||0)-2500);
           accepted.push({t:'teamkill-penalty',server:true,f:p.id,id:p.id,amount:2500});
@@ -192,7 +192,7 @@ function acceptSnapshot(room,p,msg) {
 function handleAdmin(room,p,m){
   if(!admin(p))return send(p.ws,{type:'admin-result',ok:false,error:'Admin permission required'});
   const target=room.players.get(String(m.target||'')),action=String(m.action||'');
-  if(action==='start'){broadcast(room,{type:'start'});return send(p.ws,{type:'admin-result',ok:true,message:'Start sent'});}
+  if(action==='start'){if(!room.startedAt){room.startedAt=Date.now();room.warmupUntil=room.cfg.mode==='bomb'?room.startedAt+40000:0;}broadcast(room,{type:'start',startedAt:room.startedAt,warmupUntil:room.warmupUntil});return send(p.ws,{type:'admin-result',ok:true,message:room.cfg.mode==='bomb'?'Match started · 40s warmup':'Start sent'});}
   if(!target)return send(p.ws,{type:'admin-result',ok:false,error:'Player not found'});
   if(target.role==='owner')return send(p.ws,{type:'admin-result',ok:false,error:'Room owner is protected'});
   if(action==='kick'||action==='ban'){
