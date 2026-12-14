@@ -66,7 +66,7 @@ function handleJoin(ws,b) {
   const code=String(b.room||'').toUpperCase(),room=rooms.get(code),id=String(b.id||'');
   if(!room)return send(ws,{type:'error',error:'Room not registered. The host must recreate the room after the game server restarts.'});
   if(!/^[A-Za-z0-9_-]{6,40}$/.test(id))return send(ws,{type:'error',error:'Invalid player identity'});
-  if(room.bans.has(id))return send(ws,{type:'error',error:'You are banned from this room'});
+  if(room.bans.has(id)){send(ws,{type:'kicked',reason:'Banned from this room'});setTimeout(()=>{try{ws.close(4003,'Banned from this room');}catch(_){}},80).unref();return;}
   if(room.players.size>=room.cfg.max&&!room.players.has(id))return send(ws,{type:'error',error:'Room is full'});
   if(room.passwordHash&&!same(room.passwordHash,String(b.passwordHash||'')))return send(ws,{type:'error',error:'Wrong room password'});
   const role=b.ownerToken&&same(room.ownerHash,hash(b.ownerToken))?'owner':'player';
