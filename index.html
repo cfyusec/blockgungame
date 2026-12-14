@@ -2666,7 +2666,7 @@ async function startOnline(cfg,team,warmupUntil){onlineWinSent=false;TEAMKILL_LO
 /* Spectate: after dying online you watch a living teammate (anyone alive in free-for-all). Click = next, right click = previous, arrows too. */
 const SPEC={on:false,tg:null,vm:null,wid:null,cache:{},hid:null,deathUntil:0};
 function specList(){const L=[];if(ONL){for(const r of RPLIST())if(!r.gone&&r.has&&(TEAM_WAITING?!r.dead:!r.dead))L.push(r);return TEAM_WAITING?L:(isNetTeamMode()?L.filter(r=>r.team===MYTEAM):L);}
- for(const b of bots)if(!b.dead&&(TEAM_WAITING||(!b.passive&&b.team===P.team)))L.push(b);return L;}
+ for(const b of bots)if(!b.dead&&(TEAM_WAITING||(!b.passive&&(S.gm.mode==='dm'||b.team===P.team))))L.push(b);return L;}
 function specCycle(d){const L=specList();if(!L.length){SPEC.tg=null;SPEC.deathUntil=0;return;}let i=L.indexOf(SPEC.tg);
  if(i<0){let bd=1e18;L.forEach((t,k)=>{const q=(t.p.x-P.p.x)**2+(t.p.z-P.p.z)**2;if(q<bd){bd=q;i=k;}});}else i=(i+d+L.length)%L.length;SPEC.tg=L[i];SPEC.deathUntil=0;}
 function specModel(wid){if(!wid||!WBY[wid])return null;if(SPEC.cache[wid]===undefined)SPEC.cache[wid]=buildWeapon(wid);return SPEC.cache[wid];}
