@@ -102,12 +102,15 @@ function acceptSnapshot(room,p,msg) {
   const diedDuringBombWarmup=room.cfg.mode==='bomb'&&room.warmupUntil>0&&p.deathAt>0&&p.deathAt<=room.warmupUntil;
   const acceptedWarmupRespawn=!!(p.dead&&requestedWarmupRespawn&&diedDuringBombWarmup&&now-p.deathAt>=2200);
   const requestedBombWarmupReset=events.some(e=>e&&e.t==='bomb-warmup-reset'&&e.id===p.id);
-  const acceptedBombWarmupReset=!!(requestedBombWarmupReset&&room.cfg.mode==='bomb'&&room.warmupUntil>0&&now>=room.warmupUntil&&!p.bombWarmupReset);
+  const bombWarmupResetWindow=room.cfg.mode==='bomb'&&room.warmupUntil>0&&now>=room.warmupUntil;
+  const acceptedBombWarmupReset=!!(requestedBombWarmupReset&&bombWarmupResetWindow&&!p.bombWarmupReset);
+  const repeatedBombWarmupReset=!!(requestedBombWarmupReset&&bombWarmupResetWindow&&p.bombWarmupReset);
+  const acknowledgeBombWarmupReset=acceptedBombWarmupReset||repeatedBombWarmupReset;
   if(acceptedWarmupRespawn){p.dead=false;p.hp=100;p.ar=100;p.deathAt=0;p.x=null;p.y=null;p.z=null;p.lastState=0;}
   // Allow exactly one client-authorized spawn reset after the server's warm-up deadline.
   // Clearing the old authoritative position prevents the anti-teleport speed check
   // from mistaking the legitimate round-start spawn move for a speed hack.
-  if(acceptedBombWarmupReset){const pistol=p.team==='T'?'glock18':'usp';p.bombWarmupReset=true;p.dead=false;p.hp=100;p.ar=0;p.deathAt=0;p.x=null;p.y=null;p.z=null;p.lastState=0;p.active=pistol;p.weapons=[pistol,'knife'];}
+  if(acknowledgeBombWarmupReset){const pistol=p.team==='T'?'glock18':'usp';if(acceptedBombWarmupReset){p.bombWarmupReset=true;p.dead=false;p.hp=100;p.ar=0;p.deathAt=0;p.active=pistol;p.weapons=[pistol,'knife'];}p.x=null;p.y=null;p.z=null;p.lastState=0;}
   if(p.lastState&&now-p.lastState<1000/MAX_SNAPSHOT_RATE-3)return;
   if(p.x!==null&&p.lastState){
     const dt=clamp((now-p.lastState)/1000,.03,.5),speed=Math.hypot(x-p.x,y-p.y,z-p.z)/dt;
@@ -199,6 +202,7 @@ function acceptSnapshot(room,p,msg) {
   }
   const statePayload={a:[p.id,x,y,z,p.yaw,p.pitch,p.duck?1:0,p.dead?1:0,p.active||a[8]||'',a[9],a[10]],e:accepted};
   broadcast(room,{type:'snapshot',payload:statePayload},p.ws);
+  if(acknowledgeBombWarmupReset){p.x=p.y=p.z=null;p.lastState=0;send(p.ws,{type:'bomb-warmup-reset-ok'});}
   const attackerEvents=accepted.filter(ev=>ev.t==='d'||ev.t==='teamkill-penalty');
   if(attackerEvents.length)send(p.ws,{type:'snapshot',payload:{a:statePayload.a,e:attackerEvents}});
   if(rosterChanged){room.lastRosterAt=now;sendRoster(room);}else if(!room.lastRosterAt||now-room.lastRosterAt>1000){room.lastRosterAt=now;sendRoster(room);}
