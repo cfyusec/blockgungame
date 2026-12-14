@@ -62,7 +62,7 @@ const server=http.createServer(async(req,res)=>{
 });
 const wss=new WebSocketServer({server,path:'/ws',maxPayload:48*1024,perMessageDeflate:false});
 
-function completeReadyGate(room){if(!room||!room.readyGate)return;const players=[...room.players.values()];if(!players.length||!players.every(p=>p.ready))return;room.readyGate=false;room.startedAt=Date.now();room.warmupUntil=room.cfg.mode==='bomb'?room.startedAt+40000:0;for(const p of players)p.bombWarmupReset=false;broadcast(room,{type:'match-ready',startedAt:room.startedAt,warmupUntil:room.warmupUntil});sendRoster(room);}
+function completeReadyGate(room){if(!room||!room.readyGate)return;const players=[...room.players.values()];if(!players.length||!players.every(p=>p.ready))return;room.readyGate=false;room.startedAt=Date.now();room.warmupUntil=room.cfg.mode==='bomb'?room.startedAt+40000:0;for(const p of players){p.bombWarmupReset=false;p.bombWarmupResetAt=0;}broadcast(room,{type:'match-ready',startedAt:room.startedAt,warmupUntil:room.warmupUntil});sendRoster(room);}
 function handleJoin(ws,b) {
   const code=String(b.room||'').toUpperCase(),room=rooms.get(code),id=String(b.id||'');
   if(!room)return send(ws,{type:'error',error:'Room not registered. The host must recreate the room after the game server restarts.'});
@@ -104,13 +104,13 @@ function acceptSnapshot(room,p,msg) {
   const requestedBombWarmupReset=events.some(e=>e&&e.t==='bomb-warmup-reset'&&e.id===p.id);
   const bombWarmupResetWindow=room.cfg.mode==='bomb'&&room.warmupUntil>0&&now>=room.warmupUntil;
   const acceptedBombWarmupReset=!!(requestedBombWarmupReset&&bombWarmupResetWindow&&!p.bombWarmupReset);
-  const repeatedBombWarmupReset=!!(requestedBombWarmupReset&&bombWarmupResetWindow&&p.bombWarmupReset);
+  const repeatedBombWarmupReset=!!(requestedBombWarmupReset&&bombWarmupResetWindow&&p.bombWarmupReset&&now-(p.bombWarmupResetAt||0)<5000);
   const acknowledgeBombWarmupReset=acceptedBombWarmupReset||repeatedBombWarmupReset;
   if(acceptedWarmupRespawn){p.dead=false;p.hp=100;p.ar=100;p.deathAt=0;p.x=null;p.y=null;p.z=null;p.lastState=0;}
   // Allow exactly one client-authorized spawn reset after the server's warm-up deadline.
   // Clearing the old authoritative position prevents the anti-teleport speed check
   // from mistaking the legitimate round-start spawn move for a speed hack.
-  if(acknowledgeBombWarmupReset){const pistol=p.team==='T'?'glock18':'usp';if(acceptedBombWarmupReset){p.bombWarmupReset=true;p.dead=false;p.hp=100;p.ar=0;p.deathAt=0;p.active=pistol;p.weapons=[pistol,'knife'];}p.x=null;p.y=null;p.z=null;p.lastState=0;}
+  if(acknowledgeBombWarmupReset){const pistol=p.team==='T'?'glock18':'usp';if(acceptedBombWarmupReset){p.bombWarmupReset=true;p.bombWarmupResetAt=now;p.dead=false;p.hp=100;p.ar=0;p.deathAt=0;p.active=pistol;p.weapons=[pistol,'knife'];}p.x=null;p.y=null;p.z=null;p.lastState=0;}
   if(p.lastState&&now-p.lastState<1000/MAX_SNAPSHOT_RATE-3)return;
   if(p.x!==null&&p.lastState){
     const dt=clamp((now-p.lastState)/1000,.03,.5),speed=Math.hypot(x-p.x,y-p.y,z-p.z)/dt;
