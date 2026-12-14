@@ -1514,7 +1514,9 @@ const RAG_PTS=['head','neck','lS','rS','lH','rH','lHip','rHip','lK','rK','lF','r
  RAG_CON=[['neck','head'],['neck','lS'],['neck','rS'],['neck','lHip'],['neck','rHip'],['lS','rS'],['lS','lHip'],['rS','rHip'],['lS','rHip'],['rS','lHip'],['lHip','rHip'],['lS','lH'],['rS','rH'],['lHip','lK'],['lK','lF'],['rHip','rK'],['rK','rF'],['head','lS'],['head','rS']],
  RAG_SEG=[['lS','lH',3.5,'arm'],['rS','rH',3.5,'arm'],['lHip','lK',4,'thigh'],['lK','lF',4,'shin'],['rHip','rK',4,'thigh'],['rK','rF',4,'shin'],['neck','lHip',6,'torso'],['neck','rHip',6,'torso'],['lS','rS',4.5,'torso'],['head','head',5.5,'head']];
 const RAG_FAR=1.12*1.2; /* original throw distance increased by 1.2x */
-function ragStart(H,g,from,hs,grp,damage,seed){const G=grp||(hs?'h':'c');if(H.rag||!world)return;try{ragStart2(H,g,from,hs,G,damage,seed);}catch(e){console.error('[ragdoll start]',e);try{unragdoll(H);}catch(_){}H.rag=null;}}
+function ragSetShadow(H,on){const R0=H&&H.rag;if(!R0)return;for(const part of Object.values(R0.parts||{}))if(part.pvt)part.pvt.traverse(o=>{if(o.isMesh){o.castShadow=!!on;o.receiveShadow=!!on;o.layers.set(1);}});R0.shadowSleeping=!on;}
+function ragSleep(H){const R0=H&&H.rag;if(!R0)return;R0.rest=true;R0.acc=0;R0.still=Math.max(.5,R0.still||0);if(!R0.shadowSleeping)ragSetShadow(H,false);if(dynamicSun&&dynamicSun.shadow){dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;}}
+function ragStart(H,g,from,hs,grp,damage,seed){const G=grp||(hs?'h':'c');if(H.rag||!world)return;try{if(BM.on){const active=RAGS.filter(h=>h&&h!==H&&h.rag&&!h.rag.rest);while(active.length>=5)ragSleep(active.shift());}ragStart2(H,g,from,hs,G,damage,seed);}catch(e){console.error('[ragdoll start]',e);try{unragdoll(H);}catch(_){}H.rag=null;}}
 function ragStart2(H,g,from,hs,G,damage,seed){let rs_=(seed|0)||((Math.random()*2147483646|0)+1);const rnd=()=>(rs_=(rs_*1664525+1013904223)>>>0)/4294967296;if(H.gs)H.gs.visible=false;if(H.gs&&H.gunId){H.gunSaved=H.gunId;setGun(H,null);}eyesClose(H);g.updateMatrixWorld(true);const dmgScale=clamp(.75+(Math.max(0,+damage||35)/100),.75,2.4);
  const W3=(o,x,y,z)=>o.localToWorld(new THREE.Vector3(x,y,z)),pos={head:W3(H.head,0,0,0),neck:W3(H.bd,0,58,0),lS:W3(H.lA,0,0,0),rS:W3(H.rA,0,0,0),lH:W3(H.lA,0,-24,0),rH:W3(H.rA,0,-24,0),lHip:W3(H.lL,0,0,0),rHip:W3(H.rL,0,0,0),lK:W3(H.lK,0,0,0),rK:W3(H.rK,0,0,0),lF:W3(H.lK,0,-17,0),rF:W3(H.rK,0,-17,0)};
  const gp=new THREE.Vector3();g.getWorldPosition(gp);let dx=from?gp.x-from.x:rnd()-.5,dz=from?gp.z-from.z:rnd()-.5;const nn=Math.hypot(dx,dz)||1;dx/=nn;dz/=nn;
@@ -1590,7 +1592,7 @@ function ragStep(R,h){const HK=world.small?'n':true,P_=R.pts;R.t+=h;
  ragSegmentCollide(R);
  let mv=0;for(const p of P_)mv+=Math.abs(p.x-p.lx)+Math.abs(p.y-p.ly)+Math.abs(p.z-p.lz);
  if(mv/P_.length<.12)R.still+=h;else R.still=0;if(R.still>.5||R.t>6)R.rest=true;}
-function ragWake(R){R.rest=false;R.still=0;R.t=Math.min(R.t,4);}
+function ragWake(R){if(!R)return;R.rest=false;R.still=0;R.t=Math.min(R.t,4);if(R.shadowSleeping&&R.parts){for(const part of Object.values(R.parts))if(part.pvt)part.pvt.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.layers.set(1);}});R.shadowSleeping=false;if(dynamicSun&&dynamicSun.shadow){dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;}}}
 /* Bullet / explosion impulse: the hit capsule's joints take the most, nearby joints a share. */
 function ragImpulse(H,point,dir,power,seg,u){const R=H&&H.rag;if(!R||!point||!dir)return false;
  const L=Math.hypot(dir.x,dir.y,dir.z)||1,dx=dir.x/L,dy=dir.y/L,dz=dir.z/L,k0=Math.max(0,power)*.5/60;
@@ -1624,8 +1626,8 @@ function ragRayHit(o,d,max){let best=null;const a0={x:o.x,y:o.y,z:o.z},a1={x:o.x
  return best;}
 /* Players and bots walking into a body push it (the faster they move, the harder). */
 let ragActorCache=[],ragActorCacheAt=0;
-function ragTouchActors(H,now){const R=H.rag;if(!R)return;if(now>=ragActorCacheAt){ragActorCacheAt=now+100;ragActorCache.length=0;if(!P.dead)ragActorCache.push({p:P.p,r:19,h:P.duck?36:72,vx:P.v.x,vz:P.v.z});for(const b of bots)if(!b.dead)ragActorCache.push({p:b.p,r:19,h:b.duck?36:72,vx:b.vx||0,vz:b.vz||0});for(const r of RPLIST())if(!r.dead&&r.has)ragActorCache.push({p:r.p,r:19,h:r.duck?36:72,vx:0,vz:0});}
- const ne=R.pts[R.idx.neck];for(const a of ragActorCache){const c=a.p,dx0=ne.x-c.x,dz0=ne.z-c.z;if(dx0*dx0+dz0*dz0>28900)continue;for(const p of R.pts){const dx=p.x-c.x,dz=p.z-c.z;if(dx*dx+dz*dz>2304)continue;const qy=clamp(p.y,c.y+8,c.y+a.h-8),dy=p.y-qy,L=Math.hypot(dx,dz),dist=Math.hypot(L,dy),min=a.r+(p.r||4)+3;if(dist<min&&dist>.001){const nx=L>.001?dx/L:1,nz=L>.001?dz/L:0,ny=clamp(dy/dist*.25,-.1,.1),depth=min-dist,sp=Math.min(300,depth*14+Math.max(0,a.vx*nx+a.vz*nz)*.6),k=sp/60,tx=p.x-nx*k,ty=p.y-ny*k,tz=p.z-nz*k;let blocked=false;try{const tr=world&&world.trace(p.x,p.y,p.z,tx,ty,tz);blocked=!!(tr&&!tr.all&&tr.f<.985);}catch(_){}if(!blocked){p.px-=nx*k;p.py-=ny*k;p.pz-=nz*k;ragWake(R);}}}}}
+function ragTouchActors(H,now){const R=H.rag;if(!R||now<(R.touchNext||0))return;R.touchNext=now+100;if(now>=ragActorCacheAt){ragActorCacheAt=now+100;ragActorCache.length=0;if(!P.dead)ragActorCache.push({p:P.p,r:19,h:P.duck?36:72,vx:P.v.x,vz:P.v.z});for(const b of bots)if(!b.dead)ragActorCache.push({p:b.p,r:19,h:b.duck?36:72,vx:b.vx||0,vz:b.vz||0});for(const r of RPLIST())if(!r.dead&&r.has)ragActorCache.push({p:r.p,r:19,h:r.duck?36:72,vx:0,vz:0});}
+ const ne=R.pts[R.idx.neck];for(const a of ragActorCache){const c=a.p,dx0=ne.x-c.x,dz0=ne.z-c.z;if(dx0*dx0+dz0*dz0>28900)continue;for(const p of R.pts){const dx=p.x-c.x,dz=p.z-c.z;if(dx*dx+dz*dz>2304)continue;const qy=clamp(p.y,c.y+8,c.y+a.h-8),dy=p.y-qy,L=Math.hypot(dx,dz),dist=Math.hypot(L,dy),min=a.r+(p.r||4)+3;if(dist<min&&dist>.001){const nx=L>.001?dx/L:1,nz=L>.001?dz/L:0,ny=clamp(dy/dist*.25,-.1,.1),depth=min-dist,approach=(a.vx||0)*nx+(a.vz||0)*nz;if(R.rest&&approach<20)continue;const sp=Math.min(300,depth*14+Math.max(0,approach)*.6),k=sp/60;p.px-=nx*k;p.py-=ny*k;p.pz-=nz*k;ragWake(R);}}}}
 
 function ragTick(dt){
  if(!world||!RAGS.length)return;
@@ -1634,7 +1636,7 @@ function ragTick(dt){
   const H=RAGS[i],R=H.rag;if(!R)continue;if(H.gs)H.gs.visible=false;
   try{ragTouchActors(H,now);if(R.rest)continue;R.acc+=Math.min(dt,.05);let n=0;
    while(R.acc>=1/60&&n++<4){R.acc-=1/60;ragStep(R,1/60);}
-   ragApply(H);
+   if(R.rest)ragSleep(H);ragApply(H);
   }catch(e){console.error('[ragdoll tick]',e);try{unragdoll(H);}catch(_){}H.rag=null;}
  }
 }
@@ -2986,7 +2988,7 @@ function setupRealShadowQuality(){
  setupDynamicShadowCamera();
 }
 function staticShadowLayoutSafeD(){if(!world)return 2200;const a=staticShadowLayout();return a.D||2200;}
-function markCurrentDynamicShadowCasters(){markDynamicShadowTree(PH&&PH.g);markDynamicShadowTree(pv);if(pm&&pm.wrap)markDynamicShadowTree(pm.wrap);for(const b of bots){markDynamicShadowTree(b.m);if(b.H)markDynamicShadowTree(b.H.g);}for(const r of RPLIST()){markDynamicShadowTree(r.m);if(r.H)markDynamicShadowTree(r.H.g);}for(const H of RAGS)if(H&&H.rag)for(const part of Object.values(H.rag.parts||{}))markDynamicShadowTree(part.pvt);}
+function markCurrentDynamicShadowCasters(){markDynamicShadowTree(PH&&PH.g);markDynamicShadowTree(pv);if(pm&&pm.wrap)markDynamicShadowTree(pm.wrap);for(const b of bots){markDynamicShadowTree(b.m);if(b.H)markDynamicShadowTree(b.H.g);}for(const r of RPLIST()){markDynamicShadowTree(r.m);if(r.H)markDynamicShadowTree(r.H.g);}for(const H of RAGS)if(H&&H.rag&&!H.rag.rest)for(const part of Object.values(H.rag.parts||{}))markDynamicShadowTree(part.pvt);}
 function shadowTick(dt,now){
  const enabled=!!world;
  if(shadowEnabledLast!==enabled){shadowEnabledLast=enabled;R.shadowMap.enabled=enabled;sun.castShadow=enabled;dynamicSun.castShadow=enabled;if(enabled){shadowMapSize=0;dynamicShadowMapSize=0;setupRealShadowQuality();staticShadowBakedWorld=null;staticShadowBakedKey='';dynamicShadowNextUpdate=0;}}
