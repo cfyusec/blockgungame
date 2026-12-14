@@ -97,6 +97,11 @@ function acceptSnapshot(room,p,msg) {
   const x=Number(a[1]),y=Number(a[2]),z=Number(a[3]),yaw=Number(a[4]),pitch=Number(a[5]);
   if(![x,y,z,yaw,pitch].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>2e6)return strike(room,p,'Invalid position/rotation');
   const now=Date.now();
+  const events=Array.isArray(msg.e)?msg.e.slice(0,20):[];
+  const requestedWarmupRespawn=events.some(e=>e&&e.t==='r'&&e.id===p.id);
+  const diedDuringBombWarmup=room.cfg.mode==='bomb'&&room.warmupUntil>0&&p.deathAt>0&&p.deathAt<=room.warmupUntil;
+  const acceptedWarmupRespawn=!!(p.dead&&requestedWarmupRespawn&&diedDuringBombWarmup&&now-p.deathAt>=2200);
+  if(acceptedWarmupRespawn){p.dead=false;p.hp=100;p.ar=100;p.deathAt=0;p.x=null;p.y=null;p.z=null;p.lastState=0;}
   if(p.lastState&&now-p.lastState<1000/MAX_SNAPSHOT_RATE-3)return;
   if(p.x!==null&&p.lastState){
     const dt=clamp((now-p.lastState)/1000,.03,.5),speed=Math.hypot(x-p.x,y-p.y,z-p.z)/dt;
@@ -104,8 +109,8 @@ function acceptSnapshot(room,p,msg) {
   }
   p.lastState=now;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.pitch=clamp(pitch,-1.6,1.6);p.duck=!!a[6];
   const active=String(a[8]||'');if(p.weapons.includes(active)||active==='')p.active=active;
-  const events=Array.isArray(msg.e)?msg.e.slice(0,20):[];
-  const accepted=[];let rosterChanged=false;
+  const accepted=[];let rosterChanged=acceptedWarmupRespawn;
+  if(acceptedWarmupRespawn)accepted.push({t:'r',server:true,id:p.id,f:p.id});
   for(const raw of events){
     if(!raw||typeof raw!=='object')continue;
     const t=String(raw.t||'');
