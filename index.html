@@ -802,6 +802,7 @@ function boxMap(n,L,SP,ST){const g=new THREE.Group(),BX=[],tex=gridTex();
 /* ---------- Scene ---------- */
 const AA0=(()=>{const q=S.q||'auto',t=('ontouchstart' in window)||navigator.maxTouchPoints>0;return q==='high'||((q==='auto'||q==='med')&&!t);})();
 const cv=$('cv'),R=new THREE.WebGLRenderer({canvas:cv,antialias:AA0,powerPreference:'high-performance',stencil:false});R.autoClear=false;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=false;
+let GG_CONTEXT_LOST=false;cv.addEventListener('webglcontextlost',e=>{e.preventDefault();GG_CONTEXT_LOST=true;window.__ggWebGLState='lost';console.error('[GoldSrc] WebGL context lost');});cv.addEventListener('webglcontextrestored',()=>{GG_CONTEXT_LOST=false;window.__ggWebGLState='restored';try{shadowEnabledLast=null;shadowQualityLast='';staticShadowBakedWorld=null;staticShadowBakedKey='';dynamicShadowNextUpdate=0;}catch(_){}try{queueGameResize();}catch(_){}console.warn('[GoldSrc] WebGL context restored');});
 const scene=new THREE.Scene(),SKY=0xcfe0f0;scene.background=new THREE.Color(SKY);
 const SUNV=new THREE.Vector3(500,650,320).normalize(); /* direction towards the sun: sky disc, light, shadows and viewmodel lighting all use it */
 const dome=(()=>{const g=new THREE.SphereGeometry(5000,40,28),p=g.attributes.position,c=new Float32Array(p.count*3),top=new THREE.Color(0x2f6fcf),hz=new THREE.Color(0xcfe0f0),bt=new THREE.Color(0xd8c9a4),warm=new THREE.Color(0xfff0c8),t=new THREE.Color();
@@ -1841,9 +1842,11 @@ function newRound(){igcResetForRound();BM.round++;if(ONL)evSend({t:'bomb-newroun
 function startBomb(warmupUntil){GN={hegrenade:0,flashbang:0,smokegrenade:0};BM.round=0;BM.tw=BM.cw=0;BM.warmupUntil=Number(warmupUntil)||Date.now()+40000;BM.ph='warmup';BM.t=Math.max(0,(BM.warmupUntil-Date.now())/1000);WINS=clamp(Math.round(+S.gm.rounds||8),6,16);const cash=clamp(Math.round(+S.gm.startMoney||0),0,16000);P.money=cash;P.ar=0;P.hel=false;P.dead=false;S.load[0]=null;S.load[1]=P.team==='T'?'glock18':'usp';bots.forEach(b=>{b.money=cash;b.keep=false;});BM.round=1;BM.planted=false;BM.pl=BM.df=0;clearBomb();clearPK();resetBombRemotes();setBombCarrier();}
 function navLearn(x,y,z,team,amt){const nav=world&&world.nav;if(!nav)return;const N=nav.nodes;nav.dg=nav.dg||{T:new Float32Array(N.length),CT:new Float32Array(N.length)};const a=nav.dg[team==='CT'?'CT':'T'];
  const C=nav.C||64,ix=Math.floor((x-nav.B.x0)/C),iz=Math.floor((z-nav.B.z0)/C),R=Math.ceil(450/C);for(let dx=-R;dx<=R;dx++)for(let dz=-R;dz<=R;dz++){const l=nav.col.get((ix+dx)*nav.nz+iz+dz);if(!l)continue;for(const i of l){const n=N[i],L=Math.hypot(n.x-x,n.z-z);if(L<450&&Math.abs(n.y-y)<150)a[i]=Math.min(160,a[i]+amt*(1-L/450));}}}
-function pickHide(b,c,rmin,rmax,los){const nav=world.nav;if(!nav)return null;const N=nav.nodes,dg=nav.dg&&nav.dg[b.team==='CT'?'CT':'T'];let best=null,bs=-1e9;
- for(let k=0;k<60;k++){const i=(Math.random()*N.length)|0,n=N[i],L=Math.hypot(n.x-c.x,n.z-c.z);if(L<rmin||L>rmax||Math.abs(n.y-(c.y||n.y))>140)continue;
-  let sc=0;for(let a=0;a<8;a++){const an=a*.7854;if(world.trace(n.x,n.y+36,n.z,n.x+Math.cos(an)*260,n.y+36,n.z+Math.sin(an)*260).f<1)sc++;}
+function pickHide(b,c,rmin,rmax,los){const nav=world.nav;if(!nav||!nav.nodes||!nav.nodes.length)return null;const N=nav.nodes,dg=nav.dg&&nav.dg[b.team==='CT'?'CT':'T'];let best=null,bs=-1e9;
+ // Keep cover scoring bounded on large BSP maps: 16 samples x 4 rays instead of 60 x 8.
+ const samples=Math.min(16,N.length),dirs=4;
+ for(let k=0;k<samples;k++){const i=(Math.random()*N.length)|0,n=N[i];if(!n)continue;const L=Math.hypot(n.x-c.x,n.z-c.z);if(L<rmin||L>rmax||Math.abs(n.y-(c.y||n.y))>140)continue;
+  let sc=0;for(let a=0;a<dirs;a++){const an=a*Math.PI*.5;if(world.trace(n.x,n.y+36,n.z,n.x+Math.cos(an)*260,n.y+36,n.z+Math.sin(an)*260).f<1)sc++;}
   if(los)sc+=world.trace(n.x,n.y+36,n.z,c.x,(c.y||n.y)+36,c.z).f>=1?5:-3;
   sc-=(dg?dg[i]:0)*.05+Math.random()*2;if(sc>bs){bs=sc;best={x:n.x,y:n.y,z:n.z};}}
  return best;}
@@ -1858,9 +1861,9 @@ function bombGoal(b){const L=world.sites||[];if(BM.drop&&!BM.planted&&b.team==='
 function bombAct(b,dt){if(BM.ph!=='live')return false;if(b.team==='T'&&BM.carrier===b&&!BM.planted&&inSite(b.p)){b.pl=(b.pl||0)+dt;if(b.pl>=3.2)plantBomb(b.p,b);return true;}b.pl=0;
  if(b.team==='CT'&&BM.planted&&Math.hypot(b.p.x-BM.bp.x,b.p.z-BM.bp.z)<70){b.df=(b.df||0)+dt;if(b.df>=10)defuseBomb(b);return true;}b.df=0;return false;}
 function beep(){try{audioOutput();const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=1800;g.gain.value=.1;o.connect(g);g.connect(audioOutput());o.start();o.stop(AC.currentTime+.09);}catch(e){}}
-function bombTick(dt){if(cs===6&&!(BM.on&&BM.carrier===P&&!BM.planted&&!P.dead))equip(S.load[0]?0:1,true);if(!BM.on)return;bombDropPhysics(dt);if(BM.ph==='waiting'){BM.pl=BM.df=0;return;}if(BM.ph==='warmup'){BM.t=Math.max(0,(BM.warmupUntil?BM.warmupUntil-Date.now():BM.t*1000)/1000);if(BM.t<=0){BM.ph='live';BM.t=115;BM.planted=false;BM.pl=BM.df=0;flash('Round 1 started',1800);}return;}if(BM.pl>0&&(K.Space||P.jb>0||!P.g)){BM.pl=0;c4Anim(false);flash('Plant interrupted',900);}BM.t-=dt;
- if(BM.ph==='freeze'){if(BM.t<=0){BM.ph='live';BM.t=115;flash('Round start',1500);}return;}
- if(BM.ph==='end'){if(BM.t<=0)newRound();return;}
+function bombTick(dt){if(cs===6&&!(BM.on&&BM.carrier===P&&!BM.planted&&!P.dead))equip(S.load[0]?0:1,true);if(!BM.on)return;bombDropPhysics(dt);if(BM.ph==='waiting'){BM.pl=BM.df=0;return;}if(BM.ph==='warmup'){const left=BM.warmupUntil?((BM.warmupUntil-Date.now())/1000):BM.t;BM.t=Number.isFinite(left)?Math.max(0,left):0;if(BM.t<=0){BM.ph='live';BM.t=115;BM.planted=false;BM.pl=BM.df=0;flash('Round 1 started',1800);}return;}if(BM.pl>0&&(K.Space||P.jb>0||!P.g)){BM.pl=0;c4Anim(false);flash('Plant interrupted',900);}BM.t-=dt;
+ if(BM.ph==='freeze'){if(!Number.isFinite(BM.t))BM.t=0;if(BM.t<=0){BM.ph='live';BM.t=115;BM.planted=false;BM.pl=BM.df=0;flash('Round start',1500);}return;}
+ if(BM.ph==='end'){if(!Number.isFinite(BM.t))BM.t=0;if(BM.t<=0)newRound();return;}
  if(BM.carrier&&(BM.carrier.dead||(BM.carrier===P&&P.dead)))setBombCarrier();
  const h=$('pick'),near=BM.planted&&!P.dead&&P.team==='CT'&&Math.hypot(P.p.x-BM.bp.x,P.p.z-BM.bp.z)<70,pl=!P.dead&&P.g&&Math.abs(P.v.y)<28&&P.team==='T'&&BM.carrier===P&&!BM.planted&&inSite(P.p);
  if(pl){h.style.display='block';if(cs!==6){h.textContent='Press 5 to take out the bomb';BM.pl=0;}else{h.textContent='Hold fire to plant the bomb';if(mh){if(BM.pl===0)c4Anim(true);BM.pl+=dt;if(BM.pl>=3.2)plantBomb(P.p,P);}else{if(BM.pl>0)c4Anim(false);BM.pl=0;}}}else{if(BM.pl>0&&cs===6)c4Anim(false);BM.pl=0;}
@@ -2666,8 +2669,8 @@ async function startOnline(cfg,team,warmupUntil){onlineWinSent=false;TEAMKILL_LO
  for(const p of RS){const r=RPL.get(p.id);if(r)r.team=teamFor(p);}restart();if(BM.on){BM.round=1;BM.tw=BM.cw=0;BM.planted=false;BM.pl=BM.df=0;clearBomb();clearPK();BM.ph='waiting';BM.warmupUntil=0;BM.t=0;setBombCarrier();}inMatch=true;loadDone();mpRender();play(true);voiceHudSync();playing=false;try{if(document.pointerLockElement)document.exitPointerLock();}catch(_){}for(const k in K)K[k]=false;const teamMode=cfg.mode==='tdm'||cfg.mode==='bomb';team=await chooseTeam(team,teamMode);if(teamMode){MYTEAM=team;P.team=team;S.gm.team=team;gameSocketSend({type:'team',team});setSkin(PH,team);if(cfg.mode==='tdm'){S.load=tdmLoadout().concat(['hegrenade','flashbang','smokegrenade']);await applyLoadout();equip(0,true);}else{S.load=defLoad().concat(['hegrenade','flashbang','smokegrenade']);await applyLoadout();equip(0,true);}}else{MYTEAM='p';P.team='p';S.gm.team='p';gameSocketSend({type:'team',team:'p'});}pushMe({team,started:true});showReadyWaiting();const readyPromise=waitForServerMatchReady();gameSocketSend({type:'ready'});const readyInfo=await readyPromise;finishReadyWaiting();if(BM.on){BM.ph='warmup';BM.warmupUntil=Number(readyInfo&&readyInfo.warmupUntil)||GAME_WS_WARMUP_UNTIL||Date.now()+40000;BM.t=Math.max(0,(BM.warmupUntil-Date.now())/1000);}play();radioStart();}
 /* Spectate: after dying online you watch a living teammate (anyone alive in free-for-all). Click = next, right click = previous, arrows too. */
 const SPEC={on:false,tg:null,vm:null,wid:null,cache:{},hid:null,deathUntil:0};
-function specList(){const L=[];if(ONL){for(const r of RPLIST())if(!r.gone&&r.has&&(TEAM_WAITING?!r.dead:!r.dead))L.push(r);return TEAM_WAITING?L:(isNetTeamMode()?L.filter(r=>r.team===MYTEAM):L);}
- for(const b of bots)if(!b.dead&&(TEAM_WAITING||(!b.passive&&(S.gm.mode==='dm'||b.team===P.team))))L.push(b);return L;}
+function specList(){const L=[];if(ONL){for(const r of RPLIST())if(!r.gone&&r.has&&!r.dead)L.push(r);if(TEAM_WAITING||!isNetTeamMode())return L;const mates=L.filter(r=>r.team===MYTEAM);return mates.length?mates:L;}
+ for(const b of bots)if(!b.dead&&(TEAM_WAITING||!b.passive))L.push(b);if(TEAM_WAITING||S.gm.mode==='dm')return L;const mates=L.filter(b=>b.team===P.team);return mates.length?mates:L;}
 function specCycle(d){const L=specList();if(!L.length){SPEC.tg=null;SPEC.deathUntil=0;return;}let i=L.indexOf(SPEC.tg);
  if(i<0){let bd=1e18;L.forEach((t,k)=>{const q=(t.p.x-P.p.x)**2+(t.p.z-P.p.z)**2;if(q<bd){bd=q;i=k;}});}else i=(i+d+L.length)%L.length;SPEC.tg=L[i];SPEC.deathUntil=0;}
 function specModel(wid){if(!wid||!WBY[wid])return null;if(SPEC.cache[wid]===undefined)SPEC.cache[wid]=buildWeapon(wid);return SPEC.cache[wid];}
@@ -2679,6 +2682,7 @@ function specOff(){if(SPEC.hid){SPEC.hid.m.visible=true;SPEC.hid=null;}if(SPEC.v
 function specHud(){const t=SPEC.tg,hp=Math.max(0,Math.round(t.hp||0)),ar=Math.max(0,Math.round(t.arm!==undefined?t.arm:(t.ar||0))),w=WBY[t.w];
  hset('hp','<div class="hr"><b>HP</b> '+hp+'</div><div class="hbar"><i style="width:'+Math.min(100,hp)+'%;background:'+(hp>50?'#4fc34f':hp>25?'#e8b030':'#e03030')+'"></i></div><div class="hr"><b>AR</b> '+ar+'</div><div class="hbar"><i style="width:'+Math.min(100,ar)+'%;background:#3b8be0"></i></div><div class="hr">'+esc(t.n||'Player')+'</div>');
  hset('amm','<small>'+esc(w?w.name:'')+'</small>\n<span class="big">'+(t.am>=0?t.am+' / '+t.rs:'—')+'</span>');}
+function setRagdollDeathCamera(headPvt){cam.quaternion.copy(headPvt.quaternion);_cf.set(0,0,-1).applyQuaternion(headPvt.quaternion).normalize();let distance=18;try{if(world){const p=headPvt.position,q=world.trace(p.x,p.y,p.z,p.x+_cf.x*distance,p.y+_cf.y*distance,p.z+_cf.z*distance);if(q&&!q.all&&q.f<1)distance=Math.max(12,distance*q.f-1);}}catch(_){}cam.position.copy(headPvt.position).addScaledVector(_cf,distance);}
 function specCam(dt){
  const waiting=!!TEAM_WAITING,active=waiting||!!((ONL||BM.on)&&P.dead&&world&&P.dt>=5),phoneSpec=!!(SPEC.on&&PHONE);
  if((waiting||SPEC.on)&&vm&&vm.grp&&vm.grp.parent===vroot)vroot.remove(vm.grp);
@@ -2694,7 +2698,7 @@ function specCam(dt){
    t.m.visible=true;
    if(SPEC.vm&&vroot.children.includes(SPEC.vm.grp))vroot.remove(SPEC.vm.grp);
    if(t.H&&t.H.rag&&t.H.rag.parts&&t.H.rag.parts.head&&t.H.rag.parts.head.pvt){
-     const hp=t.H.rag.parts.head.pvt;cam.quaternion.copy(hp.quaternion);_cf.set(0,0,-1).applyQuaternion(hp.quaternion);cam.position.copy(hp.position).addScaledVector(_cf,4.5);
+     const hp=t.H.rag.parts.head.pvt;setRagdollDeathCamera(hp);
    }else{
      cam.rotation.set(t.pitch||0,t.yaw||0,0);cam.position.set(t.p.x,t.gy+42,t.p.z);
    }
@@ -2704,7 +2708,7 @@ function specCam(dt){
  }
  if(!SPEC.tg||SPEC.tg.gone||!list.includes(SPEC.tg)){if(SPEC.hid)SPEC.hid.m.visible=true;SPEC.hid=null;SPEC.tg=null;SPEC.deathUntil=0;specCycle(1);}
  const t=SPEC.tg;bar.style.display='block';
- if(!t){bar.textContent=waiting?'WAITING FOR PLAYERS':'No one left to spectate';if(SPEC.on)specOff();return;}
+ if(!t){bar.textContent=waiting?'WAITING FOR PLAYERS':'No living players · free view';if(!SPEC.on){SPEC.on=true;if(vm&&vm.grp.parent===vroot)vroot.remove(vm.grp);}if(SPEC.vm&&SPEC.vm.grp.parent===vroot)vroot.remove(SPEC.vm.grp);cam.position.set(P.p.x+110,P.p.y+150,P.p.z+110);cam.lookAt(P.p.x,P.p.y+28,P.p.z);return;}
  if(!SPEC.on){SPEC.on=true;if(vm)vroot.remove(vm.grp);}
  if(t.w!==SPEC.wid){if(SPEC.vm)vroot.remove(SPEC.vm.grp);SPEC.wid=t.w;SPEC.vm=specModel(t.w);if(SPEC.vm){vroot.add(SPEC.vm.grp);specIdle(SPEC.vm,true);}}else if(SPEC.vm&&SPEC.vm.grp.parent!==vroot){vroot.add(SPEC.vm.grp);specIdle(SPEC.vm,true);}
  if(SPEC.hid!==t){if(SPEC.hid)SPEC.hid.m.visible=true;SPEC.hid=t;}t.m.visible=false;if(SPEC.vm)SPEC.vm.update(dt);
@@ -3196,6 +3200,7 @@ function queueGameResize(){
 addEventListener('resize',queueGameResize,{passive:true});
 addEventListener('orientationchange',()=>{queueGameResize();setTimeout(queueGameResize,120);setTimeout(queueGameResize,350);});
 addEventListener('pageshow',queueGameResize);
+addEventListener('focus',()=>{last=performance.now();acc=0;queueGameResize();},{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){for(const k in K)K[k]=false;stopHeldFire();voiceHoldEnd();}else{last=performance.now();acc=0;idleGroundProbeAt=0;queueGameResize();}});
 if(window.visualViewport)window.visualViewport.addEventListener('resize',queueGameResize,{passive:true});
 if(window.ResizeObserver){const gameCanvasObserver=new ResizeObserver(queueGameResize);gameCanvasObserver.observe(cv);}
@@ -3212,7 +3217,7 @@ function tick(now){requestAnimationFrame(tick);if(typeof tcSync==='function')tcS
  const p=P.p,sp=Math.hypot(P.v.x,P.v.z);
  P.eye+=((P.duck?30:64)-P.eye)*Math.min(1,dt*14);if(S.jumpBob!==false){if(!P.g)jumpPhase=Math.min(Math.PI,jumpPhase+dt*5.2);else jumpPhase=0;}else jumpPhase=0;const jumpTarget=S.jumpBob!==false&&!P.g?Math.sin(jumpPhase)*3.8:0;jumpOffsetNow+=(jumpTarget-jumpOffsetNow)*Math.min(1,dt*12);cam.position.set(p.x,p.y+P.eye+jumpOffsetNow,p.z);cam.rotation.set(pitch+punch*DG,yaw+punchY*DG,0);
  if(third){const b=new THREE.Vector3(0,0,1).applyQuaternion(cam.quaternion);cam.position.addScaledVector(b,P.dead?150:(S.tpDist||70));cam.position.y+=P.dead?-35:8;if(P.dead){const o={x:p.x,y:p.y+P.eye*.6,z:p.z},v={x:cam.position.x-o.x,y:cam.position.y-o.y,z:cam.position.z-o.z},L=Math.hypot(v.x,v.y,v.z)||1,t=Math.max(0,Math.min(L,wallT(o,{x:v.x/L,y:v.y/L,z:v.z/L},L)-10));cam.position.set(o.x+v.x/L*t,o.y+v.y/L*t,o.z+v.z/L*t);}}
- {const dc=P.dead&&P.dt<5&&PCORPSE&&PCORPSE.rag;if(dc){const hp=PCORPSE.rag.parts.head.pvt;cam.quaternion.copy(hp.quaternion);_cf.set(0,0,-1).applyQuaternion(hp.quaternion);cam.position.copy(hp.position).addScaledVector(_cf,4.5);}
+ {const dc=P.dead&&P.dt<5&&PCORPSE&&PCORPSE.rag;if(dc){const hp=PCORPSE.rag.parts.head.pvt;setRagdollDeathCamera(hp);}
  const dim=!!(P.dead&&P.dt<5);if(dim!==dimLast){dimLast=dim;cv.style.transition='filter .6s';cv.style.filter=dim?'blur(2.5px) brightness(.55) saturate(.45)':'';}}
  specCam(dt);{const gh=!third&&!P.dead&&R.shadowMap.enabled;bodyGhost(gh,true);pv.visible=third||gh;}pv.position.copy(p);pv.rotation.y=yaw;
  animHuman(PH,P.dead?0:Math.hypot(P.v.x,P.v.z),dt,P.duck&&!P.dead);if(P.dead){P.dt=(P.dt||0)+dt;const u=Math.min(1,P.dt/.6),e=1-(1-u)*(1-u);pv.rotation.order='YXZ';pv.rotation.y=P.dyaw;pv.rotation.x=e*1.5;pv.position.y=p.y+6*e;if(!PH.rag){PH.lA.rotation.x=1.05+e*1.1;PH.rA.rotation.x=1.4+e*.6;PH.lL.rotation.x=0;PH.rL.rotation.x=.3*e;}}else{pv.rotation.x=0;if(PH.rag)unragdoll(PH);if(PCORPSE)pcClear();}if(pm){animPlayer(pm,sp,dt);mdlMarkTick(pm);updatePlayerKnifeModel(pm);}
@@ -3221,7 +3226,7 @@ function tick(now){requestAnimationFrame(tick);if(typeof tcSync==='function')tcS
  vwrap.position.set(Math.sin(tt*7)*0.35*bs+S.vo.x,-Math.abs(Math.sin(tt*7))*0.5*bs-silP()*5-1.6+S.vo.y,S.vo.z),vwrap.rotation.z=silP()*.5;
  $('cross').classList.toggle('reloading',reloadT>0&&playing);if(mh&&playing)act('shoot',1);if(mh2&&playing&&S.load[cs]==='knife')stab();if(vm&&!(nadeHold&&nadeHold.pinEnd&&performance.now()>=nadeHold.pinEnd)&&!(SGR&&SGR.fz&&performance.now()>=SGR.fz))vm.update(dt);
  if(HUD_OLD){$('spd').firstChild.nodeValue=Math.round(sp);$('tm').textContent=fmt(P.t)+'  jumps '+P.jumps;}
- dome.position.copy(cam.position);skyG.position.copy(cam.position);try{cloudUpdate(dt);lightTick(dt,now);shadowTick(dt,now);shadowThrottle();radioTick(dt,now);}catch(e){console.warn('[light/shadow]',e);}if(!document.body.classList.contains('mainscr')){R.clear();R.render(scene,cam);R.clearDepth();R.render(vs,vcam);}}
+ dome.position.copy(cam.position);skyG.position.copy(cam.position);try{cloudUpdate(dt);lightTick(dt,now);shadowTick(dt,now);shadowThrottle();radioTick(dt,now);}catch(e){console.warn('[light/shadow]',e);}if(!document.body.classList.contains('mainscr')&&!GG_CONTEXT_LOST){try{R.clear();R.render(scene,cam);R.clearDepth();R.render(vs,vcam);window.__ggLastRenderError='';}catch(e){const msg=String(e&&e.stack||e);if(window.__ggLastRenderError!==msg){window.__ggLastRenderError=msg;console.error('[GoldSrc render]',e);}try{queueGameResize();}catch(_){}}}}
 (async()=>{await libLoad();await loadFolderMaps();syncMode();showHome();renderLib();applyUI();await loadMap();await packLoad(S.pack);await applyLoadout();renderLib();requestAnimationFrame(tick);renderPacks();ASSETP=autoAssets().then(loadDone,loadDone);})();
 </script>
 </body>
