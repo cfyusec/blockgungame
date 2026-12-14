@@ -1783,7 +1783,7 @@ function botSimTick(now){
   if(now+.2<b._simNext)continue;
   const elapsed=clamp((now-b._simLast)/1000,.01,.075);b._simLast=now;
   b._simNext+=BOT_SIM_MS;if(b._simNext<=now)b._simNext=now+BOT_SIM_MS;
-  try{botTick(b,elapsed);}catch(e){b._aiFaulted=true;b.vx=b.vz=b.vy=0;b.path=null;gameRuntimeFault('bot '+(b.n||i+1)+' AI',e);try{syncBot(b,dt);}catch(_){}}
+  try{botTick(b,elapsed);}catch(e){b._aiFaulted=true;b.vx=b.vz=b.vy=0;b.path=null;gameRuntimeFault('bot '+(b.n||i+1)+' AI',e);try{syncBot(b,elapsed);}catch(_){}}
  }
 }
 function botGoto(b,g,dt){const nav=world.nav;if(!nav)return[g.x-b.p.x,g.z-b.p.z];
