@@ -235,7 +235,7 @@ wss.on('connection',(ws)=>{
   ws.isAlive=true;
   ws.on('pong',()=>{ws.isAlive=true;});
   ws.on('message',raw=>{let m;try{m=JSON.parse(raw.toString());}catch{return send(ws,{type:'error',error:'Bad JSON'});}try{handleMessage(ws,m);}catch(e){console.error('[ws]',e);send(ws,{type:'error',error:'Server error'});}});
-  ws.on('close',()=>{const p=ws.player,r=ws.room;if(p&&r&&r.players.get(p.id)===p){r.players.delete(p.id);sendRoster(r);if(!r.players.size)r.lastEmpty=Date.now();}});
+  ws.on('close',()=>{const p=ws.player,r=ws.room;if(p&&r&&r.players.get(p.id)===p){r.players.delete(p.id);sendRoster(r);completeReadyGate(r);if(!r.players.size)r.lastEmpty=Date.now();}});
   ws.on('error',e=>console.warn('[ws]',e.message));
 });
 setInterval(()=>{for(const ws of wss.clients){if(ws.isAlive===false){try{ws.terminate();}catch(_){}continue;}ws.isAlive=false;try{ws.ping();}catch(_){}}},30000).unref();
