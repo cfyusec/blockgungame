@@ -1571,10 +1571,27 @@ function ragSelfCollide(R){const S_=R.segs,P_=R.pts;
   const mv=(p0,p1,s,sg)=>{if(p0===p1){p0.x+=nx*c*sg;p0.y+=ny*c*sg;p0.z+=nz*c*sg;return;}const w0=1-s,w1=s,k=c*sg/(w0*w0+w1*w1);p0.x+=nx*k*w0;p0.y+=ny*k*w0;p0.z+=nz*k*w0;p1.x+=nx*k*w1;p1.y+=ny*k*w1;p1.z+=nz*k*w1;};
   mv(pa,pb,sA,1);mv(qa,qb,tB,-1);}}
 /* Swept world collision: always moves from the last valid position (start of the step) to the wanted one and slides along what it hits. */
+function ragEscapeSolid(p,HK){
+ const baseX=p.x,baseY=p.y-p.r,baseZ=p.z;
+ const dirs=[[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[.7071,0,.7071],[-.7071,0,.7071],[.7071,0,-.7071],[-.7071,0,-.7071],[0,-1,0],[.577, .577,.577],[-.577,.577,.577],[.577,.577,-.577],[-.577,.577,-.577]];
+ for(let d=2;d<=64;d+=2){
+  for(const v of dirs){
+   const x=baseX+v[0]*d,y=baseY+v[1]*d,z=baseZ+v[2]*d;
+   const q=world.trace(x,y,z,x,y,z,HK);
+   if(q&&!q.all){p.x=x;p.y=y+p.r;p.z=z;p.px=x;p.py=p.y;p.pz=z;return true;}
+  }
+ }
+ return false;
+}
 function ragCollide(p,HK,resolveStatic=false){const tx0=p.x,ty0=p.y,tz0=p.z;let sx=p.lx,sy=p.ly,sz=p.lz,tx=tx0,ty=ty0,tz=tz0,nh=null;
  for(let k=0;k<5;k++){const dx=tx-sx,dy=ty-sy,dz=tz-sz;if(dx*dx+dy*dy+dz*dz<1e-8)break;
   const tr=world.trace(sx,sy-p.r,sz,tx,ty-p.r,tz,HK);
-  if(tr.all){for(let u=2;u<=40;u+=2){const t2=world.trace(sx,sy-p.r+u,sz,sx,sy-p.r+u,sz,HK);if(!t2.all){sy+=u;break;}}tx=sx;ty=sy;tz=sz;break;}
+  if(tr.all){
+   const probe={x:sx,y:sy,z:sz,px:p.px,py:p.py,pz:p.pz,r:p.r};
+   if(ragEscapeSolid(probe,HK)){p.x=probe.x;p.y=probe.y;p.z=probe.z;p.px=probe.px;p.py=probe.py;p.pz=probe.pz;return;}
+   for(let u=2;u<=64;u+=2){const t2=world.trace(sx,sy-p.r+u,sz,sx,sy-p.r+u,sz,HK);if(!t2.all){sy+=u;break;}}
+   tx=sx;ty=sy;tz=sz;break;
+  }
   if(tr.f>=1){sx=tx;sy=ty;sz=tz;break;}
   const n=tr.n||[0,1,0];nh=n;sx=tr.x+n[0]*.16;sy=tr.y+p.r+n[1]*.16;sz=tr.z+n[2]*.16;
   const rem=1-tr.f;let rx=dx*rem,ry=dy*rem,rz=dz*rem;const dn=rx*n[0]+ry*n[1]+rz*n[2];if(dn<0){rx-=dn*n[0];ry-=dn*n[1];rz-=dn*n[2];}
@@ -1586,7 +1603,14 @@ function ragCollide(p,HK,resolveStatic=false){const tx0=p.x,ty0=p.y,tz0=p.z;let 
   p.px=p.x-vx;p.py=p.y-vy;p.pz=p.z-vz;}
  if(resolveStatic&&world.sphereContacts){let last=null;for(let it=0;it<4;it++){const c=pickSphereContact(world.sphereContacts(p.x,p.y,p.z,p.r+.08));if(!c)break;const n=c.normal.clone().normalize(),push=clamp(c.depth+.05,.05,8);p.x+=n.x*push;p.y+=n.y*push;p.z+=n.z*push;last=n;}if(last){let vx=p.x-p.px,vy=p.y-p.py,vz=p.z-p.pz,vn=vx*last.x+vy*last.y+vz*last.z;if(vn<0){vx-=last.x*vn*(1+(vn<-1.2?.08:0));vy-=last.y*vn*(1+(vn<-1.2?.08:0));vz-=last.z*vn*(1+(vn<-1.2?.08:0));}if(last.y>.6){vx*=.94;vz*=.94;}p.px=p.x-vx;p.py=p.y-vy;p.pz=p.z-vz;}}
 }
-function ragSegmentCollide(R){if(!world||!world.small||!world.sphereContacts)return;for(const seg of R.segs){const a=R.pts[seg.a],b=R.pts[seg.b],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;if(dx*dx+dy*dy+dz*dz<4)continue;for(const t of [.25,.5,.75]){const x=a.x+dx*t,y=a.y+dy*t,z=a.z+dz*t,c=pickSphereContact(world.sphereContacts(x,y,z,seg.r*.9));if(!c)continue;const n=c.normal.clone().normalize(),push=clamp(c.depth+.04,.04,5);for(const p of [a,b]){p.x+=n.x*push;p.y+=n.y*push;p.z+=n.z*push;p.px+=n.x*push;p.py+=n.y*push;p.pz+=n.z*push;let vx=p.x-p.px,vy=p.y-p.py,vz=p.z-p.pz,vn=vx*n.x+vy*n.y+vz*n.z;if(vn<0){vx-=n.x*vn;vy-=n.y*vn;vz-=n.z*vn;p.px=p.x-vx;p.py=p.y-vy;p.pz=p.z-vz;}}}}}
+function ragSegmentCollide(R){
+ if(!world||!world.sphereContacts)return;
+ if(!world.small&&((R._bspSegmentTick=(R._bspSegmentTick||0)+1)%2))return;
+ for(const seg of R.segs){
+  const a=R.pts[seg.a],b=R.pts[seg.b],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
+  if(dx*dx+dy*dy+dz*dz<4)continue;
+  const samples=world.small?[.25,.5,.75]:[.5];
+  for(const t of samples){const x=a.x+dx*t,y=a.y+dy*t,z=a.z+dz*t,c=pickSphereContact(world.sphereContacts(x,y,z,seg.r*.9));if(!c)continue;const n=c.normal.clone().normalize(),push=clamp(c.depth+.04,.04,5);for(const p of [a,b]){p.x+=n.x*push;p.y+=n.y*push;p.z+=n.z*push;p.px+=n.x*push;p.py+=n.y*push;p.pz+=n.z*push;let vx=p.x-p.px,vy=p.y-p.py,vz=p.z-p.pz,vn=vx*n.x+vy*n.y+vz*n.z;if(vn<0){vx-=n.x*vn;vy-=n.y*vn;vz-=n.z*vn;p.px=p.x-vx;p.py=p.y-vy;p.pz=p.z-vz;}}}}}
 function ragStep(R,h){const HK=world.small?'n':true,P_=R.pts;R.t+=h;
  for(const p of P_){p.lx=p.x;p.ly=p.y;p.lz=p.z;const vx=(p.x-p.px)*.993,vy=(p.y-p.py)*.993-900*h*h,vz=(p.z-p.pz)*.993;p.px=p.x;p.py=p.y;p.pz=p.z;p.x+=vx;p.y+=vy;p.z+=vz;}
  for(let it=0;it<8;it++){ragSolve(R);if(it===1||it===4)ragSelfCollide(R);if(it===2||it===5||it===7)for(const p of P_)ragCollide(p,HK,it===7);}
@@ -1875,7 +1899,41 @@ function resetTdmMatch(){if(S.gm.mode!=='tdm'||ONL)return;S.load=tdmLoadout().co
 function spawnsFor(tm){const all=world.spawns||[];if(!all.length)return all;const T=all.filter(s=>['deathmatch','terrorist'].includes(s.cls)),C=all.filter(s=>['start','counterterrorist'].includes(s.cls));if(T.length&&C.length)return tm==='T'?T:C;
  if(!world.side){const cx=all.reduce((q,s)=>q+s.x,0)/all.length,cz=all.reduce((q,s)=>q+s.z,0)/all.length,d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),c0={x:cx,z:cz};let A=all[0];for(const s of all)if(d(s,c0)>d(A,c0))A=s;let B=all[0];for(const s of all)if(d(s,A)>d(B,A))B=s;world.side={T:all.filter(s=>d(s,A)<=d(s,B)),CT:all.filter(s=>d(s,A)>d(s,B))};}
  return world.side[tm]&&world.side[tm].length?world.side[tm]:all;}
-const inSite=p=>(world.sites||[]).some(s=>Math.hypot(s.x-p.x,s.z-p.z)<s.r&&Math.abs(s.y-p.y)<160);
+function bombSites(){
+ const actual=world&&Array.isArray(world.sites)?world.sites:[];
+ if(actual.length)return actual;
+ if(!world)return [];
+ const nav=world.nav&&world.nav.nodes,key=nav&&nav.length?nav.length:0;
+ if(world._bombFallbackSites&&world._bombFallbackSiteKey===key)return world._bombFallbackSites;
+ const centerOf=list=>{
+  if(!list||!list.length)return null;
+  let x=0,y=0,z=0;for(const p of list){x+=p.x;y+=p.y;z+=p.z;}
+  return{x:x/list.length,y:y/list.length,z:z/list.length};
+ };
+ let t= null,c=null;
+ try{t=centerOf(spawnsFor('T'));c=centerOf(spawnsFor('CT'));}catch(_){}
+ let x,y,z;
+ if(t&&c){x=(t.x+c.x)*.5;y=(t.y+c.y)*.5;z=(t.z+c.z)*.5;}
+ else if(world.bounds){
+  x=(world.bounds.x0+world.bounds.x1)*.5;
+  y=Number.isFinite(world.bounds.y0)?world.bounds.y0+8:0;
+  z=(world.bounds.z0+world.bounds.z1)*.5;
+ }else{
+  const s=world.spawn||{x:0,y:0,z:0};x=s.x;y=s.y;z=s.z;
+ }
+ if(nav&&nav.length){
+  let best=null,bd=Infinity;
+  for(let i=0;i<nav.length;i++){
+   const n=nav[i],d=(n.x-x)*(n.x-x)+(n.z-z)*(n.z-z)+Math.pow((n.y-y)*.25,2);
+   if(d<bd){bd=d;best=n;}
+  }
+  if(best){x=best.x;y=best.y;z=best.z;}
+ }
+ world._bombFallbackSiteKey=key;
+ world._bombFallbackSites=[{x,y,z,r:220,virtual:true}];
+ return world._bombFallbackSites;
+}
+const inSite=p=>bombSites().some(s=>Math.hypot(s.x-p.x,s.z-p.z)<s.r&&Math.abs(s.y-p.y)<160);
 function clearBomb(){if(bombMesh){scene.remove(bombMesh);bombMesh=null;}if(BM.drop&&BM.drop.mesh){scene.remove(BM.drop.mesh);BM.drop=null;}}
 function bombCase(){try{if(DEFP.c4){if(!P_MODEL_CACHE.c4){P_MODEL_CACHE.c4=mdl(DEFP.c4);P_MODEL_CACHE.c4.update(0);}const g=P_MODEL_CACHE.c4.grp.clone(true);g.traverse(o=>{if(o.isMesh&&o.material)o.material=o.material.clone();});g.scale.setScalar(C4_SCALE);g.rotation.set(C4_ROT[0],C4_ROT[1],C4_ROT[2]);return g;}}catch(e){console.warn('C4 p_c4 model:',e);}const g=new THREE.Group();g.add(mk(new THREE.BoxGeometry(14,8,19),0x303438),mk(new THREE.BoxGeometry(7,1,4),0x42c86b,0,5,2),mk(new THREE.BoxGeometry(3,2,10),0xb63a32,0,5,-3));return g;}
 function c4Ground(){const g=bombCase(),root=new THREE.Group();root.add(g);root.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(root),c=bb.getCenter(new THREE.Vector3());g.position.set(-c.x,-bb.min.y,-c.z);const o=new THREE.Group();o.add(root);o.rotation.y=Math.random()*6.28;return o;}
@@ -1921,7 +1979,7 @@ function pickHide(b,c,rmin,rmax,los){const nav=world.nav;if(!nav||!nav.nodes||!n
   if(los)sc+=world.trace(n.x,n.y+36,n.z,c.x,(c.y||n.y)+36,c.z).f>=1?5:-3;
   sc-=(dg?dg[i]:0)*.05+Math.random()*2;if(sc>bs){bs=sc;best={x:n.x,y:n.y,z:n.z};}}
  return best;}
-function bombGoal(b){const L=world.sites||[];if(BM.drop&&!BM.planted&&b.team==='T'&&bombPicker()===b)return BM.drop.p;
+function bombGoal(b){const L=bombSites();if(BM.drop&&!BM.planted&&b.team==='T'&&bombPicker()===b)return BM.drop.p;
  if(BM.planted&&BM.bp){if(b.team==='T'){if(b.hideR!==BM.round||!b.hide){b.hideR=BM.round;b.hide=pickHide(b,BM.bp,260,820,true);}return b.hide||BM.bp;}return BM.bp;}
  if(!L.length)return null;
  if(b.siteR!==BM.round){b.siteR=BM.round;b.hide=null;if(!BM.plan||BM.planR!==BM.round){BM.planR=BM.round;BM.plan=L[Math.random()*L.length|0];}
@@ -2154,7 +2212,7 @@ function propStaticResolve(k,iterations=3){
   let c=null;
   if(world.propContacts){const cs=world.propContacts(k.p,k.m.quaternion,k.hitbox.half);if(cs.length){cs.sort((a,b)=>a.depth-b.depth);c=cs[0];}}
   else if(world.sphereContacts){
-   const samples=k.hitbox.samples,ids=samples.length>20?[0,1,2,3,4,5,6,7,12,15,18,20,21,22,23,24,25,26]:samples.map((_,i)=>i);let best=null;
+   const samples=k.hitbox.samples,ids=world.small?(samples.length>20?[0,1,2,3,4,5,6,7,12,15,18,20,21,22,23,24,25,26]:samples.map((_,i)=>i)):[0,1,2,3,4,5,6,7];let best=null;
    for(const ix of ids){const q=k.p.clone().add(samples[ix].clone().applyQuaternion(k.m.quaternion)),cs=world.sphereContacts(q.x,q.y,q.z,1.6),hit=pickSphereContact(cs);if(!hit)continue;if(hit.inside){if(!best||!best.inside||hit.depth<best.depth)best=hit;}else if(!best||(!best.inside&&hit.depth>best.depth))best=hit;}
    c=best;
   }
@@ -2176,7 +2234,7 @@ function propStep(k,dt){if(!k||k.rest)return;k.worldGrounded=false;k.grounded=fa
   const f=clamp(hit.f,0,1);k.p.copy(from).lerp(to,Math.max(0,f-.0005));k.m.quaternion.copy(qFrom).slerp(qTo,Math.max(0,f-.0005));k.m.position.copy(k.p);k.m.updateMatrixWorld(true);
   let did=false;for(const c of hit.contacts){const n=c.normal,r=c.point.clone().sub(k.p),vn=propPointV(k,r).dot(n);if(n.y>.48){k.grounded=true;k.worldGrounded=true;}if(vn<-.015){const impact=-vn,j=propContact(k,c.point,n,impact>130?.045:0,k.hitbox.kind==='gun'?.48:.40);if(j>.02)did=true;}}
   if(hit.contacts.length){const n=hit.contacts[0].normal;k.p.addScaledVector(n,.035);}
-  k.m.position.copy(k.p);k.m.updateMatrixWorld(true);const used=remain*f;remain-=used;if(!did){const c=hit.contacts[0],n=c&&c.normal;if(n){const vn=k.v.dot(n);if(vn<0)k.v.addScaledVector(n,-vn);}if(remain>0){k.p.addScaledVector(k.v,remain);k.m.quaternion.copy(k.m.quaternion);k.m.position.copy(k.p);}remain=0;break;}if(f<.0005)remain=Math.max(0,remain-.0005);
+  k.m.position.copy(k.p);k.m.updateMatrixWorld(true);const used=remain*f;remain-=used;if(!did){const c=hit.contacts[0],n=c&&c.normal;if(n){const vn=k.v.dot(n);if(vn<0)k.v.addScaledVector(n,-vn);}remain=0;break;}if(f<.0005)remain=Math.max(0,remain-.0005);
  }
  if(world.small)propStaticResolve(k,3);if(k.grounded){k.v.x*=Math.exp(-1.1*dt);k.v.z*=Math.exp(-1.1*dt);if(Math.abs(k.v.y)<2)k.v.y=0;k.omega.multiplyScalar(Math.exp(-2.6*dt));}else k.omega.multiplyScalar(Math.exp(-.12*dt));
  const maxW=k.hitbox.kind==='gun'?12:9,w=k.omega.length();if(w>maxW)k.omega.multiplyScalar(maxW/w);k.m.position.copy(k.p);k.m.updateMatrixWorld(true);
@@ -2224,8 +2282,10 @@ function propTick(list,dt){
   }
  }
  for(const k of PROP_TICK_LIST){
-  if(world.small)propStaticResolve(k,k.rest?1:2);else if(world.rt&&now>=(k.nextStaticRescue||0)){k.nextStaticRescue=now+120;propStaticResolve(k,2);}
-  if(!k.rest&&now>=(k.nextFloorRescue||0)){k.nextFloorRescue=now+420;propFloorRescue(k);}
+  if(world.small)propStaticResolve(k,k.rest?1:2);
+  else if(world.rt&&!k.rest)propStaticResolve(k,1);
+  const floorInterval=world.rt?120:420;
+  if(!k.rest&&now>=(k.nextFloorRescue||0)){k.nextFloorRescue=now+floorInterval;propFloorRescue(k);}
   if(k.supported)k.grounded=true;
   const stable=k.worldGrounded||(k.supportBody&&k.supportBody.rest);
   if(k.grounded&&stable&&k.v.length()<2.1&&k.omega.length()<.52){k.sleep=(k.sleep||0)+total;if(k.sleep>.38){k.v.set(0,0,0);k.omega.set(0,0,0);k.rest=true;}}
@@ -2234,11 +2294,17 @@ function propTick(list,dt){
  }
 }
 function propFloorRescue(k){
- const h=k.hitbox.half,hy=Math.min(h.x,h.y,h.z),up=hy+22,o={x:k.p.x,y:k.p.y+up,z:k.p.z},L=up+hy+30;let sy=null;
+ const h=k.hitbox.half,axes=propAxes(k),hy=Math.abs(axes[0].y)*h.x+Math.abs(axes[1].y)*h.y+Math.abs(axes[2].y)*h.z;
+ const up=hy+24,o={x:k.p.x,y:k.p.y+up,z:k.p.z},L=up+hy+36;let sy=null;
  if(world.rt){const r=rtRay(world.rt,o.x,o.y,o.z,0,-1,0,L);if(r&&!r.bk&&r.ny>.5)sy=o.y-r.t;}
  else{const r=wallH(o,{x:0,y:-1,z:0},L);if(r&&r.p&&r.n&&r.n.y>.5)sy=r.p.y;}
- if(sy!==null&&sy>k.p.y+.4){k.p.y=sy+hy+.3;if(k.v.y<0)k.v.y=0;k.m.position.copy(k.p);k.m.updateMatrixWorld(true);return true;}
- return false;}
+ const target=sy===null?null:sy+hy+.25;
+ if(target!==null&&target>k.p.y+.25){
+  k.p.y=target;if(k.v.y<0)k.v.y=0;k.omega.multiplyScalar(.75);
+  k.grounded=true;k.worldGrounded=true;k.m.position.copy(k.p);k.m.updateMatrixWorld(true);return true;
+ }
+ return false;
+}
 function propBodyFields(body,extra={}){return Object.assign({},body,extra);}
 const pkTex={};
 function pkLab(n){if(!pkTex[n]){const c=document.createElement('canvas');c.width=128;c.height=32;const x=c.getContext('2d');x.fillStyle='rgba(0,0,0,0';x.fillRect(0,0,128,32);x.font='bold 14px Verdana';x.textAlign='center';x.fillStyle='#ffd24a';x.fillText(n,64,23);pkTex[n]=new THREE.CanvasTexture(c);}
