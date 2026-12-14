@@ -53,7 +53,7 @@ const server=http.createServer(async(req,res)=>{
       const room={code,name:safeText(b.name||code,32),passwordHash:String(b.passwordHash||'').slice(0,80),
         ownerHash:hash(ownerToken),cfg:{mode:['dm','tdm','bomb','knife','sniper','pistol','train'].includes(cfg.mode)?cfg.mode:'dm',
         max:clamp(+cfg.max||10,2,MAX_PLAYERS),ff:!!cfg.ff,frag:clamp(+cfg.frag||30,5,200)},
-        players:new Map(),drops:new Map(),bans:new Set(),round:1,createdAt:Date.now(),lastEmpty:0,startedAt:0,warmupUntil:0,readyGate:false};
+        players:new Map(),drops:new Map(),bans:new Set(),round:1,createdAt:Date.now(),lastEmpty:0,lastRosterAt:0,startedAt:0,warmupUntil:0,readyGate:false};
       rooms.set(code,room);
       return json(res,201,{ok:true,ownerToken});
     }catch(e){return json(res,400,{ok:false,error:e.message||'Could not register room'});}
@@ -159,7 +159,7 @@ function acceptSnapshot(room,p,msg) {
     if(t==='d'||t==='teamkill-kick'||t==='teamkill-penalty')continue;
     if(t==='r'){
       if(p.dead&&Date.now()-p.deathAt>=2200&&room.cfg.mode!=='bomb'){
-        p.dead=false;p.hp=100;p.ar=0;p.x=p.y=p.z=null;p.lastState=0;
+        p.dead=false;p.hp=100;p.ar=0;p.x=p.y=p.z=null;p.lastState=0;rosterChanged=true;
         accepted.push({t:'r',server:true,id:p.id,f:p.id});
       }
       continue;
@@ -193,7 +193,7 @@ function acceptSnapshot(room,p,msg) {
   broadcast(room,{type:'snapshot',payload:statePayload},p.ws);
   const attackerEvents=accepted.filter(ev=>ev.t==='d'||ev.t==='teamkill-penalty');
   if(attackerEvents.length)send(p.ws,{type:'snapshot',payload:{a:statePayload.a,e:attackerEvents}});
-  if(rosterChanged){p.lastRoster=now;sendRoster(room);}else if(!p.lastRoster||now-p.lastRoster>350){p.lastRoster=now;sendRoster(room);}
+  if(rosterChanged){room.lastRosterAt=now;sendRoster(room);}else if(!room.lastRosterAt||now-room.lastRosterAt>1000){room.lastRosterAt=now;sendRoster(room);}
 }
 function handleAdmin(room,p,m){
   if(!admin(p))return send(p.ws,{type:'admin-result',ok:false,error:'Admin permission required'});
