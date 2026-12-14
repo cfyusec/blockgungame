@@ -2704,7 +2704,7 @@ function specCam(dt){
  const t=SPEC.tg;bar.style.display='block';
  if(!t){bar.textContent=waiting?'WAITING FOR PLAYERS':'No one left to spectate';if(SPEC.on)specOff();return;}
  if(!SPEC.on){SPEC.on=true;if(vm)vroot.remove(vm.grp);}
- if(t.w!==SPEC.wid){if(SPEC.vm)vroot.remove(SPEC.vm.grp);SPEC.wid=t.w;SPEC.vm=specModel(t.w);if(SPEC.vm){vroot.add(SPEC.vm.grp);specIdle(SPEC.vm,true);}}
+ if(t.w!==SPEC.wid){if(SPEC.vm)vroot.remove(SPEC.vm.grp);SPEC.wid=t.w;SPEC.vm=specModel(t.w);if(SPEC.vm){vroot.add(SPEC.vm.grp);specIdle(SPEC.vm,true);}}else if(SPEC.vm&&SPEC.vm.grp.parent!==vroot){vroot.add(SPEC.vm.grp);specIdle(SPEC.vm,true);}
  if(SPEC.hid!==t){if(SPEC.hid)SPEC.hid.m.visible=true;SPEC.hid=t;}t.m.visible=false;if(SPEC.vm)SPEC.vm.update(dt);
  bar.textContent=(waiting?'WAITING ROOM · ':'SPECTATING ')+(t.n||'Player')+(t.team==='T'||t.team==='CT'?' ['+t.team+']':'')+' · swipe/click to switch';
  cam.rotation.set(t.pitch||0,t.yaw||0,0);cam.position.set(t.p.x,t.p.y+(t.duck?30:64),t.p.z);
