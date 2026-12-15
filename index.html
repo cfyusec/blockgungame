@@ -638,7 +638,7 @@ function bsp(buf,wads){
   if(lofs>=0&&!(fl&1)){const sw=Math.ceil(Math.max(...ss)/16)-Math.floor(Math.min(...ss)/16)+1,th=Math.ceil(Math.max(...tt)/16)-Math.floor(Math.min(...tt)/16)+1,n=sw*th*3;
    if(lofs+n<=LTL){let s=0;for(let i=0;i<n;i++)s+=B(LT+lofs+i);c=Math.min(1,s/n/255*1.7+0.1);}}
   const gp=pts.map(q=>[q[0]*BSP_SCALE,q[2]*BSP_SCALE,-q[1]*BSP_SCALE]),pl_=U(o),sg_=U(o+2)?-1:1,flip=windFlip(gp,[PL[pl_*4]*sg_,PL[pl_*4+1]*sg_,PL[pl_*4+2]*sg_]),wt0=mt.name[0]==='!';
-  for(let k=1;k<ne-1;k++){const tri=flip?[0,k+1,k]:[0,k,k+1];PEND.push({mt,c,tri:tri.map(i=>({x:gp[i][0],y:gp[i][1],z:gp[i][2],u:ss[i]/mt.w,v:tt[i]/mt.h})),up:!wt0&&!mt.mk&&(PL[pl_*4+1]*sg_)>.5});
+  for(let k=1;k<ne-1;k++){const tri=flip?[0,k+1,k]:[0,k,k+1];PEND.push({mt,c,tri:tri.map(i=>({x:gp[i][0],y:gp[i][1],z:gp[i][2],u:ss[i]*BSP_SCALE/mt.w,v:tt[i]*BSP_SCALE/mt.h})),up:!wt0&&!mt.mk&&(PL[pl_*4+1]*sg_)>.5});
    if(!wt0){const A=gp[tri[0]],B=gp[tri[1]],C=gp[tri[2]];RTT.push(A[0],A[1],A[2],B[0],B[1],B[2],C[0],C[1],C[2]);RTB.push(c);RTM.push(stepCls(mt.name));}}}
  const RTO=buildRT(RTT,RTB,RTM);
  /* Spatial BSP chunks: static world geometry is grouped by texture and 3D cell.
@@ -677,8 +677,8 @@ function bsp(buf,wads){
  const sp=spawns[0]||{x:0,y:F(m0+20)*BSP_SCALE+40,z:-(F(m0+4)+F(m0+16))*BSP_SCALE/2,yaw:0,cls:'center'};
  /* hull trace (point vs clipnodes; origin = hull centre, feet+36) */
  const cont=(n,x,y,z)=>{while(n>=0){const q=cp[n]*4;n=(PL[q]*x+PL[q+1]*y+PL[q+2]*z-PL[q+3]<0)?c1[n]:c0[n];}return n;};
- const head0=I(m0+36),head3=I(m0+48),free=(x,y,z,dk)=>cont(dk==='p'?head0:dk?head3:head,x,y+(dk==='p'?0:dk?18:36),z)!==-2;
- const trace=(ax,ay,az,bx,by,bz,dk)=>{const pointHull=dk==='p',hd=pointHull?head0:dk?head3:head,oy=pointHull?0:dk?18:36;ay+=oy;by+=oy;let all=true,hit=null,tf=1,te=null;
+ const head3=I(m0+48),free=(x,y,z,dk)=>cont(dk?head3:head,x,y+(dk?18:36),z)!==-2;
+ const trace=(ax,ay,az,bx,by,bz,dk)=>{if(dk==='p'){const dx=bx-ax,dy=by-ay,dz=bz-az,len=Math.hypot(dx,dy,dz);if(len<1e-5)return pointInsideSolid(ax,ay,az)?{f:0,x:ax,y:ay,z:az,n:null,all:true}:{f:1,x:bx,y:by,z:bz,n:null,all:false};const hit=rtRay(RTO,ax,ay,az,dx/len,dy/len,dz/len,len);if(!hit)return{f:1,x:bx,y:by,z:bz,n:null,all:false};if(hit.bk)return{f:0,x:ax,y:ay,z:az,n:null,all:true};const f=clamp(hit.t/len,0,1),n=[hit.nx,hit.ny,hit.nz];return{f,x:ax+dx*f,y:ay+dy*f,z:az+dz*f,n,all:false};}const hd=dk?head3:head,oy=dk?18*BSP_SCALE:36*BSP_SCALE;ay+=oy;by+=oy;let all=true,hit=null,tf=1,te=null;
   const rec=(num,f1,f2,x1,y1,z1,x2,y2,z2)=>{
    if(num<0){if(num!==-2)all=false;return true;}
    const q=cp[num]*4,nx=PL[q],ny=PL[q+1],nz=PL[q+2],pd=PL[q+3],t1=nx*x1+ny*y1+nz*z1-pd,t2=nx*x2+ny*y2+nz*z2-pd;
@@ -696,6 +696,12 @@ function bsp(buf,wads){
   if(all)return{f:0,x:ax,y:ay-oy,z:az,n:null,all:true};
   if(ok)return{f:1,x:bx,y:by-oy,z:bz,n:null,all:false};
   return{f:tf,x:te[0],y:te[1]-oy,z:te[2],n:hit,all:false};};
+ const pointInsideSolid=(x,y,z)=>{
+  if(!RTO||!RTO.n)return false;
+  const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  let hits=0,backs=0;for(const d of dirs){const h=rtRay(RTO,x,y,z,d[0],d[1],d[2],16384);if(h){hits++;if(h.bk)backs++;}}
+  return hits>=4&&backs===hits;
+ };
  const sphereClosest={x:0,y:0,z:0};
  const closestPointOnBspTri=(px,py,pz,i)=>{
   const T=RTO.T,ax=T[i],ay=T[i+1],az=T[i+2],bx=T[i+3],by=T[i+4],bz=T[i+5],cx=T[i+6],cy=T[i+7],cz=T[i+8],
