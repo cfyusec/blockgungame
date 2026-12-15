@@ -1762,7 +1762,7 @@ function updNP(b,now=performance.now()){
 let AIM_REVEAL_AT=0;
 function aimLOS(o,dir,target,vertical=true){
  if(!target||target.dead||!target.p)return false;
- const q=posOf(target),end={x:q.x,y:q.y+45,z:q.z},vx=end.x-o.x,vy=end.y-o.y,vz=end.z-o.z,L=Math.hypot(vx,vy,vz);if(L<1||L>2400)return false;
+ const q=posOf(target),end={x:q.x,y:q.y+60,z:q.z},vx=end.x-o.x,vy=end.y-o.y,vz=end.z-o.z,L=Math.hypot(vx,vy,vz);if(L<1||L>2400)return false;
  const tx=vx/L,ty=vy/L,tz=vz/L;
  if(vertical){if(dir.x*tx+dir.y*ty+dir.z*tz<.986)return false;}
  else{const dl=Math.hypot(dir.x,dir.z)||1;if((dir.x*vx+dir.z*vz)/(dl*Math.hypot(vx,vz)||1)<.988)return false;}
