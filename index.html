@@ -612,7 +612,7 @@ function rtRay(rt,ox,oy,oz,dx,dy,dz,max){let t0=0,t1=max;
  return{t:best,nx:nx_,ny:ny_,nz:nz_,i:bi,bk};}
 function bsp(buf,wads){
  const dv=new DataView(buf),L=true,I=o=>dv.getInt32(o,L),F=o=>dv.getFloat32(o,L),U=o=>dv.getUint16(o,L),H=o=>dv.getInt16(o,L),B=o=>dv.getUint8(o);
- const BSP_SCALE=1.15; // Enlarge imported BSP geometry while keeping the player at GoldSrc hull size.
+ const BSP_SCALE=1.15; // One consistent scale for BSP geometry, clip hulls, spawns and navigation.
  if(I(0)!==30)throw new Error('Not a GoldSrc BSP (version 30 required).');
  const lo=n=>I(4+n*8),ll=n=>I(8+n*8);
  const PL=new Float32Array((ll(1)/20|0)*4);
@@ -677,7 +677,7 @@ function bsp(buf,wads){
  const sp=spawns[0]||{x:0,y:F(m0+20)*BSP_SCALE+40,z:-(F(m0+4)+F(m0+16))*BSP_SCALE/2,yaw:0,cls:'center'};
  /* hull trace (point vs clipnodes; origin = hull centre, feet+36) */
  const cont=(n,x,y,z)=>{while(n>=0){const q=cp[n]*4;n=(PL[q]*x+PL[q+1]*y+PL[q+2]*z-PL[q+3]<0)?c1[n]:c0[n];}return n;};
- const head3=I(m0+48),free=(x,y,z,dk)=>cont(dk?head3:head,x,y+(dk?18:36),z)!==-2;
+ const head3=I(m0+48),free=(x,y,z,dk)=>cont(dk?head3:head,x,y+(dk?18*BSP_SCALE:36*BSP_SCALE),z)!==-2;
  const trace=(ax,ay,az,bx,by,bz,dk)=>{if(dk==='p'){const dx=bx-ax,dy=by-ay,dz=bz-az,len=Math.hypot(dx,dy,dz);if(len<1e-5)return pointInsideSolid(ax,ay,az)?{f:0,x:ax,y:ay,z:az,n:null,all:true}:{f:1,x:bx,y:by,z:bz,n:null,all:false};const hit=rtRay(RTO,ax,ay,az,dx/len,dy/len,dz/len,len);if(!hit)return{f:1,x:bx,y:by,z:bz,n:null,all:false};if(hit.bk)return{f:0,x:ax,y:ay,z:az,n:null,all:true};const f=clamp(hit.t/len,0,1),n=[hit.nx,hit.ny,hit.nz];return{f,x:ax+dx*f,y:ay+dy*f,z:az+dz*f,n,all:false};}const hd=dk?head3:head,oy=dk?18*BSP_SCALE:36*BSP_SCALE;ay+=oy;by+=oy;let all=true,hit=null,tf=1,te=null;
   const rec=(num,f1,f2,x1,y1,z1,x2,y2,z2)=>{
    if(num<0){if(num!==-2)all=false;return true;}
