@@ -972,7 +972,7 @@ function walk(dt){
  const from={x:p.x,y:p.y+STEP_UP,z:p.z},toY=p.y-64,ground=T(from,p.x,toY,p.z);
  if(!ground.all&&ground.f<1&&ground.n&&ground.n[1]>.08){
   const delta=ground.y-oy;
-  if(delta<=64.05&&delta>=-64.05){p.y=ground.y+.02;v.y=0;}
+  if(delta>=-.5&&delta<=64.05){p.y=ground.y+.02;v.y=0;}
  }
 }
 function categorize(){const p=P.p,v=P.v;let box=null,probe=world.small?2:3,minNy=world.small?.7:.08;
@@ -995,7 +995,7 @@ function keepIdlePlayerOnGround(){
  // support normal and a close landing height; this never teleports a player across a ledge.
  const p=P.p,q=world.trace(p.x,p.y+52,p.z,p.x,p.y-42,p.z,P.duck);
  const minNy=world.small?.58:.08;if(!q||q.all||q.f>=1||!q.n||q.n[1]<minNy)return;
- const delta=q.y-p.y;if(world.small?(delta>38||delta< -8):(delta>STEP_UP||delta< -36))return;
+ const delta=q.y-p.y;if(delta>(world.small?38:STEP_UP)||delta<-.5)return;
  p.y=q.y+.02;P.v.y=0;P.g=true;
 }
 function step(dt){
@@ -1206,7 +1206,7 @@ const isArmItem=id=>id==='armor'||id==='kevlar';
 function armorSync(){if(!(P.ar>0)){P.ar=0;P.hel=false;}}
 function armorPrice(id){armorSync();const kv=P.ar>=100?0:Math.ceil(600*(100-P.ar)/100),hm=P.hel?0:400;return id==='kevlar'?kv:kv+hm;}
 function armorOwn(id){armorSync();return id==='kevlar'?P.ar>=100:(P.ar>=100&&!!P.hel);}
-function buy(w){const inf=S.map==='train',pr=isArmItem(w.id)?armorPrice(w.id):w.price;if(isArmItem(w.id)&&armorOwn(w.id)){flash(w.name+' already owned');return;}if(inMatch&&!inf&&pr>P.money){flash('Not enough money ($'+pr+')');return;}if(inMatch&&!inf)P.money-=pr;if(w.cat===7){if(isArmItem(w.id)){if(w.id==='armor'){P.ar=100;P.hel=true;flash('Kevlar + Helmet');}else{P.ar=100;flash('Kevlar');}}else{GN[w.id]=Math.min(2,(GN[w.id]||0)+1);flash(w.name+' x'+GN[w.id]);}renderBuy();return;}
+function buy(w){if(!w||!w.id)return;const inf=S.map==='train',pr=isArmItem(w.id)?armorPrice(w.id):w.price,isGrenade=['hegrenade','flashbang','smokegrenade'].includes(w.id);if(isArmItem(w.id)&&armorOwn(w.id)){flash(w.name+' already owned');return;}if(isGrenade&&(GN[w.id]||0)>=2){flash(w.name+' limit reached (2)');renderBuy();return;}if(inMatch&&!inf&&pr>P.money){flash('Not enough money ($'+pr+')');return;}if(inMatch&&!inf)P.money-=pr;if(w.cat===7){if(isArmItem(w.id)){if(w.id==='armor'){P.ar=100;P.hel=true;flash('Kevlar + Helmet');}else{P.ar=100;flash('Kevlar');}}else{GN[w.id]=Math.min(2,Math.max(0,GN[w.id]||0)+1);const gs=S.load.indexOf(w.id);flash(w.name+' x'+GN[w.id]);if(gs>=3&&!P.dead)equip(gs);}renderBuy();return;}
  {const old=S.load[w.slot];if(inMatch&&!P.dead&&old&&W[old]&&W[old].mag){const cp=Math.cos(pitch),d={x:-Math.sin(yaw)*cp,y:0,z:-Math.cos(yaw)*cp},k=netDrop(old,{x:P.p.x+d.x*30,y:P.p.y+P.eye-12,z:P.p.z+d.z*30},{x:d.x*220+P.v.x*.5,y:80,z:d.z*220+P.v.z*.5},AM[old]);k.cool=1.5;}
   if(W[w.id]&&W[w.id].mag)AM[w.id]={m:W[w.id].mag,r:W[w.id].res};}
  S.load[w.slot]=w.id;save();slots[w.slot]=buildWeapon(w.id);equip(w.slot);applyInfo();renderBuy();}
@@ -1628,12 +1628,12 @@ function ragStart2(H,g,from,hs,G,damage,seed){let rs_=(seed|0)||((Math.random()*
  let minY=1e9;for(const k of RAG_PTS)minY=Math.min(minY,pos[k].y);
  const idx={},pts=RAG_PTS.map((k,i)=>{idx[k]=i;const p=pos[k],w=clamp((p.y-minY)/64,0,1),foot=k==='lF'||k==='rF'||k==='lK'||k==='rK',side=k[0]==='l'?-1:1,base=150+rnd()*50;
   let fh,fv,lat=0;
-  if(G==='h'){fh=k==='head'?1.9:.38;fv=k==='head'?250:45+45*w;}
-  else if(G==='s'){fh=.3+Math.max(0,1-Math.abs(w-.45)*2.2);fv=60+40*w;}
-  else if(G==='l'){fh=foot?1.5:.22+.15*w;fv=foot?170:30+25*w;lat=foot?side*70:0;}
-  else if(G==='x'){fh=1.5;fv=230;lat=side*50;}
-  else{fh=.45+.95*w;fv=70+110*w;}
-  const sp=base*fh*RAG_FAR*dmgScale,vy=(fv+rnd()*40)*dmgScale,vx=dx*sp-dz*lat*dmgScale+(rnd()-.5)*30*dmgScale,vz=dz*sp+dx*lat*dmgScale+(rnd()-.5)*30*dmgScale;
+  if(G==='h'){fh=k==='head'?1.9:.38;fv=k==='head'?125:20+18*w;}
+  else if(G==='s'){fh=.3+Math.max(0,1-Math.abs(w-.45)*2.2);fv=18+28*w;}
+  else if(G==='l'){fh=foot?1.5:.22+.15*w;fv=foot?35:10+14*w;lat=foot?side*70:0;}
+  else if(G==='x'){fh=1.5;fv=90;lat=side*50;}
+  else{fh=.45+.95*w;fv=12+30*w;}
+  const sp=base*fh*RAG_FAR*dmgScale,vy=(fv+rnd()*12)*dmgScale,vx=dx*sp-dz*lat*dmgScale+(rnd()-.5)*30*dmgScale,vz=dz*sp+dx*lat*dmgScale+(rnd()-.5)*30*dmgScale;
   return{k,x:p.x,y:p.y,z:p.z,lx:p.x,ly:p.y,lz:p.z,px:p.x-vx/60,py:p.y-vy/60,pz:p.z-vz/60,r:k==='head'?5:3.5};});
  const cons=RAG_CON.map(([a,b])=>({a:idx[a],b:idx[b],d:Math.max(1,pos[a].distanceTo(pos[b]))}));
  const segs=RAG_SEG.map(([a,b,r,t])=>({a:idx[a],b:idx[b],r,t})),
