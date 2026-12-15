@@ -1220,10 +1220,11 @@ function armorSync(){if(!(P.ar>0)){P.ar=0;P.hel=false;}}
 function armorPrice(id){armorSync();const kv=P.ar>=100?0:Math.ceil(600*(100-P.ar)/100),hm=P.hel?0:400;return id==='kevlar'?kv:kv+hm;}
 function armorOwn(id){armorSync();return id==='kevlar'?P.ar>=100:(P.ar>=100&&!!P.hel);}
 function grenadeSlotForPurchase(id){
+ const isNade=x=>x==='hegrenade'||x==='flashbang'||x==='smokegrenade';
  const same=[3,4,5].find(n=>S.load[n]===id);if(same!==undefined)return same;
  const preferred={hegrenade:3,flashbang:4,smokegrenade:5}[id];
- if(preferred!==undefined&&(!S.load[preferred]||!(GN[S.load[preferred]]||0)))return preferred;
- const reusable=[3,4,5].find(n=>!S.load[n]||!(GN[S.load[n]]||0));
+ if(preferred!==undefined&&(!S.load[preferred]||(isNade(S.load[preferred])&&!(GN[S.load[preferred]]||0))))return preferred;
+ const reusable=[3,4,5].find(n=>!S.load[n]||(isNade(S.load[n])&&!(GN[S.load[n]]||0)));
  return reusable===undefined?-1:reusable;
 }
 function buy(w){
