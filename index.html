@@ -943,7 +943,16 @@ function fly(dt){const p=P.p,v=P.v,ov=v.clone(),pl=[];let left=dt;
   else{if(pl.length!==2){v.set(0,0,0);break;}const a=pl[0],c=pl[1],d=new THREE.Vector3(a[1]*c[2]-a[2]*c[1],a[2]*c[0]-a[0]*c[2],a[0]*c[1]-a[1]*c[0]);v.copy(d).multiplyScalar(d.dot(v));}
   if(v.dot(ov)<=0){v.set(0,0,0);break;}}}
 function walk(dt){
- const p=P.p,v=P.v,ox=p.x,oy=p.y,oz=p.z,dx=v.x*dt,dz=v.z*dt;
+ const p=P.p,v=P.v;
+ if(world.small){
+  const q=T(p,p.x+v.x*dt,p.y,p.z+v.z*dt);if(q.f>=1){p.set(q.x,q.y,q.z);return;}
+  const op=p.clone(),ov=v.clone();fly(dt);const pd=p.clone(),vd=v.clone();
+  p.copy(op);v.copy(ov);const u=T(p,p.x,p.y+18,p.z);p.set(u.x,u.y,u.z);fly(dt);
+  const d=T(p,p.x,p.y-18,p.z);if(d.n&&d.n[1]<0.7){p.copy(pd);v.copy(vd);return;}
+  if(!d.all)p.set(d.x,d.y,d.z);
+  const h=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;if(h(p,op)<h(pd,op)){p.copy(pd);v.copy(vd);}return;
+ }
+ const ox=p.x,oy=p.y,oz=p.z,dx=v.x*dt,dz=v.z*dt;
  v.y=0;
  const direct=T(p,ox+dx,oy,oz+dz);
  if(!direct.all&&direct.f>=1){p.set(ox+dx,oy,oz+dz);}
@@ -966,8 +975,8 @@ function walk(dt){
   if(delta<=64.05&&delta>=-64.05){p.y=ground.y+.02;v.y=0;}
  }
 }
-function categorize(){const p=P.p,v=P.v;let box=null;
- if(v.y>180)P.g=false;else{const q=T(p,p.x,p.y-3,p.z);if(q.f>=1||q.all||!q.n||q.n[1]<.08)P.g=false;else{P.g=true;p.set(q.x,q.y,q.z);if(v.y<0)v.y=0;box=q.box;}}
+function categorize(){const p=P.p,v=P.v;let box=null,probe=world.small?2:3,minNy=world.small?.7:.08;
+ if(v.y>180)P.g=false;else{const q=T(p,p.x,p.y-probe,p.z);if(q.f>=1||q.all||!q.n||q.n[1]<minNy)P.g=false;else{P.g=true;p.set(q.x,q.y,q.z);if(v.y<0)v.y=0;box=q.box;}}
  return box;}
 function accel(wd,ws,cap,dt){const v=P.v,add=Math.min(ws,cap)-(v.x*wd.x+v.z*wd.z);if(add<=0)return;const a=Math.min(ACC*ws*dt,add);v.x+=a*wd.x;v.z+=a*wd.z;}
 function respawn(){const s=P.sp;P.p.set(s.x,s.y,s.z);P.v.set(0,0,0);P.g=false;P.duck=false;P.eye=64;}
@@ -985,8 +994,8 @@ function keepIdlePlayerOnGround(){
  // Sweep the player's full hull down through the floor. Accept only an upward-facing
  // support normal and a close landing height; this never teleports a player across a ledge.
  const p=P.p,q=world.trace(p.x,p.y+52,p.z,p.x,p.y-42,p.z,P.duck);
- if(!q||q.all||q.f>=1||!q.n||q.n[1]<.08)return;
- const delta=q.y-p.y;if(delta>18||delta< -36)return;
+ const minNy=world.small?.58:.08;if(!q||q.all||q.f>=1||!q.n||q.n[1]<minNy)return;
+ const delta=q.y-p.y;if(world.small?(delta>38||delta< -8):(delta>18||delta< -36))return;
  p.y=q.y+.02;P.v.y=0;P.g=true;
 }
 function step(dt){
