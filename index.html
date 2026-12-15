@@ -612,7 +612,7 @@ function rtRay(rt,ox,oy,oz,dx,dy,dz,max){let t0=0,t1=max;
  return{t:best,nx:nx_,ny:ny_,nz:nz_,i:bi,bk};}
 function bsp(buf,wads){
  const dv=new DataView(buf),L=true,I=o=>dv.getInt32(o,L),F=o=>dv.getFloat32(o,L),U=o=>dv.getUint16(o,L),H=o=>dv.getInt16(o,L),B=o=>dv.getUint8(o);
- const BSP_SCALE=1.15; // One consistent scale for BSP geometry, clip hulls, spawns and navigation.
+ const BSP_SCALE=1.15; // Enlarge BSP world coordinates; compensate clip hulls so player dimensions stay unchanged.
  if(I(0)!==30)throw new Error('Not a GoldSrc BSP (version 30 required).');
  const lo=n=>I(4+n*8),ll=n=>I(8+n*8);
  const PL=new Float32Array((ll(1)/20|0)*4);
