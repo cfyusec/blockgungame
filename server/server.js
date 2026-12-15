@@ -146,7 +146,7 @@ function acceptSnapshot(room,p,msg) {
       if(along<0||dist>spec[3]||off>Math.max(35,dist*.025))continue;
       const group=raw.g==='h'&&py>ty+th*.58?'h':(py<ty+22?'l':'c');
       const base=Math.max(1,spec[0]*Math.pow(spec[1],dist/500)),mult=group==='h'?4:group==='l'?.75:1;
-      const dmg=base*mult,ratio=group==='l'?1:1.2;
+      const dmg=base*mult*(sameTeam?.75:1),ratio=group==='l'?1:1.2;
       let actual=dmg;
       if(target.ar>0&&group!=='l'){const absorbed=(dmg-dmg*ratio*.5)*.5;if(absorbed>target.ar){actual=dmg-target.ar*2;target.ar=0;}else{target.ar-=absorbed;actual=dmg*ratio*.5;}}
       target.hp=Math.max(0,target.hp-actual);
