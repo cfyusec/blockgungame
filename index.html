@@ -2243,7 +2243,7 @@ function bombGoal(b){
   const st=BM.plan||sites[0],radius=clamp((st.r||260)*.34,70,145);
   return{x:st.x+Math.cos(angle)*radius,y:st.y,z:st.z+Math.sin(angle)*radius};
  }
- if(carrier&&!carrier.dead&&carrier.team==='T')return posOf(carrier);
+ if(carrier&&!carrier.dead&&carrier.team==='T'){const p=posOf(carrier);return{x:p.x+Math.cos(angle)*105,y:p.y,z:p.z+Math.sin(angle)*105};}
  const base=Math.max(0,sites.indexOf(BM.plan)),siteIndex=(base+(rank%sites.length))%sites.length,st=sites[siteIndex];
  if(b.siteR!==BM.round||b.siteIndex!==siteIndex){
   b.siteR=BM.round;b.siteIndex=siteIndex;b.hide=null;
@@ -2347,8 +2347,8 @@ function botTick(b,dt){
  const t=b.tg&&!b.tg.dead&&!b.tg.kicked&&b.tg.team!==b.team?b.tg:null;if(b.tg&&!t){b.tg=null;b.forceRepath=true;b.path=null;}let d=999,dx=0,dz=1;
  if(t){const q=posOf(t);dx=q.x-b.p.x;dz=q.z-b.p.z;d=Math.hypot(dx,dz)||1;if((b.vT=(b.vT||0)-dt)<=0){b.vT=.3;b.vis=d<2400&&losOK(b,t);if(b.vis)b.seen={x:q.x,y:q.y,z:q.z,t:performance.now()};}}else b.vis=false;
  const combat=!!(t&&b.vis);let dvx=0,dvz=0,objectivePlant=false,objectiveDefuse=false;
- if(BM.on&&BM.ph==='live'&&b.team==='T'&&BM.carrier===b&&!BM.planted&&inSite(b.p)){bombAct(b,dt);objectivePlant=true;}
- if(BM.on&&BM.ph==='live'&&b.team==='CT'&&BM.planted&&Math.hypot(b.p.x-BM.bp.x,b.p.z-BM.bp.z)<70&&!combat){bombAct(b,dt);objectiveDefuse=true;}
+ if(BM.on&&BM.ph==='live'&&b.team==='T'&&BM.carrier===b&&!BM.planted){if(inSite(b.p)){bombAct(b,dt);objectivePlant=true;}else b.pl=0;}
+ if(BM.on&&BM.ph==='live'&&b.team==='CT'&&BM.planted){const nearBomb=Math.hypot(b.p.x-BM.bp.x,b.p.z-BM.bp.z)<70;if(nearBomb&&!combat){bombAct(b,dt);objectiveDefuse=true;}else b.df=0;}
  if(combat)botTryGrenade(b,t,d);else botTryObjectiveSmoke(b);
  if(combat){b.goalX=b.p.x+dx;b.goalZ=b.p.z+dz;if((b.sw-=dt)<=0){b.sw=.6+Math.random()*1.2;b.sd=Math.random()<.5?-1:1;b.duck=d>650&&Math.random()<.45;}const f=d>450?1:d<200?-.6:0,sp=190*(b.duck?.4:1);dvx=(dx/d*f-dz/d*b.sd*.7)*sp;dvz=(dz/d*f+dx/d*b.sd*.7)*sp;}
  else{b.duck=!!objectiveDefuse;if(!objectiveDefuse&&!(BM.on&&(objectivePlant||bombAct(b,dt)))){let g=BM.on?bombGoal(b):null;if(!BM.on){const now=performance.now();if(t&&(d<800||(b.seen&&now-b.seen.t<9000)))g=(b.seen&&d>=800)?b.seen:posOf(t);else{const nn=world.nav&&world.nav.nodes;if(nn&&nn.length){if(!b.pg||now>b.pgT||Math.hypot(b.pg.x-b.p.x,b.pg.z-b.p.z)<90){b.pg=nn[(Math.random()*nn.length)|0];b.pgT=now+9000;}g=b.pg;}else if(t)g=posOf(t);}}if(g){b.goalX=g.x;b.goalZ=g.z;const v=botGoto(b,g,dt),L=Math.hypot(v[0],v[1]);if(L>30){dvx=v[0]/L*200;dvz=v[1]/L*200;}}}}
