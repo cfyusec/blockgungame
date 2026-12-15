@@ -700,7 +700,7 @@ function bsp(buf,wads){
   if(!RTO||!RTO.n)return false;
   const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
   let hits=0,backs=0;for(const d of dirs){const h=rtRay(RTO,x,y,z,d[0],d[1],d[2],16384);if(h){hits++;if(h.bk)backs++;}}
-  return hits>=4&&backs===hits;
+  return hits>0&&backs===hits;
  };
  const sphereClosest={x:0,y:0,z:0};
  const closestPointOnBspTri=(px,py,pz,i)=>{
