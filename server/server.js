@@ -214,7 +214,7 @@ function acceptSnapshot(room,p,msg) {
       if(p.role!=='owner')continue;
       const botId=Number(raw.bot),bot=Array.isArray(room.botStates)?room.botStates.find(b=>b.i===botId):null,shooter=room.players.get(String(raw.by||''));
       if(!bot||!shooter)continue;
-      bot.dead=true;bot.hp=0;bot.de=(bot.de||0)+1;shooter.k=(shooter.k||0)+1;rosterChanged=true;
+      bot.dead=true;bot.hp=0;shooter.k=(shooter.k||0)+1;rosterChanged=true;
       accepted.push({t:'bot-kill',server:true,bot:botId,by:shooter.id,bn:bot.n,bt:bot.team,w:weapons[String(raw.w||'').toLowerCase()]?String(raw.w).toLowerCase():'',g:['h','c','s','l'].includes(raw.g)?raw.g:'c',hs:!!raw.hs});
       continue;
     }
