@@ -130,9 +130,10 @@ function acceptSnapshot(room,p,msg) {
       const team=['T','CT','p'].includes(raw.team)?raw.team:'p';
       const state=['IDLE','PATROL','INVESTIGATE','ENGAGE','RETREAT','COVER','PLANT','DEFUSE','ESCORT','HOLD_SITE','WAIT'].includes(String(raw.state||''))?String(raw.state):'PATROL';
       const weapon=String(raw.w||'').toLowerCase();
+      const previous=Array.isArray(room.botStates)?room.botStates.find(b=>b.i===raw.i):null;
       nextBots.push({i:raw.i,n:safeText(raw.n,24),team,x,y,z,yaw,duck:!!raw.duck,dead:!!raw.dead,
         hp:clamp(Number(raw.hp)||0,0,100),ar:clamp(Number(raw.ar)||0,0,100),
-        w:weapons[weapon]?weapon:'',fr:clamp(Number(raw.fr)||0,0,999999),de:clamp(Number(raw.de)||0,0,999999),state});
+        w:weapons[weapon]?weapon:'',fr:Math.max(previous&&previous.fr||0,clamp(Number(raw.fr)||0,0,999999)),de:Math.max(previous&&previous.de||0,clamp(Number(raw.de)||0,0,999999)),state});
       seenBots.add(raw.i);
     }
     room.botStates=nextBots;
@@ -183,6 +184,37 @@ function acceptSnapshot(room,p,msg) {
           if(p.teamKills.length>=3){removePlayer(room,p,'3 team kills within 2 rounds',true);break;}
         }
       }
+      continue;
+    }
+    if(t==='bot-hit'){
+      if(p.role!=='owner'||room.readyGate)continue;
+      const target=room.players.get(String(raw.to||'')),botId=Number(raw.bot),bot=Array.isArray(room.botStates)?room.botStates.find(b=>b.i===botId):null;
+      const w=String(raw.w||'').toLowerCase(),spec=weapons[w],group=['h','c','s','l'].includes(raw.g)?raw.g:'c';
+      const point=raw.p,base=Number(raw.d),ratio=clamp(Number(raw.ar)||1,0.5,2);
+      if(!target||target.dead||!bot||!spec||!Number.isFinite(base)||base<=0||base>spec[0]*1.05||!Array.isArray(point)||point.length!==3||!point.every(v=>Number.isFinite(+v)))continue;
+      const hitNow=Date.now();if(room.cfg.mode==='bomb'&&room.warmupUntil>0&&hitNow<room.warmupUntil)continue;
+      const sameTeam=(room.cfg.mode==='tdm'||room.cfg.mode==='bomb')&&bot.team===target.team;
+      if(sameTeam&&!(room.cfg.mode==='bomb'&&room.cfg.ff&&(!room.warmupUntil||hitNow>=room.warmupUntil)))continue;
+      const px=+point[0],py=+point[1],pz=+point[2],th=target.duck?54:88;
+      if(Math.hypot(px-target.x,pz-target.z)>48||py<target.y-12||py>target.y+th+12)continue;
+      let dmg=base*(group==='h'?4:group==='l'?.75:group==='s'?1.25:1)*(sameTeam?.75:1);
+      if(target.ar>0&&group!=='l'){const absorbed=(dmg-dmg*ratio*.5)*.5;if(absorbed>target.ar){dmg-=target.ar*2;target.ar=0;}else{target.ar-=absorbed;dmg=dmg*ratio*.5;}}
+      target.hp=Math.max(0,target.hp-dmg);
+      accepted.push({t:'h',server:true,bot:true,bi:botId,bn:bot.n,bt:bot.team,f:p.id,to:target.id,d:Math.round(base*(sameTeam?.75:1)),ar:ratio,g:group,w,p:[px,py,pz],n:Array.isArray(raw.n)?raw.n.slice(0,3):[0,1,0],m:'bullet'});
+      if(target.hp<=0){
+        target.dead=true;target.hp=0;target.de++;target.deathAt=hitNow;target.deathPos=[target.x,target.y,target.z];rosterChanged=true;
+        bot.fr=(bot.fr||0)+1;
+        const seed=crypto.randomInt(1,2147483646);
+        accepted.push({t:'d',server:true,bot:true,id:target.id,by:'bot:'+botId,bn:bot.n,bt:bot.team,w,h:group==='h',g:group,dmg:Math.round(base),rs:seed,kp:[bot.x,bot.y,bot.z],vp:[target.x,target.y,target.z],vy:bot.yaw});
+      }
+      continue;
+    }
+    if(t==='bot-kill'){
+      if(p.role!=='owner')continue;
+      const botId=Number(raw.bot),bot=Array.isArray(room.botStates)?room.botStates.find(b=>b.i===botId):null,shooter=room.players.get(String(raw.by||''));
+      if(!bot||!shooter)continue;
+      bot.dead=true;bot.hp=0;bot.de=(bot.de||0)+1;shooter.k=(shooter.k||0)+1;rosterChanged=true;
+      accepted.push({t:'bot-kill',server:true,bot:botId,by:shooter.id,bn:bot.n,bt:bot.team,w:weapons[String(raw.w||'').toLowerCase()]?String(raw.w).toLowerCase():'',g:['h','c','s','l'].includes(raw.g)?raw.g:'c',hs:!!raw.hs});
       continue;
     }
     if(t==='d'||t==='teamkill-kick'||t==='teamkill-penalty')continue;
