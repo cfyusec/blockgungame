@@ -133,7 +133,7 @@ function acceptSnapshot(room,p,msg) {
       const previous=Array.isArray(room.botStates)?room.botStates.find(b=>b.i===raw.i):null;
       nextBots.push({i:raw.i,n:safeText(raw.n,24),team,x,y,z,yaw,duck:!!raw.duck,dead:!!raw.dead,
         hp:clamp(Number(raw.hp)||0,0,100),ar:clamp(Number(raw.ar)||0,0,100),
-        w:weapons[weapon]?weapon:'',fr:Math.max(previous&&previous.fr||0,clamp(Number(raw.fr)||0,0,999999)),de:Math.max(previous&&previous.de||0,clamp(Number(raw.de)||0,0,999999)),state});
+        w:weapons[weapon]?weapon:'',ragSeed:Number.isInteger(raw.ragSeed)?raw.ragSeed:previous&&previous.ragSeed||0,fr:Math.max(previous&&previous.fr||0,clamp(Number(raw.fr)||0,0,999999)),de:Math.max(previous&&previous.de||0,clamp(Number(raw.de)||0,0,999999)),state});
       seenBots.add(raw.i);
     }
     room.botStates=nextBots;
@@ -256,6 +256,7 @@ function acceptSnapshot(room,p,msg) {
     ...(p.role==='owner'&&Array.isArray(room.botStates)?{bots:room.botStates}:{})};
   broadcast(room,{type:'snapshot',payload:statePayload},p.ws);
   if(acknowledgeBombWarmupReset){p.x=p.y=p.z=null;p.lastState=0;send(p.ws,{type:'bomb-warmup-reset-ok'});}
+  if(p.role==='owner'&&accepted.some(ev=>(ev.t==='h'&&ev.bot)||(ev.t==='d'&&ev.bot)||ev.t==='bot-kill'))send(p.ws,{type:'bot-stats',bots:room.botStates||[]});
   const attackerEvents=accepted.filter(ev=>ev.t==='d'||ev.t==='teamkill-penalty');
   if(attackerEvents.length)send(p.ws,{type:'snapshot',payload:{a:statePayload.a,e:attackerEvents}});
   if(rosterChanged){room.lastRosterAt=now;sendRoster(room);}else if(!room.lastRosterAt||now-room.lastRosterAt>1000){room.lastRosterAt=now;sendRoster(room);}
