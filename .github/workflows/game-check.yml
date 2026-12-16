@@ -1,0 +1,59 @@
+name: Game inline JavaScript checks
+on:
+  push:
+    branches:
+      - hybrid-multiplayer-websocket
+    paths:
+      - 'index.html'
+      - '.github/workflows/game-check.yml'
+jobs:
+  inline-js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Syntax-check inline game scripts
+        shell: bash
+        run: |
+          python - <<'PY'
+          import pathlib, re, subprocess, sys
+          html = pathlib.Path("index.html").read_text(encoding="utf-8")
+          blocks = re.findall(r"<script\\b[^>]*>([\\s\\S]*?)</script\\s*>", html, re.I)
+          if not blocks:
+              raise SystemExit("No script tags found")
+          checked = 0
+          for i, block in enumerate(blocks):
+              if not block.strip():
+                  continue
+              path = pathlib.Path(f"/tmp/game-inline-{i}.js")
+              path.write_text(block, encoding="utf-8")
+              result = subprocess.run(["node", "--check", str(path)], text=True, capture_output=True)
+              if result.returncode:
+                  print(result.stdout)
+                  print(result.stderr, file=sys.stderr)
+                  raise SystemExit(f"Inline script {i} failed syntax check")
+              checked += 1
+          print(f"Syntax checked {checked} inline JavaScript block(s).")
+          PY
+      - name: Check critical game invariants
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          checks = {
+              "single buy handler": html.count("function buy(w)") == 1,
+              "single ragdoll tick": html.count("function ragTick(dt)") == 1,
+              "round-safe bot brain": "function ensureBotRoundBrain(b)" in html,
+              "ragdoll LOD": "function ragDetailWanted(R)" in html,
+              "grenade slot equipped on purchase": "equip(grenadeSlot)" in html,
+              "grenade throw rollback": "inventory restored" in html,
+              "BSP texture UVs scale with source": "u:ss[i]/mt.w,v:tt[i]/mt.h" in html,
+          }
+          failed = [name for name, ok in checks.items() if not ok]
+          for name, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + ": " + name)
+          if failed:
+              raise SystemExit("Failed checks: " + ", ".join(failed))
+          PY
