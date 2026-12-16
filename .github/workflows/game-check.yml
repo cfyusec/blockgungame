@@ -20,7 +20,7 @@ jobs:
           python - <<'PY'
           import pathlib, re, subprocess, sys
           html = pathlib.Path("index.html").read_text(encoding="utf-8")
-          blocks = re.findall(r"<script\\b[^>]*>([\\s\\S]*?)</script\\s*>", html, re.I)
+          blocks = re.findall(r"<script\b[^>]*>([\s\S]*?)</script\s*>", html, re.I)
           if not blocks:
               raise SystemExit("No script tags found")
           checked = 0
