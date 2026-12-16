@@ -2528,7 +2528,9 @@ function botTick(b,dt){
  if(BM.on&&BM.ph!=='live'&&BM.ph!=='warmup'){animHuman(b.H,0,dt,false);syncBot(b,dt);return;}
  ensureBotRoundBrain(b);
  updNP(b);b.blind=Math.max(0,b.blind-dt);
- const now=performance.now(),sense=botPerceive(b,dt,now),t=sense.target;
+ const now=performance.now();
+ if(Number.isFinite(b.clip)&&b.clip<=0&&!(b.reloadUntil>now)){const rw=W[b.w];b.reloadUntil=now+Math.max(.9,(rw&&rw.rt)||2.4);b.clip=(rw&&rw.mag)||30;b.burstRemain=0;b.burstPauseUntil=b.reloadUntil;}
+ const sense=botPerceive(b,dt,now),t=sense.target;
  if(b.tg!==t){b.tg=t;b.forceRepath=true;b.path=null;}
  let d=999,dx=0,dz=1;
  if(t){const q=posOf(t);dx=q.x-b.p.x;dz=q.z-b.p.z;d=Math.hypot(dx,dz)||1;b.vis=true;b.seen={x:q.x,y:q.y,z:q.z,t:now};b.aimTrack=Math.min(1,(b.aimTrack||0)+dt*BOT_AI_TUNE.aimBuildPerSec);}
@@ -2545,7 +2547,7 @@ function botTick(b,dt){
   if(!b.aiCover||now>(b.aiCoverUntil||0)||Math.hypot(b.aiCover.x-b.p.x,b.aiCover.z-b.p.z)<80){b.aiCover=pickHide(b,g,180,BOT_AI_TUNE.coverRadius,true)||g;b.aiCoverUntil=now+2200;}
   g=b.aiCover;
  }else if(!BM.on){
-  if((b.aiState===BOT_STATE.RETREAT||b.aiState===BOT_STATE.COVER)&&!sense.target){if(!b.aiCover||now>(b.aiCoverUntil||0)||Math.hypot(b.aiCover.x-b.p.x,b.aiCover.z-b.p.z)<80){const away=sense.memory||sense.heard||{x:b.p.x+Math.cos(b.yaw)*250,y:b.p.y,z:b.p.z+Math.sin(b.yaw)*250};b.aiCover=pickHide(b,away,180,BOT_AI_TUNE.coverRadius,false)||botPickPatrolNode(b);b.aiCoverUntil=now+2200;}g=b.aiCover;}
+  if(b.aiState===BOT_STATE.RETREAT||b.aiState===BOT_STATE.COVER){if(!b.aiCover||now>(b.aiCoverUntil||0)||Math.hypot(b.aiCover.x-b.p.x,b.aiCover.z-b.p.z)<80){const away=sense.memory||sense.heard||{x:b.p.x+Math.cos(b.yaw)*250,y:b.p.y,z:b.p.z+Math.sin(b.yaw)*250};b.aiCover=pickHide(b,away,180,BOT_AI_TUNE.coverRadius,false)||botPickPatrolNode(b);b.aiCoverUntil=now+2200;}g=b.aiCover;}
   else if(sense.heard||sense.memory)g=sense.heard||sense.memory;
   else{const nn=world.nav&&world.nav.nodes;if(nn&&nn.length){if(!b.pg||now>b.pgT||Math.hypot(b.pg.x-b.p.x,b.pg.z-b.p.z)<90){b.pg=botPickPatrolNode(b);b.pgT=now+5200+Math.random()*2600;}g=b.pg;}else if(t)g=posOf(t);}
  }
