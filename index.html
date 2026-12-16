@@ -2520,6 +2520,10 @@ function botWeaponProfile(id,w){
  if(['mp5navy','p90','tmp','mac10','ump45','m249'].includes(id))return{burst:4,pause:BOT_AI_TUNE.burstPauseMin,min:Math.max(.065,w.r),spread:24};
  return{burst:3,pause:BOT_AI_TUNE.burstPauseMax,min:Math.max(.08,w.r),spread:15};
 }
+function botSetWeapon(b,id){
+ if(!W[id]||b.w===id)return;
+ b.w=id;setGun(b.H,id);b.burstRemain=0;b.cd=Math.max(b.cd||0,.12);
+}
 function botTick(b,dt){
  if(b.kicked||b.remoteControlled)return;
  if(b.dead){if(b.H.gs)b.H.gs.visible=false;b.dt+=dt;const u=Math.min(1,b.dt/.6),e=1-(1-u)*(1-u);b.m.rotation.x=e*1.5;b.p.y=b.gy+6*e;if(!b.H.rag){b.H.lA.rotation.x=1.05+e*1.1;b.H.rA.rotation.x=1.4+e*.6;b.H.lL.rotation.x=0;b.H.rL.rotation.x=.3*e;}syncBot(b,1);if((!BM.on||b.warmupDead)&&(b.rt-=dt)<=0){b.warmupDead=false;botSpawn(b);}return;}
@@ -2535,23 +2539,26 @@ function botTick(b,dt){
  let d=999,dx=0,dz=1;
  if(t){const q=posOf(t);dx=q.x-b.p.x;dz=q.z-b.p.z;d=Math.hypot(dx,dz)||1;b.vis=true;b.seen={x:q.x,y:q.y,z:q.z,t:now};b.aimTrack=Math.min(1,(b.aimTrack||0)+dt*BOT_AI_TUNE.aimBuildPerSec);}
  else{b.vis=false;b.aimTrack=Math.max(0,(b.aimTrack||0)-dt*.45);}
+ if(t){if(b.w==='knife'&&W[b.aiSavedWeapon]){b.w=b.aiSavedWeapon;b.aiSavedWeapon=null;setGun(b.H,b.w);}}else if(b.w!=='knife'&&b.w!=='c4'&&W.knife){b.aiSavedWeapon=b.w;botSetWeapon(b,'knife');}
  const lowHealth=b.hp<=BOT_AI_TUNE.retreatHp||b.reloadUntil>now;
  const combat=!!(t&&b.vis&&!lowHealth&&(!BM.on||BM.ph==='live'||BM.ph==='warmup'));let dvx=0,dvz=0,objectivePlant=false,objectiveDefuse=false;
  if(BM.on&&BM.ph==='live'&&b.team==='T'&&BM.carrier===b&&!BM.planted){if(inSite(b.p)){bombAct(b,dt);objectivePlant=true;}else b.pl=0;}
  if(BM.on&&BM.ph==='live'&&b.team==='CT'&&BM.planted){const nearBomb=Math.hypot(b.p.x-BM.bp.x,b.p.z-BM.bp.z)<70;if(nearBomb&&!combat){bombAct(b,dt);objectiveDefuse=true;}else b.df=0;}
  botChooseState(b,sense,objectivePlant,objectiveDefuse,now);
  if(combat)botTryGrenade(b,t,d);else botTryObjectiveSmoke(b);
- if(combat){b.goalX=b.p.x+dx;b.goalZ=b.p.z+dz;if((b.sw-=dt)<=0){b.sw=.6+Math.random()*1.2;b.sd=Math.random()<.5?-1:1;b.duck=d>650&&Math.random()<.45;}const f=d>450?1:d<200?-.6:0,sp=190*(b.duck?.4:1);dvx=(dx/d*f-dz/d*b.sd*.7)*sp;dvz=(dz/d*f+dx/d*b.sd*.7)*sp;}
+ if(combat){b.goalX=b.p.x+dx;b.goalZ=b.p.z+dz;if((b.sw-=dt)<=0){b.sw=.6+Math.random()*1.2;b.sd=Math.random()<.5?-1:1;b.duck=d>650&&Math.random()<.45;}const f=d>450?1:d<200?-.6:0,sp=190*(b.duck?.4:1)*(b.w==='knife'?1.15:1);dvx=(dx/d*f-dz/d*b.sd*.7)*sp;dvz=(dz/d*f+dx/d*b.sd*.7)*sp;}
  else{b.duck=!!objectiveDefuse;if(!objectiveDefuse&&!(BM.on&&(objectivePlant||bombAct(b,dt)))){let g=BM.on?bombGoal(b):null;
  if(BM.on&&(b.aiState===BOT_STATE.RETREAT||b.aiState===BOT_STATE.COVER)&&g){
   if(!b.aiCover||now>(b.aiCoverUntil||0)||Math.hypot(b.aiCover.x-b.p.x,b.aiCover.z-b.p.z)<80){b.aiCover=pickHide(b,g,180,BOT_AI_TUNE.coverRadius,true)||g;b.aiCoverUntil=now+2200;}
   g=b.aiCover;
+ }else if(BM.on&&!(objectivePlant||objectiveDefuse)&&!((b.team==='T'&&BM.carrier===b&&!BM.planted)||(b.team==='CT'&&BM.planted))&&(sense.heard||sense.memory)){
+  g=sense.heard||sense.memory;
  }else if(!BM.on){
   if(b.aiState===BOT_STATE.RETREAT||b.aiState===BOT_STATE.COVER){if(!b.aiCover||now>(b.aiCoverUntil||0)||Math.hypot(b.aiCover.x-b.p.x,b.aiCover.z-b.p.z)<80){const away=sense.memory||sense.heard||{x:b.p.x+Math.cos(b.yaw)*250,y:b.p.y,z:b.p.z+Math.sin(b.yaw)*250};b.aiCover=pickHide(b,away,180,BOT_AI_TUNE.coverRadius,false)||botPickPatrolNode(b);b.aiCoverUntil=now+2200;}g=b.aiCover;}
   else if(sense.heard||sense.memory)g=sense.heard||sense.memory;
   else{const nn=world.nav&&world.nav.nodes;if(nn&&nn.length){if(!b.pg||now>b.pgT||Math.hypot(b.pg.x-b.p.x,b.pg.z-b.p.z)<90){b.pg=botPickPatrolNode(b);b.pgT=now+5200+Math.random()*2600;}g=b.pg;}else if(t)g=posOf(t);}
  }
- if(g){b.goalX=g.x;b.goalZ=g.z;const v=botGoto(b,g,dt),L=Math.hypot(v[0],v[1]);if(L>30){dvx=v[0]/L*200;dvz=v[1]/L*200;}}
+ if(g){b.goalX=g.x;b.goalZ=g.z;const v=botGoto(b,g,dt),L=Math.hypot(v[0],v[1]);if(L>30){dvx=v[0]/L*200*(b.w==='knife'?1.15:1);dvz=v[1]/L*200*(b.w==='knife'?1.15:1);}}
 }}
  for(const o of bots)if(o!==b&&!o.dead&&!o.passive){const ax=b.p.x-o.p.x,az=b.p.z-o.p.z,L=Math.hypot(ax,az);if(L>0&&L<48&&Math.abs(b.p.y-o.p.y)<40){dvx+=ax/L*90;dvz+=az/L*90;}}
  if(b.detourUntil>performance.now()){dvx=b.detourVX*178;dvz=b.detourVZ*178;}else if(b.detourUntil){b.detourUntil=0;b.forceRepath=true;}
