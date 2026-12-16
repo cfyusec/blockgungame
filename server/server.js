@@ -192,9 +192,10 @@ function acceptSnapshot(room,p,msg) {
       const w=String(raw.w||'').toLowerCase(),spec=weapons[w],group=['h','c','s','l'].includes(raw.g)?raw.g:'c';
       const point=raw.p,base=Number(raw.d),ratio=clamp(Number(raw.ar)||1,0.5,2);
       if(!target||target.dead||!bot||!spec||!Number.isFinite(base)||base<=0||base>spec[0]*1.05||!Array.isArray(point)||point.length!==3||!point.every(v=>Number.isFinite(+v)))continue;
-      const hitNow=Date.now();if(room.cfg.mode==='bomb'&&room.warmupUntil>0&&hitNow<room.warmupUntil)continue;
+      const hitNow=Date.now();
       const sameTeam=(room.cfg.mode==='tdm'||room.cfg.mode==='bomb')&&bot.team===target.team;
-      if(sameTeam&&!(room.cfg.mode==='bomb'&&room.cfg.ff&&(!room.warmupUntil||hitNow>=room.warmupUntil)))continue;
+      // Warm-up friendly fire may deal damage when enabled, but team-kill penalties are only counted in live rounds.
+      if(sameTeam&&!(room.cfg.mode==='bomb'&&room.cfg.ff))continue;
       const px=+point[0],py=+point[1],pz=+point[2],th=target.duck?54:88;
       if(Math.hypot(px-target.x,pz-target.z)>48||py<target.y-12||py>target.y+th+12)continue;
       let dmg=base*(group==='h'?4:group==='l'?.75:group==='s'?1.25:1)*(sameTeam?.75:1);
