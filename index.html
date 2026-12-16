@@ -2107,7 +2107,7 @@ function astar(nav,s,g,team){
   const a=N[i];
   for(const j of a.a){
    if(W.cl[j]===st)continue;
-   const m=N[j],c=W.gs[i]+Math.hypot(m.x-a.x,m.z-a.z)+Math.abs(m.y-a.y)*.5+(dg?dg[j]*.4:0);
+   const m=N[j],c=W.gs[i]+Math.hypot(m.x-a.x,m.z-a.z)+Math.abs(m.y-a.y)*.5+(dg?dg[j]*(BOT_AI_TUNE.dangerCost||.4):0);
    if(W.op[j]!==st||c<W.gs[j]){W.op[j]=st;W.gs[j]=c;W.from[j]=i;push(j,c+hh(j));}
   }
  }
@@ -2203,7 +2203,7 @@ function syncBot(b,dt){if(b.sy===undefined||Math.abs(b.p.y-b.sy)>40)b.sy=b.p.y;e
 function slide(b,mx,mz){const p=b.p,t=world.trace(p.x,p.y,p.z,p.x+mx,p.y,p.z+mz);if(t.all)return;if(t.f>=1){p.x=t.x;p.z=t.z;return;}
  const stepH=STEP_UP||18,u=world.trace(p.x,p.y+stepH,p.z,p.x+mx,p.y+stepH,p.z+mz);if(!u.all&&u.f>=1){p.x=u.x;p.y+=stepH;p.z=u.z;return;}
  p.x=t.x;p.z=t.z;const r=1-t.f,a=world.trace(p.x,p.y,p.z,p.x+mx*r,p.y,p.z);if(!a.all)p.x=a.x;const c=world.trace(p.x,p.y,p.z,p.x,p.y,p.z+mz*r);if(!c.all)p.z=c.z;}
-function climb(b){const nav=world.nav,Q=b.path;if(!nav||!Q||b.pi>=Q.length)return;const n=nav.nodes[Q[b.pi]];if(n.y-b.p.y>4&&Math.hypot(n.x-b.p.x,n.z-b.p.z)<70){const up=Math.min(STEP_UP||18,n.y-b.p.y);const nx=b.p.x+(n.x-b.p.x)*.4,nz=b.p.z+(n.z-b.p.z)*.4;const tc=world.trace(b.p.x,b.p.y+up,b.p.z,nx,b.p.y+up,nz);if(!tc.all&&tc.f>=1&&world.free(nx,b.p.y+up,nz,false)){b.p.x=nx;b.p.z=nz;b.p.y+=up;}}}
+function climb(b){const nav=world.nav,Q=b.path;if(!nav||!Q||b.pi>=Q.length)return;const n=nav.nodes[Q[b.pi]],stepH=STEP_UP||18,dy=n.y-b.p.y;if(dy>4&&dy<=stepH&&Math.hypot(n.x-b.p.x,n.z-b.p.z)<70){const nx=b.p.x+(n.x-b.p.x)*.4,nz=b.p.z+(n.z-b.p.z)*.4;const tc=world.trace(b.p.x,b.p.y+dy,b.p.z,nx,b.p.y+dy,nz);if(!tc.all&&tc.f>=1&&world.free(nx,b.p.y+dy,nz,false)){b.p.x=nx;b.p.z=nz;b.p.y+=dy;}}}
 /* ---------- Bomb mode ---------- */
 const BM={on:false,ph:'off',t:0,round:0,tw:0,cw:0,planted:false,bp:null,bt:0,pl:0,df:0,carrier:null,drop:null,warmupUntil:0,roundStartMoney:800,warmupResetDone:false,warmupResetPending:false,warmupResetAck:false,netWarmupState:null},BOMBA={n:'The bomb',fr:0,team:'T'};let WINS=8,bombMesh=null;
 /* ===== C4 model placement — edit these ===========================================
@@ -2555,7 +2555,7 @@ function botTick(b,dt){
  if(b.detourUntil>performance.now()){dvx=b.detourVX*178;dvz=b.detourVZ*178;}else if(b.detourUntil){b.detourUntil=0;b.forceRepath=true;}
  const bx0=b.p.x,bz0=b.p.z;const k=Math.min(1,dt*6);b.vx+=(dvx-b.vx)*k;b.vz+=(dvz-b.vz)*k;slide(b,b.vx*dt,b.vz*dt);climb(b);
  const intended=Math.hypot(dvx,dvz)*dt,moved=Math.hypot(b.p.x-bx0,b.p.z-bz0);if(intended>1.5&&moved<Math.max(.45,intended*.16))b.stuckT=(b.stuckT||0)+dt;else b.stuckT=Math.max(0,(b.stuckT||0)-dt*2);if(b.stuckT>.48){b.stuckT=0;const aimX=(b.goalX===undefined?dvx:b.goalX-b.p.x),aimZ=(b.goalZ===undefined?dvz:b.goalZ-b.p.z),det=botDetourDirection(b,aimX,aimZ);if(det){b.detourVX=det.x;b.detourVZ=det.z;b.detourUntil=performance.now()+820;}b.path=null;b.forceRepath=true;b.pg=null;b.pt=0;b.vx=b.vz=0;}
- const slopeHit=world.trace(b.p.x,b.p.y+22,b.p.z,b.p.x,b.p.y-36,b.p.z);if(!slopeHit.all&&slopeHit.f<1&&slopeHit.n&&slopeHit.n[1]>.48&&Math.abs(slopeHit.y-b.p.y)<34){b.p.y+=(slopeHit.y-b.p.y)*Math.min(1,dt*20);b.vy=0;}else{b.vy-=GRAV*dt;const u=world.trace(b.p.x,b.p.y,b.p.z,b.p.x,b.p.y+b.vy*dt,b.p.z);if(!u.all)b.p.y=u.y;if(u.f<1)b.vy=0;}if(b.p.y<world.killY)botSpawn(b);
+ const slopeHit=world.trace(b.p.x,b.p.y+22,b.p.z,b.p.x,b.p.y-36,b.p.z);if(!slopeHit.all&&slopeHit.f<1&&slopeHit.n&&slopeHit.n[1]>.08&&slopeHit.y-b.p.y>=-.5&&slopeHit.y-b.p.y<=(STEP_UP||18)+2){b.p.y+=(slopeHit.y-b.p.y)*Math.min(1,dt*20);b.vy=0;}else{b.vy-=GRAV*dt;const u=world.trace(b.p.x,b.p.y,b.p.z,b.p.x,b.p.y+b.vy*dt,b.p.z);if(!u.all)b.p.y=u.y;if(u.f<1)b.vy=0;}if(b.p.y<world.killY)botSpawn(b);
  if(world.free(b.p.x,b.p.y,b.p.z,false)){b.okx=b.p.x;b.oky=b.p.y;b.okz=b.p.z;}else if(b.okx!==undefined){b.p.x=b.okx;b.p.y=b.oky;b.p.z=b.okz;b.vx=b.vz=b.vy=0;b.path=null;b.pg=null;}
  b.sk=(b.sk||0)+dt;if(b.sk>1){b.sk=0;if(Math.hypot(b.p.x-(b.lx||0),b.p.z-(b.lz||0))<12&&(dvx||dvz)){b.path=null;b.sd*=-1;b.pg=null;}b.lx=b.p.x;b.lz=b.p.z;}
  const sp2=Math.hypot(b.vx,b.vz);let ty=b.yaw;if(combat)ty=Math.atan2(-dx,-dz);else if(sp2>25)ty=Math.atan2(-b.vx,-b.vz);else if(sense.heard)ty=Math.atan2(-(sense.heard.x-b.p.x),-(sense.heard.z-b.p.z));const df=botAngleDelta(b.yaw,ty),turnMax=BOT_AI_TUNE.turnDegPerSec*DG*dt;b.yaw+=clamp(df,-turnMax,turnMax);b.m.rotation.y=b.yaw;
