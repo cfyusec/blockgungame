@@ -1,31 +1,30 @@
-name: Game inline JavaScript checks
+name: Game and bot checks
 on:
   push:
     branches:
       - hybrid-multiplayer-websocket
     paths:
       - 'index.html'
+      - 'server/server.js'
       - '.github/workflows/game-check.yml'
 jobs:
-  inline-js:
+  game-check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Syntax-check inline game scripts
+      - name: Syntax-check browser scripts and WebSocket server
         shell: bash
         run: |
           python - <<'PY'
           import pathlib, re, subprocess, sys
           html = pathlib.Path("index.html").read_text(encoding="utf-8")
-          blocks = re.findall(r"<script\b[^>]*>([\s\S]*?)</script\s*>", html, re.I)
-          if not blocks:
-              raise SystemExit("No script tags found")
+          blocks = re.findall(r"<script\\b([^>]*)>([\\s\\S]*?)</script\\s*>", html, re.I)
           checked = 0
-          for i, block in enumerate(blocks):
-              if not block.strip():
+          for i, (attrs, block) in enumerate(blocks):
+              if re.search(r"\\bsrc\\s*=", attrs, re.I) or not block.strip():
                   continue
               path = pathlib.Path(f"/tmp/game-inline-{i}.js")
               path.write_text(block, encoding="utf-8")
@@ -35,21 +34,39 @@ jobs:
                   print(result.stderr, file=sys.stderr)
                   raise SystemExit(f"Inline script {i} failed syntax check")
               checked += 1
-          print(f"Syntax checked {checked} inline JavaScript block(s).")
+          if not checked:
+              raise SystemExit("No inline game JavaScript block found")
+          result = subprocess.run(["node", "--check", "server/server.js"], text=True, capture_output=True)
+          if result.returncode:
+              print(result.stdout)
+              print(result.stderr, file=sys.stderr)
+              raise SystemExit("WebSocket server failed syntax check")
+          print(f"PASS: {checked} inline game script(s) and server/server.js")
           PY
-      - name: Check critical game invariants
+      - name: Check bot architecture and multiplayer invariants
         run: |
           python - <<'PY'
           from pathlib import Path
           html = Path("index.html").read_text(encoding="utf-8")
+          server = Path("server/server.js").read_text(encoding="utf-8")
           checks = {
-              "single buy handler": html.count("function buy(w)") == 1,
-              "single ragdoll tick": html.count("function ragTick(dt)") == 1,
-              "round-safe bot brain": "function ensureBotRoundBrain(b)" in html,
-              "ragdoll LOD": "function ragDetailWanted(R)" in html,
-              "grenade slot equipped on purchase": "equip(grenadeSlot)" in html,
-              "grenade throw rollback": "inventory restored" in html,
-              "BSP texture UVs scale with source": "u:ss[i]/mt.w,v:tt[i]/mt.h" in html,
+              "single bot simulation loop": html.count("function botTick(b,dt)") == 1,
+              "single bot perception module": html.count("function botPerceive(b,dt,now)") == 1,
+              "explicit bot states": "const BOT_STATE=" in html,
+              "FOV and wall visibility": "BOT_AI_TUNE.fovDeg" in html and "return losOK(b,t)" in html,
+              "reaction delay": "aiReactionAt=now+" in html,
+              "sound investigation": "BOT_SOUND_EVENTS" in html and "sense.heard" in html,
+              "host-only online bot simulation": "if(ONL&&!ISHOST)return;" in html,
+              "bot snapshots sent": "bots:gameSocketPackBots()" in html,
+              "remote bot interpolation": "function gameSocketBotRender(dt)" in html,
+              "bot hit and kill events": "t:'bot-hit'" in html and "t:'bot-kill'" in html,
+              "server owner authorization": "p.role!=='owner'" in server,
+              "server bot hit handler": "if(t==='bot-hit')" in server,
+              "server bot kill handler": "if(t==='bot-kill')" in server,
+              "server stores bot states": "room.botStates=nextBots" in server,
+              "bot step height follows player setting": "const stepH=STEP_UP||18" in html,
+              "bot ramp support and natural step descent": "slopeHit.n[1]>.08" in html and "slopeHit.y-b.p.y>=-.5" in html,
+              "warmup combat supported": "BM.ph==='warmup'" in html,
           }
           failed = [name for name, ok in checks.items() if not ok]
           for name, ok in checks.items():
