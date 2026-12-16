@@ -2498,12 +2498,12 @@ function botPerceive(b,dt,now){
  return{target,heard:heard?b.aiInvestigate:null,memory,visible:!!target};
 }
 function botChooseState(b,sense,objectivePlant,objectiveDefuse,now){
- if(sense.target){b.aiState=BOT_STATE.ENGAGE;return;}
- if(objectiveDefuse){b.aiState=BOT_STATE.DEFUSE;return;}
- if(objectivePlant){b.aiState=BOT_STATE.PLANT;return;}
  const low=b.hp<=BOT_AI_TUNE.retreatHp||b.reloadUntil>now||Number.isFinite(b.clip)&&b.clip<=0;
  const mustObjective=BM.on&&BM.ph==='live'&&((b.team==='T'&&BM.carrier===b&&!BM.planted)||(b.team==='CT'&&BM.planted));
+ if(objectiveDefuse){b.aiState=BOT_STATE.DEFUSE;return;}
+ if(objectivePlant){b.aiState=BOT_STATE.PLANT;return;}
  if(low&&!mustObjective){b.aiState=b.aiCover?BOT_STATE.COVER:BOT_STATE.RETREAT;return;}
+ if(sense.target){b.aiState=BOT_STATE.ENGAGE;return;}
  if(sense.heard||sense.memory){b.aiState=BOT_STATE.INVESTIGATE;return;}
  if(BM.on&&BM.ph==='live'){
   if(BM.planted&&b.team==='T')b.aiState=BOT_STATE.HOLD_SITE;
