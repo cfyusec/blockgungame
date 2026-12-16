@@ -119,6 +119,25 @@ function acceptSnapshot(room,p,msg) {
   p.lastState=now;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.pitch=clamp(pitch,-1.6,1.6);p.duck=!!a[6];
   const active=String(a[8]||'');if(p.weapons.includes(active)||active==='')p.active=active;
   const accepted=[];let rosterChanged=acceptedWarmupRespawn||acceptedBombWarmupReset;
+  // Only the room owner may publish authoritative bot snapshots. Other clients cannot
+  // inject, replace, or steer bots by sending a "bots" field in their own snapshots.
+  if(p.role==='owner'&&Array.isArray(msg.bots)){
+    const seenBots=new Set(),nextBots=[];
+    for(const raw of msg.bots.slice(0,16)){
+      if(!raw||!Number.isInteger(raw.i)||raw.i<0||raw.i>=room.cfg.bots||seenBots.has(raw.i))continue;
+      const x=Number(raw.x),y=Number(raw.y),z=Number(raw.z),yaw=Number(raw.yaw);
+      if(![x,y,z,yaw].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>2e6)continue;
+      const team=['T','CT','p'].includes(raw.team)?raw.team:'p';
+      const state=['IDLE','PATROL','INVESTIGATE','ENGAGE','RETREAT','COVER','PLANT','DEFUSE','ESCORT','HOLD_SITE','WAIT'].includes(String(raw.state||''))?String(raw.state):'PATROL';
+      const weapon=String(raw.w||'').toLowerCase();
+      nextBots.push({i:raw.i,n:safeText(raw.n,24),team,x,y,z,yaw,duck:!!raw.duck,dead:!!raw.dead,
+        hp:clamp(Number(raw.hp)||0,0,100),ar:clamp(Number(raw.ar)||0,0,100),
+        w:weapons[weapon]?weapon:'',fr:clamp(Number(raw.fr)||0,0,999999),de:clamp(Number(raw.de)||0,0,999999),state});
+      seenBots.add(raw.i);
+    }
+    room.botStates=nextBots;
+    room.botStateAt=now;
+  }
   if(acceptedWarmupRespawn)accepted.push({t:'r',server:true,id:p.id,f:p.id});
   if(acceptedBombWarmupReset)accepted.push({t:'bomb-warmup-reset',server:true,id:p.id,f:p.id});
   for(const raw of events){
@@ -200,7 +219,8 @@ function acceptSnapshot(room,p,msg) {
     }
     if(t==='rl'||t==='in'){accepted.push({...raw,f:p.id});}
   }
-  const statePayload={a:[p.id,x,y,z,p.yaw,p.pitch,p.duck?1:0,p.dead?1:0,p.active||a[8]||'',a[9],a[10]],e:accepted};
+  const statePayload={a:[p.id,x,y,z,p.yaw,p.pitch,p.duck?1:0,p.dead?1:0,p.active||a[8]||'',a[9],a[10]],e:accepted,
+    ...(p.role==='owner'&&Array.isArray(room.botStates)?{bots:room.botStates}:{})};
   broadcast(room,{type:'snapshot',payload:statePayload},p.ws);
   if(acknowledgeBombWarmupReset){p.x=p.y=p.z=null;p.lastState=0;send(p.ws,{type:'bomb-warmup-reset-ok'});}
   const attackerEvents=accepted.filter(ev=>ev.t==='d'||ev.t==='teamkill-penalty');
