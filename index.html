@@ -1866,10 +1866,53 @@ function blastPushWorld(origin,radius,force,source){
 function ragRayHit(o,d,max){let best=null;const a0={x:o.x,y:o.y,z:o.z},a1={x:o.x+d.x*max,y:o.y+d.y*max,z:o.z+d.z*max};
  for(const H of RAGS){const R=H.rag;if(!R||!R.segs)continue;const nk=R.pts[R.idx.neck];if(Math.hypot(nk.x-o.x,nk.y-o.y,nk.z-o.z)>max+100)continue;for(const sg of R.segs){const rr=sg.r+2,d2=ragSegDist(a0,a1,R.pts[sg.a],R.pts[sg.b]);if(d2>rr*rr)continue;const t=Math.max(0,_sc.s*max-Math.sqrt(Math.max(0,rr*rr-d2)));if(t<=max&&(!best||t<best.t))best={H,t,point:{x:o.x+d.x*t,y:o.y+d.y*t,z:o.z+d.z*t},seg:sg,u:_sc.t};}}
  return best;}
-/* Players and bots walking into a body push it (the faster they move, the harder). */
+/* Stable one-way corpse contact: living actors can gently nudge a ragdoll,
+   but the corpse never pushes the player or injects a separate impulse per joint. */
 let ragActorCache=[],ragActorCacheAt=0;
-function ragTouchActors(H,now){const R=H.rag;if(!R||now<(R.touchNext||0))return;R.touchNext=now+100;if(now>=ragActorCacheAt){ragActorCacheAt=now+100;ragActorCache.length=0;if(!P.dead)ragActorCache.push({p:P.p,r:19,h:P.duck?36:72,vx:P.v.x,vz:P.v.z});for(const b of bots)if(!b.dead)ragActorCache.push({p:b.p,r:19,h:b.duck?36:72,vx:b.vx||0,vz:b.vz||0});for(const r of RPLIST())if(!r.dead&&r.has)ragActorCache.push({p:r.p,r:19,h:r.duck?36:72,vx:0,vz:0});}
- const ne=R.pts[R.idx.neck];for(const a of ragActorCache){const c=a.p,dx0=ne.x-c.x,dz0=ne.z-c.z;if(dx0*dx0+dz0*dz0>28900)continue;for(const p of R.pts){const dx=p.x-c.x,dz=p.z-c.z;if(dx*dx+dz*dz>2304)continue;const qy=clamp(p.y,c.y+8,c.y+a.h-8),dy=p.y-qy,L=Math.hypot(dx,dz),dist=Math.hypot(L,dy),min=a.r+(p.r||4)+3;if(dist<min&&dist>.001){const nx=L>.001?dx/L:1,nz=L>.001?dz/L:0,ny=clamp(dy/dist*.25,-.1,.1),depth=min-dist,approach=(a.vx||0)*nx+(a.vz||0)*nz;if(R.rest&&approach<20)continue;const sp=Math.min(300,depth*14+Math.max(0,approach)*.6),k=sp/60;p.px-=nx*k;p.py-=ny*k;p.pz-=nz*k;ragWake(R);}}}}
+function ragTouchActors(H,now){
+ const R=H.rag;if(!R||!R.segs||now<(R.touchNext||0))return;
+ R.touchNext=now+50;
+ if(now>=ragActorCacheAt){
+  ragActorCacheAt=now+50;ragActorCache.length=0;
+  if(!P.dead)ragActorCache.push({p:P.p,r:19,h:P.duck?36:72,vx:P.v.x,vz:P.v.z});
+  for(const b of bots)if(!b.dead&&!b.kicked)ragActorCache.push({p:b.p,r:19,h:b.duck?36:72,vx:b.vx||0,vz:b.vz||0});
+  for(const r of RPLIST())if(!r.dead&&r.has)ragActorCache.push({p:r.p,r:19,h:r.duck?36:72,vx:r._ragVx||0,vz:r._ragVz||0});
+ }
+ for(const actor of ragActorCache){
+  const c=actor.p;if(!c)continue;
+  const neck=R.pts[R.idx.neck];
+  if(!neck||Math.hypot(neck.x-c.x,neck.z-c.z)>190)continue;
+  const bottom={x:c.x,y:c.y+8,z:c.z},top={x:c.x,y:c.y+Math.max(16,actor.h-8),z:c.z};
+  let best=null;
+  for(const seg of R.segs){
+   const a=R.pts[seg.a],b=R.pts[seg.b];if(!a||!b)continue;
+   const d2=ragSegDist(bottom,top,a,b),dist=Math.sqrt(Math.max(0,d2)),min=(actor.r||19)+(seg.r||4)+1.5;
+   if(dist>=min)continue;
+   if(!best||dist<best.dist)best={a,b,t:_sc.t,dx:_sc.x2-_sc.x1,dy:_sc.y2-_sc.y1,dz:_sc.z2-_sc.z1,dist,min};
+  }
+  if(!best)continue;
+  const depth=best.min-best.dist;
+  let nx=best.dx,nz=best.dz,L=Math.hypot(nx,nz);
+  const speed=Math.hypot(actor.vx||0,actor.vz||0);
+  if(L<.001){
+   if(speed>1){nx=(actor.vx||0)/speed;nz=(actor.vz||0)/speed;}
+   else{const dx=(best.a.x+best.b.x)*.5-c.x,dz=(best.a.z+best.b.z)*.5-c.z,L2=Math.hypot(dx,dz)||1;nx=dx/L2;nz=dz/L2;}
+  }else{nx/=L;nz/=L;}
+  const approach=Math.max(0,(actor.vx||0)*nx+(actor.vz||0)*nz);
+  if(R.rest&&approach<10)continue;
+  // One bounded impulse per actor/corpse contact, shared by the closest segment endpoints.
+  const dv=clamp(depth*1.5+Math.max(0,approach-5)*.22,0,48);
+  if(dv<2)continue;
+  const t=clamp(best.t,0,1),weights=[1-t,t],parts=[best.a,best.b];
+  for(let i=0;i<2;i++){
+   const p=parts[i],w=weights[i];if(w<=0)continue;
+   p.px-=nx*(dv/60)*w;p.pz-=nz*(dv/60)*w;
+   const ny=clamp(best.dy/Math.max(1,best.dist),-.12,.12);
+   p.py-=ny*(dv/60)*w;
+  }
+  ragWake(R);
+ }
+}
 
 const RAG_LOD_FORWARD=new THREE.Vector3();
 function ragDetailWanted(R){
