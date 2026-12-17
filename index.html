@@ -1965,7 +1965,7 @@ function ragTick(dt){
   try{
    if(!ragDetailWanted(R)){
     if(!R.lodFrozen){R.lodFrozen=true;R.acc=0;ragApply(H);}
-    continue;
+    gameSocketRagTick(H,R,now);continue;
    }
    if(R.lodFrozen){
     R.lodFrozen=false;R.acc=0;
@@ -1973,7 +1973,7 @@ function ragTick(dt){
    }
    ragTouchActors(H,now);if(R.netDriven&&GAME_WS_READY&&H.netOwner!==ME&&now-(R.netLastAt||0)<500){ragApply(H);continue;}if(R.rest){gameSocketRagTick(H,R,now);continue;}R.acc+=Math.min(dt,.05);let n=0;
    while(R.acc>=1/60&&n++<4){R.acc-=1/60;ragStep(R,1/60);}
-   if(R.rest)ragSleep(H);ragApply(H);
+   if(R.rest)ragSleep(H);ragApply(H);gameSocketRagTick(H,R,now);
   }catch(e){console.error('[ragdoll tick]',e);try{unragdoll(H);}catch(_){}H.rag=null;}
  }
 }
