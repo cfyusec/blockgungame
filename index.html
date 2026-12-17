@@ -1219,8 +1219,9 @@ let buyOpen=false,bcat=null,bsel=null,wasPlaying=false;
 function inBuyZone(){if(!inMatch||S.map==='train')return true;const L=(P.team==='T'||P.team==='CT')?spawnsFor(P.team):(world.spawns||[]);if(!L.length)return true;return L.some(s=>Math.hypot(s.x-P.p.x,s.z-P.p.z)<450&&Math.abs(s.y-P.p.y)<200);}
 function openBuy(){
  if(!inBuyZone()){flash('You are not in a buy zone',1800);return;}
- wasPlaying=playing;playing=false;buyOpen=true;mh=false;mh2=false;bcat=null;bsel=null;
- for(const k in K)K[k]=false;unlockMouse();$('menu').style.display='none';$('buy').style.display='flex';renderBuy();
+ wasPlaying=playing;buyOpen=true;playing=false;mh=false;mh2=false;bcat=null;bsel=null;
+ for(const k in K)K[k]=false;unlockMouse();try{if(document.pointerLockElement===cv)document.exitPointerLock();}catch(_){}locked=false;
+ $('menu').style.display='none';$('buy').style.display='flex';renderBuy();
 }
 function closeBuy(){
  buyOpen=false;$('buy').style.display='none';
@@ -1315,7 +1316,7 @@ function applyStyleLive(){const f=flt(),seen=new Set(),fix=o=>{if(!o)return;o.tr
 $('style').onchange=e=>{S.style=e.target.value;save();applyUI();applyStyleLive();};
 /* ---------- Input ---------- */
 function lockMouse(){
- if(!playing||buyOpen||TEAM_WAITING||matchEnding||scoreIsOpen())return false;
+ if(!playing||buyOpen||TEAM_WAITING||matchEnding||scoreIsOpen()||document.getElementById('teamsel')?.style.display==='flex'||document.getElementById('buy')?.style.display==='flex')return false;
  if(document.pointerLockElement===cv){locked=true;return true;}
  const rq=o=>{try{const r=o?cv.requestPointerLock(o):cv.requestPointerLock();if(r&&r.catch)r.catch(()=>{if(o)rq();});}catch(e){}};
  rq({unadjustedMovement:true});return true;
@@ -1346,7 +1347,7 @@ function pause(){setZoom(0);playing=false;mh=false;mh2=false;locked=false;if(typ
 $('go').onclick=play;
 document.addEventListener('pointerlockchange',()=>{
  locked=document.pointerLockElement===cv;
- if(locked&&(!playing||buyOpen||TEAM_WAITING||matchEnding||scoreIsOpen())){try{document.exitPointerLock();}catch(_){}locked=false;}
+ if(locked&&(!playing||buyOpen||TEAM_WAITING||matchEnding||scoreIsOpen()||document.getElementById('teamsel')?.style.display==='flex'||document.getElementById('buy')?.style.display==='flex')){try{document.exitPointerLock();}catch(_){}locked=false;}
  if(!locked){mh=false;mh2=false;semiLock=false;}
 });
 document.addEventListener('keydown',e=>{
@@ -1436,7 +1437,7 @@ function flashTinnitus(level,duration){
   flashToneA.frequency.setTargetAtTime(3900+vol*850,now,.04);flashToneB.frequency.setTargetAtTime(5750+vol*950,now,.04);
   flashToneGain.gain.cancelScheduledValues(now);flashToneGain.gain.setTargetAtTime(.18*vol,now,.035);
   flashNoiseGain.gain.cancelScheduledValues(now);flashNoiseGain.gain.setTargetAtTime(.075*vol,now,.04);
-  if(masterGain)masterGain.gain.setTargetAtTime(clamp(S.volume??1,0,1)*.045,now,.025);
+  if(masterGain)masterGain.gain.setTargetAtTime(clamp(S.volume??1,0,1)*.012,now,.025);
   clearTimeout(flashToneTimer);clearTimeout(flashDuckTimer);
   flashToneTimer=setTimeout(()=>{if(!AC)return;const t=AC.currentTime;flashToneGain.gain.setTargetAtTime(0,t,.45);flashNoiseGain.gain.setTargetAtTime(0,t,.5);},hold*1000);
   flashDuckTimer=setTimeout(()=>{if(AC&&masterGain)masterGain.gain.setTargetAtTime(clamp(S.volume??1,0,1),AC.currentTime,.65);},hold*1000+450);
@@ -2042,8 +2043,8 @@ function explode(g){const p=g.p;playSnd(g.id,'explode');
   const teamMode=ONL?isNetTeamMode():['tdm','bomb'].includes(S.gm.mode),enemyFlash=!teamMode||P.team!==g.team;
   if(!P.dead&&enemyFlash&&L<1650&&wallT(o,{x:dx/L,y:dy/L,z:dz/L},L)>=L-6){
    const f=(-Math.sin(yaw)*Math.cos(pitch)*dx+Math.sin(pitch)*dy-Math.cos(yaw)*Math.cos(pitch)*dz)/L;
-   const distance=clamp(1-L/1650,0,1),facing=clamp((f+.35)/1.1,0,1),duration=(1.15+facing*4.6)*distance+.55;
-   blindT=Math.max(blindT,duration);flashTinnitus(clamp(distance*(.2+facing*.8),.08,1),duration);
+   const distance=clamp(1-L/1750,0,1),facing=clamp((f+.25)/1.05,0,1),duration=((1.55+facing*5.2)*distance+.85)*1.22;
+   blindT=Math.max(blindT,duration);flashTinnitus(clamp(distance*(.3+facing*.7),.12,1),duration);
   }
   for(const b of bots)if(!b.dead&&(!teamMode||b.team!==g.team)){
    const bx=b.p.x-p.x,by=b.p.y+55-(p.y+10),bz=b.p.z-p.z,bl=Math.hypot(bx,by,bz)||1;
@@ -2053,7 +2054,7 @@ function explode(g){const p=g.p;playSnd(g.id,'explode');
 function nadeTick(dt){for(let i=NADES.length-1;i>=0;i--){const g=NADES[i];g.t-=dt;g.m.position.copy(g.p);g.m.quaternion.copy(g.m.quaternion);if(g.t<=0){explode(g);scene.remove(g.m);NADES.splice(i,1);}}
  for(let i=SMK.length-1;i>=0;i--){const s=SMK[i];s.t-=dt;s.a=(s.a||0)+dt;s.g.scale.setScalar(.25+.75*Math.min(1,s.a/1.2));s.g.children.forEach((m,j)=>{m.position.y=m.userData.y+Math.sin(performance.now()/900+j)*3;if(s.t<4)m.material.opacity=Math.max(0,s.t/4)*.85;});if(s.t<=0){scene.remove(s.g);SMK.splice(i,1);}}
  for(let i=FX.length-1;i>=0;i--){const q=FX[i];q.t-=dt;const u=1-Math.max(0,q.t)/q.T;q.m.scale.setScalar(Math.max(.1,q.r*u));q.m.material.opacity=Math.max(0,1-u)*.8;if(q.t<=0){scene.remove(q.m);FX.splice(i,1);}}
- if(blindT>0)blindT=Math.max(0,blindT-dt);$('flashov').style.opacity=Math.min(1,Math.max(0,blindT)/1.65);const inside=SMK.some(s=>Math.hypot(P.p.x-s.p.x,P.p.z-s.p.z)<155&&Math.abs(P.p.y-s.p.y)<135);$('smokeov').style.opacity=inside?'1':'0';}
+ if(blindT>0)blindT=Math.max(0,blindT-dt);$('flashov').style.opacity=Math.min(1,Math.max(0,blindT)/2.15);const inside=SMK.some(s=>Math.hypot(P.p.x-s.p.x,P.p.z-s.p.z)<155&&Math.abs(P.p.y-s.p.y)<135);$('smokeov').style.opacity=inside?'1':'0';}
 function smoked(a,b){for(const s of SMK){const x=b.x-a.x,y=b.y-a.y,z=b.z-a.z,L2=x*x+y*y+z*z||1;let u=((s.p.x-a.x)*x+(s.p.y+40-a.y)*y+(s.p.z-a.z)*z)/L2;u=Math.max(0,Math.min(1,u));const cx=a.x+x*u-s.p.x,cy=a.y+y*u-s.p.y-40,cz=a.z+z*u-s.p.z;if(cx*cx+cy*cy+cz*cz<32400)return true;}return false;}
 function losOK(b,t){const q=posOf(t),o={x:b.p.x,y:b.p.y+64,z:b.p.z},ty=q.y+(t===P?P.eye*.7:45),x=q.x-o.x,y=ty-o.y,z=q.z-o.z,L=Math.hypot(x,y,z)||1;if(smoked(o,{x:q.x,y:ty,z:q.z}))return false;return wallT(o,{x:x/L,y:y/L,z:z/L},L)>=L-2;}
 function kill(a,v,id,hs,grp,damage){if(ONL&&GAME_WS_ROLE==='owner'&&v&&bots.includes(v)&&a===P){killFeed(playerName(),v.n||'Bot',WBY[id]?WBY[id].name:(id||''),hs,P.team,v.team);evSend({t:'bot-kill',bot:v.netId,by:ME,bn:v.n,bt:v.team,w:id,g:grp,hs:!!hs});}const teamKill=!!(!ONL&&BM.on&&S.gm.mode==='bomb'&&friendlyFireEnabled()&&a&&v&&a!==v&&(a===P||bots.includes(a))&&a.team&&a.team===v.team);if(teamKill)registerOfflineTeamkill(a,v);if(!ONL&&typeof killFeed==='function')killFeed(a===P?profileName():(a&&a.n)||'World',v===P?profileName():(v&&v.n)||'Player',WBY[id]?WBY[id].name:(id||''),hs,a&&a.team||P.team,v&&v.team||P.team);if(v&&v.H&&world&&world.nav){const q=posOf(v);navLearn(q.x,q.y,q.z,v.team,70);}if(v===P){const held0=S.load[cs]||'ak47';if(BM.on&&BM.carrier===P&&!BM.planted)bombThrow();if(BM.on)[0,1].forEach(sl=>{const g=S.load[sl];if(g&&W[g]&&W[g].mag){dropPickup(g,{x:P.p.x,y:P.p.y+30,z:P.p.z},{x:(Math.random()-.5)*160,y:140,z:(Math.random()-.5)*160},AM[g]);S.load[sl]=null;slots[sl]=null;}});P.dead=true;P.warmupDead=!!(BM.on&&(BM.ph==='warmup'||BM.ph==='waiting'));P.rt=3;P.de++;mh=false;setZoom(0);rescopeAt=0;third=true;P.dt=0;P.dyaw=yaw;setGun(PH,held0);playerRag(a&&a.p,hs,grp,damage);flash((a===P?'You':a.n)+' killed you ['+WBY[id].name+']',2800);}
@@ -2742,7 +2743,7 @@ let ASSETP=Promise.resolve();
 let TEAM_WAITING=false,GAME_MATCH_READY_RESOLVE=null;function chooseTeam(def,teamMode){
  return new Promise(res=>{
   const e=$('teamsel'),tm=teamMode===undefined?(S.gm.mode==='tdm'||S.gm.mode==='bomb'):!!teamMode;
-  TEAM_WAITING=true;playing=false;unlockMouse();for(const k in K)K[k]=false;TC.fx=TC.fy=0;
+  TEAM_WAITING=true;playing=false;unlockMouse();try{if(document.pointerLockElement===cv)document.exitPointerLock();}catch(_){}locked=false;for(const k in K)K[k]=false;TC.fx=TC.fy=0;
   const a=$('tst'),c=$('tsc'),auto=$('tsa'),join=$('tsj'),hint=$('teamwaittxt');
   hint.textContent='WAITING ROOM · SPECTATING PLAYERS';a.style.display=tm?'':'none';c.style.display=tm?'':'none';auto.style.display=tm?'':'none';join.style.display=tm?'none':'';
   e.style.display='flex';SPEC.on=true;SPEC.tg=null;specCycle(1);
@@ -2750,7 +2751,7 @@ let TEAM_WAITING=false,GAME_MATCH_READY_RESOLVE=null;function chooseTeam(def,tea
   a.onclick=()=>done('T');c.onclick=()=>done('CT');auto.onclick=()=>done(def||(Math.random()<.5?'T':'CT'));join.onclick=()=>done('p');
  });
 }
-function showReadyWaiting(){TEAM_WAITING=true;playing=false;unlockMouse();for(const k in K)K[k]=false;mh=false;mh2=false;TC.fx=TC.fy=0;playing=false;try{if(document.pointerLockElement)document.exitPointerLock();}catch(_){}locked=false;const e=$('teamsel');$('teamwaittxt').textContent='WAITING FOR OTHER PLAYERS · SPECTATING';$('tst').style.display='none';$('tsc').style.display='none';$('tsa').style.display='none';$('tsj').style.display='none';e.style.display='flex';SPEC.on=true;SPEC.tg=null;specCycle(1);}function waitForServerMatchReady(){return new Promise(resolve=>{GAME_MATCH_READY_RESOLVE=resolve;});}function finishReadyWaiting(){TEAM_WAITING=false;$('teamsel').style.display='none';specOff();}
+function showReadyWaiting(){TEAM_WAITING=true;playing=false;unlockMouse();try{if(document.pointerLockElement===cv)document.exitPointerLock();}catch(_){}locked=false;for(const k in K)K[k]=false;mh=false;mh2=false;TC.fx=TC.fy=0;playing=false;try{if(document.pointerLockElement)document.exitPointerLock();}catch(_){}locked=false;const e=$('teamsel');$('teamwaittxt').textContent='WAITING FOR OTHER PLAYERS · SPECTATING';$('tst').style.display='none';$('tsc').style.display='none';$('tsa').style.display='none';$('tsj').style.display='none';e.style.display='flex';SPEC.on=true;SPEC.tg=null;specCycle(1);}function waitForServerMatchReady(){return new Promise(resolve=>{GAME_MATCH_READY_RESOLVE=resolve;});}function finishReadyWaiting(){TEAM_WAITING=false;$('teamsel').style.display='none';specOff();}
 function loadUI(t,f){$('loading').style.display='flex';$('ltxt').textContent=t;$('lfill').style.width=Math.round(f*100)+'%';}
 function loadDone(){$('loading').style.display='none';}
 
