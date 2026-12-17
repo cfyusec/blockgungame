@@ -140,6 +140,14 @@ function createBotRuntime(weaponSpecs) {
     }
     room.botStateAt=0;room.botLastTick=now;room.botLastBroadcast=0;room.botSounds=[];room.botRound=room.round||1;
   }
+  function resetRound(room,now=Date.now()) {
+    if(!room.botMap||!Array.isArray(room.botStates))return;
+    for(const b of room.botStates){const fr=b.fr||0,de=b.de||0;spawnBot(room,b,now);b.fr=fr;b.de=de;}
+    room.botSounds=[];room.botRound=room.round||1;room.botLastTick=now;
+  }
+  function snapshot(room) {
+    return (room.botStates||[]).map(b=>({i:b.i,n:b.n,team:b.team,x:+b.x.toFixed(1),y:+b.y.toFixed(1),z:+b.z.toFixed(1),yaw:+b.yaw.toFixed(3),pitch:+b.pitch.toFixed(3),duck:!!b.duck,dead:!!b.dead,hp:b.hp,ar:b.ar,w:b.weapon,fr:b.fr||0,de:b.de||0,state:b.state,ragSeed:b.ragSeed||0}));
+  }
   function noteSound(room,point,team,kind,now=Date.now()) {
     if(!room.botMap||!point||![point.x,point.y,point.z].every(Number.isFinite))return;
     const nav=room.botMap,id=nearestNode(nav,point);if(id>=0){const t=team==='CT'?'T':'CT';nav.danger[t][id]=Math.min(100,nav.danger[t][id]+(kind==='gunfire'?30:12));}
@@ -242,6 +250,6 @@ function createBotRuntime(weaponSpecs) {
     const dx=n.x-b.x,dz=n.z-b.z,d=Math.hypot(dx,dz)||1,speed=185*dt,k=Math.min(1,speed/d);b.x+=dx*k;b.z+=dz*k;b.y+=(n.y-b.y)*Math.min(1,dt*6);
     const wanted=Math.atan2(-dx,-dz),step=220*Math.PI/180*dt;b.yaw=normAngle(b.yaw+clamp(normAngle(wanted-b.yaw),-step,step));
   }
-  return{buildMap,resetRoom,tick,noteSound,playerShot,blocked};
+  return{buildMap,resetRoom,resetRound,snapshot,tick,noteSound,playerShot,blocked};
 }
 module.exports={createBotRuntime,nearestNode,findPath,rayAabb,rayTri,rayCylinder};
