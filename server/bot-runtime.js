@@ -2,6 +2,13 @@
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const TAU = Math.PI * 2;
+const BOT_DIFFICULTY = [
+  {skill:.34,reaction:[620,900],headshot:.015,accuracy:.19,track:.18,spread:.105,aimNoise:20,turn:135,crouch:.08},
+  {skill:.50,reaction:[430,650],headshot:.04,accuracy:.29,track:.22,spread:.082,aimNoise:15,turn:165,crouch:.13},
+  {skill:.66,reaction:[300,480],headshot:.10,accuracy:.39,track:.27,spread:.064,aimNoise:10,turn:195,crouch:.18},
+  {skill:.80,reaction:[210,360],headshot:.18,accuracy:.49,track:.31,spread:.050,aimNoise:7,turn:220,crouch:.23}
+];
+const difficultyOf = room => clamp(Math.round(Number.isFinite(+room?.cfg?.diff)?+room.cfg.diff:1),0,3);
 const normAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
 const dist2 = (a,b) => (a.x-b.x)**2 + (a.z-b.z)**2;
 
@@ -127,15 +134,15 @@ function createBotRuntime(weaponSpecs) {
     let p=list.length?list[(Math.random()*list.length)|0]:null;
     if(!p){let best=0;for(let i=1;i<map.nodes.length;i++)if(Math.random()<.02)best=i;const n=map.nodes[best];p=n;}
     b.x=p.x;b.y=p.y;b.z=p.z;b.yaw=Number(p.yaw)||0;b.pitch=0;b.hp=100;b.ar=100;b.dead=false;b.deadAt=0;b.weapon=b.baseWeapon;
-    b.clip=(specs[b.weapon]&&specs[b.weapon][0])?30:30;b.blindUntil=0;b.reloadAt=0;b.nextFire=now+300+Math.random()*500;b.reactionAt=0;b.target=null;b.lastSeen=null;b.investigate=null;b.aimTrack=0;b.path=null;b.pathAt=0;b.pathGoal=-1;b.state='PATROL';b.strafeAt=now+500;b.strafe=1;b.fr=b.fr||0;b.de=b.de||0;b.ragSeed=0;
+    b.clip=(specs[b.weapon]&&specs[b.weapon][4])||30;b.blindUntil=0;b.reloadAt=0;b.nextFire=now+300+Math.random()*500;b.reactionAt=0;b.target=null;b.aimHead=false;b.aimNoise=0;b.lastSeen=null;b.investigate=null;b.aimTrack=0;b.path=null;b.pathAt=0;b.pathGoal=-1;b.jumping=false;b.jumpVy=0;b.jumpTargetX=0;b.jumpTargetY=0;b.jumpTargetZ=0;b.jumpAt=0;b.duck=false;b.duckUntil=0;b.nextDuck=now+900;b.state='PATROL';b.strafeAt=now+500;b.strafe=1;b.fr=b.fr||0;b.de=b.de||0;b.ragSeed=0;
   }
   function resetRoom(room,now=Date.now()) {
     if(!room.botMap)return;
     const count=room.cfg.bots,tdm=['tdm','bomb'].includes(room.cfg.mode),Tcount=tdm?Math.ceil(count/2):0;
     room.botStates=[];
     for(let i=0;i<count;i++){
-      const team=tdm?(i<Tcount?'T':'CT'):'p',weapon=room.cfg.mode==='sniper'?'awp':room.cfg.mode==='pistol'?'deagle':room.cfg.mode==='knife'?'knife':(team==='T'?'ak47':'m4a1');
-      const b={i,n:(tdm?team+' Bot ':'Bot ')+(i+1),team,x:0,y:0,z:0,yaw:0,pitch:0,duck:false,dead:false,hp:100,ar:100,weapon,baseWeapon:weapon,fr:0,de:0,state:'PATROL',path:null,target:null,skill:.62+(i%4)*.07};
+      const team=tdm?(i<Tcount?'T':'CT'):'p',weapon=room.cfg.mode==='sniper'?'awp':room.cfg.mode==='pistol'?'deagle':room.cfg.mode==='knife'?'knife':(team==='T'?'ak47':'m4a1'),profile=BOT_DIFFICULTY[difficultyOf(room)];
+      const b={i,n:(tdm?team+' Bot ':'Bot ')+(i+1),team,x:0,y:0,z:0,yaw:0,pitch:0,duck:false,dead:false,hp:100,ar:100,weapon,baseWeapon:weapon,fr:0,de:0,state:'PATROL',path:null,target:null,skill:clamp(profile.skill+((i%5)-2)*.018,.2,.9),turnSpeed:profile.turn};
       room.botStates.push(b);spawnBot(room,b,now);
     }
     room.botStateAt=0;room.botLastTick=now;room.botLastBroadcast=0;room.botSounds=[];room.botRound=room.round||1;
@@ -216,37 +223,56 @@ function createBotRuntime(weaponSpecs) {
       bot.blindUntil=Math.max(bot.blindUntil||0,now+(1-len/1450)*4300+500);
     }
   }
+  function stepBotJump(map,b,dt,now) {
+    if(!b.jumping)return;
+    b.jumpVy-=720*dt;b.y+=b.jumpVy*dt;
+    const dx=b.jumpTargetX-b.x,dz=b.jumpTargetZ-b.z,near=Math.hypot(dx,dz)<=Math.max(54,map.C*1.15);
+    if(b.jumpVy<=0&&b.y<=b.jumpTargetY&&near){b.y=b.jumpTargetY;b.jumping=false;b.jumpVy=0;b.duckUntil=now+220;}
+    else if(now-(b.jumpAt||now)>1150){
+      const floor=nearestNode(map,{x:b.x,y:b.jumpTargetY,z:b.z});
+      if(floor>=0&&Math.hypot(map.nodes[floor].x-b.x,map.nodes[floor].z-b.z)<=map.C*1.5)b.y=map.nodes[floor].y;
+      b.jumping=false;b.jumpVy=0;b.duckUntil=now+180;
+    }
+    b.duck=!!b.jumping||now<(b.duckUntil||0);
+  }
   function tick(room,dt,now) {
     if(!room.botMap||!room.botStates||!room.botStates.length)return [];
-    const map=room.botMap,players=[...room.players.values()].filter(p=>!p.dead&&p.x!==null&&p.ws&&p.ws.readyState===1);
+    const map=room.botMap,players=[...room.players.values()].filter(p=>!p.dead&&p.x!==null&&p.ws&&p.ws.readyState===1),profile=BOT_DIFFICULTY[difficultyOf(room)];
     if(now-(map.dangerAt||0)>3000){map.dangerAt=now;for(const a of Object.values(map.danger))for(let i=0;i<a.length;i++)a[i]*=.91;}
     const events=[];
     for(const b of room.botStates){
       if(b.dead){if(room.cfg.mode!=='bomb'&&now-b.deadAt>3200)spawnBot(room,b,now);continue;}
+      stepBotJump(map,b,dt,now);if(!b.jumping&&now>=(b.duckUntil||0))b.duck=false;
       let target=null,targetD=Infinity;
       if(now>=(b.blindUntil||0))for(const p of players){if(p.team===b.team&&['tdm','bomb'].includes(room.cfg.mode))continue;const dx=p.x-b.x,dz=p.z-b.z,d=Math.hypot(dx,dz);if(d<targetD&&d<2450&&canSee(map,b,p)){target=p;targetD=d;}}
       const sounds=(room.botSounds||[]).filter(q=>q.team!==b.team&&now-q.at<6200);
       if(target){
-        if(b.target!==target.id)b.reactionAt=now+180+Math.random()*270;
-        b.target=target.id;b.lastSeen={x:target.x,y:target.y,z:target.z,at:now};b.aimTrack=clamp(b.aimTrack+dt*1.2,0,1);
+        if(b.target!==target.id){
+          b.reactionAt=now+profile.reaction[0]+Math.random()*(profile.reaction[1]-profile.reaction[0]);
+          b.aimHead=Math.random()<profile.headshot*(.72+.28*b.skill);
+          b.aimNoise=(Math.random()-.5)*profile.aimNoise;
+        }
+        b.target=target.id;b.lastSeen={x:target.x,y:target.y,z:target.z,at:now};b.aimTrack=clamp(b.aimTrack+dt*(.65+b.skill*.95),0,1);
       }else{b.target=null;b.aimTrack=Math.max(0,b.aimTrack-dt*.45);}
       let goal=null;
       if(target&&now>=b.reactionAt&&targetD<1100){
         b.state='ENGAGE';const dx=target.x-b.x,dz=target.z-b.z;
-        const desired=Math.atan2(-dx,-dz),step=220*Math.PI/180*dt;b.yaw=normAngle(b.yaw+clamp(normAngle(desired-b.yaw),-step,step));
-        const vy=(target.y+(target.duck?38:52))-(b.y+64),pitch=Math.atan2(vy,Math.max(1,targetD));b.pitch=clamp(b.pitch+clamp(normAngle(pitch-b.pitch),-step*.8,step*.8),-.95,.95);
+        const desired=Math.atan2(-dx,-dz),step=profile.turn*Math.PI/180*dt;b.yaw=normAngle(b.yaw+clamp(normAngle(desired-b.yaw),-step,step));
+        const aimHeight=target.duck?(b.aimHead?45:25):(b.aimHead?66:39),aimY=target.y+aimHeight+(b.aimNoise||0),vy=aimY-(b.y+58),pitch=Math.atan2(vy,Math.max(1,targetD));b.pitch=clamp(b.pitch+clamp(normAngle(pitch-b.pitch),-step*.8,step*.8),-.95,.95);
         b.strafeAt=b.strafeAt||now;if(now>b.strafeAt){b.strafeAt=now+600+Math.random()*600;b.strafe=Math.random()<.5?-1:1;}
         const ideal=400,forward=targetD>ideal?1:targetD<190?-.45:0,side=b.strafe*.55;
         if(targetD>280){const vx=dx/targetD*forward-dz/targetD*side,vz=dz/targetD*forward+dx/targetD*side;moveOnNav(map,b,vx*180*dt,vz*180*dt,dt);}
         const spec=specs[b.weapon]||specs.ak47;
         if(now>=b.nextFire&&now>=b.reloadAt){
-          if(b.clip<=0){b.reloadAt=now+2.2;b.clip=30;b.state='RETREAT';}
+          const magazine=(spec&&spec[4])||30;
+          if(b.clip<=0){b.reloadAt=now+2.2;b.clip=magazine;b.state='RETREAT';}
           else{
-            b.nextFire=now+Math.max(.08,(spec&&spec[2]||100)/1000)*(b.weapon==='awp'||b.weapon==='scout'?1.1:1);
+            const fireIntervalMs=Number(spec&&spec[2]);
+            b.nextFire=now+(Number.isFinite(fireIntervalMs)&&fireIntervalMs>0?fireIntervalMs:180);
             b.clip--;
             events.push({t:'bot-fire',server:true,bot:b.i,n:b.n,team:b.team,w:b.weapon,o:[b.x,b.y+58,b.z],yaw:b.yaw,pitch:b.pitch});
-            const accuracy=clamp((.2+b.aimTrack*.5)*b.skill*(targetD<500?1:clamp(1-targetD/3600,.3,.9)),.06,.86);
-            const spread=(1-accuracy)*.035,shotYaw=b.yaw+(Math.random()-.5)*spread,shotPitch=b.pitch+(Math.random()-.5)*spread*.7,dir={x:-Math.sin(shotYaw)*Math.cos(shotPitch),y:Math.sin(shotPitch),z:-Math.cos(shotYaw)*Math.cos(shotPitch)},origin={x:b.x,y:b.y+58,z:b.z};
+            const rangeFactor=targetD<500?1:clamp(1-targetD/4200,.38,.9),accuracy=clamp((profile.accuracy+b.aimTrack*profile.track)*(.72+b.skill*.35)*rangeFactor,.07,.86);
+            const spread=(1-accuracy)*profile.spread,shotYaw=b.yaw+(Math.random()-.5)*spread,shotPitch=b.pitch+(Math.random()-.5)*spread*.7,dir={x:-Math.sin(shotYaw)*Math.cos(shotPitch),y:Math.sin(shotPitch),z:-Math.cos(shotYaw)*Math.cos(shotPitch)},origin={x:b.x,y:b.y+58,z:b.z};
             const t=rayCylinder(origin,dir,targetD+80,target,22,target.duck?54:76);
             if(t<Infinity&&!blocked(map,origin,dir,t)){
               const point=[origin.x+dir.x*t,origin.y+dir.y*t,origin.z+dir.z*t],g=point[1]>target.y+(target.duck?54:76)*.68?'h':point[1]<target.y+20?'l':'c';
@@ -270,6 +296,10 @@ function createBotRuntime(weaponSpecs) {
           else{b.state='PATROL';if(!b.patrolGoal||Math.hypot(b.patrolGoal.x-b.x,b.patrolGoal.z-b.z)<100||now>(b.patrolAt||0)){b.patrolGoal=map.nodes[Math.floor(Math.random()*map.nodes.length)];b.patrolAt=now+3500+Math.random()*3000;}goal=b.patrolGoal;}
         }
       }
+      if(target&&now>=b.reactionAt&&targetD<1100&&now>=(b.nextDuck||0)){
+        b.nextDuck=now+1500+Math.random()*1800;
+        if(Math.random()<profile.crouch){b.duckUntil=now+260+Math.random()*420;b.duck=true;}
+      }
       if(goal&&!(target&&now>=b.reactionAt&&targetD<1100))followGoal(map,b,goal,dt);
     }
     room.botSounds=(room.botSounds||[]).filter(q=>now-q.at<6500);
@@ -281,15 +311,20 @@ function createBotRuntime(weaponSpecs) {
     const dest={x:b.x+dx,y:b.y,z:b.z+dz},id=nearestNode(map,dest);if(id<0)return;
     const n=map.nodes[id],max=Math.max(20,map.C*.85);
     if(Math.hypot(n.x-dest.x,n.z-dest.z)>max)return;
-    b.x=dest.x;b.z=dest.z;b.y+=(n.y-b.y)*Math.min(1,dt*8);
+    b.x=dest.x;b.z=dest.z;if(!b.jumping)b.y+=(n.y-b.y)*Math.min(1,dt*8);
   }
   function followGoal(map,b,g,dt) {
     const now=Date.now();if(!b.path||now>(b.pathAt||0)||!Number.isFinite(b.pathGoal)){const a=nearestNode(map,b),z=nearestNode(map,g);b.path=a>=0&&z>=0?findPath(map,a,z,b.team):null;b.pathIndex=1;b.pathGoal=z;b.pathAt=now+700;}
     if(!b.path||b.pathIndex>=b.path.length)return;
     let n=map.nodes[b.path[b.pathIndex]];
     if(Math.hypot(n.x-b.x,n.z-b.z)<40&&Math.abs(n.y-b.y)<28){b.pathIndex++;if(b.pathIndex>=b.path.length)return;n=map.nodes[b.path[b.pathIndex]];}
-    const dx=n.x-b.x,dz=n.z-b.z,d=Math.hypot(dx,dz)||1,speed=185*dt,k=Math.min(1,speed/d);b.x+=dx*k;b.z+=dz*k;b.y+=(n.y-b.y)*Math.min(1,dt*6);
-    const wanted=Math.atan2(-dx,-dz),step=220*Math.PI/180*dt;b.yaw=normAngle(b.yaw+clamp(normAngle(wanted-b.yaw),-step,step));
+    const dx=n.x-b.x,dz=n.z-b.z,d=Math.hypot(dx,dz)||1;
+    if(!b.jumping&&n.y-b.y>18&&n.y-b.y<=52&&d<=Math.max(105,map.C*1.65)){
+      b.jumping=true;b.jumpVy=280;b.jumpTargetX=n.x;b.jumpTargetY=n.y;b.jumpTargetZ=n.z;b.jumpAt=now;b.duck=true;b.duckUntil=now+800;
+    }
+    const speed=185*dt,k=Math.min(1,speed/d);b.x+=dx*k;b.z+=dz*k;if(!b.jumping)b.y+=(n.y-b.y)*Math.min(1,dt*6);
+    else b.duck=true;
+    const wanted=Math.atan2(-dx,-dz),step=(b.turnSpeed||165)*Math.PI/180*dt;b.yaw=normAngle(b.yaw+clamp(normAngle(wanted-b.yaw),-step,step));
   }
   return{buildMap,resetRoom,resetRound,snapshot,tick,noteSound,playerShot,playerMelee,grenade,flash,blocked};
 }
