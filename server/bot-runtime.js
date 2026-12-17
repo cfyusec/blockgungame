@@ -175,6 +175,47 @@ function createBotRuntime(weaponSpecs) {
     if(dead){p.k=(p.k||0)+1;events.push({t:'bot-kill',server:true,bot:hit.i,by:p.id,bn:hit.n,bt:hit.team,w,g:group,hs:group==='h'});}
     return events;
   }
+  function playerMelee(room,p,botId,group,now) {
+    if(!room.botMap||!Array.isArray(room.botStates)||p.dead)return [];
+    const bot=room.botStates.find(b=>b.i===botId);if(!bot||bot.dead)return [];
+    const teamMode=['tdm','bomb'].includes(room.cfg.mode),sameTeam=teamMode&&bot.team===p.team;
+    if(sameTeam&&!(room.cfg.mode==='bomb'&&room.cfg.ff))return [];
+    const dx=bot.x-p.x,dz=bot.z-p.z,d=Math.hypot(dx,dz)||1;
+    if(d>102||Math.abs(bot.y-p.y)>72)return [];
+    const fx=-Math.sin(p.yaw||0),fz=-Math.cos(p.yaw||0);
+    if((dx*fx+dz*fz)/d<.25)return [];
+    const oy=p.y+(p.duck?36:64),ty=bot.y+40,len=Math.hypot(dx,ty-oy,dz)||1;
+    if(blocked(room.botMap,{x:p.x,y:oy,z:p.z},{x:dx/len,y:(ty-oy)/len,z:dz/len},len))return [];
+    const g=group==='h'?'h':'c',base=(specs.knife&&specs.knife[0])||34,damage=base*(g==='h'?4:1);
+    const dead=applyDamage(room,bot,damage,g,now),events=[{t:'bot-hurt',server:true,bot:bot.i,hp:bot.hp,ar:bot.ar,by:p.id,w:'knife',p:[bot.x,bot.y+42,bot.z],g}];
+    if(dead){p.k=(p.k||0)+1;events.push({t:'bot-kill',server:true,bot:bot.i,by:p.id,bn:bot.n,bt:bot.team,w:'knife',g,hs:g==='h'});}
+    return events;
+  }
+  function grenade(room,p,point,now) {
+    if(!room.botMap||!Array.isArray(room.botStates)||!point||point.length!==3)return [];
+    const center={x:+point[0],y:+point[1]+10,z:+point[2]},events=[];
+    for(const bot of room.botStates){
+      if(bot.dead)continue;
+      const sameTeam=['tdm','bomb'].includes(room.cfg.mode)&&bot.team===p.team;
+      if(sameTeam&&!(room.cfg.mode==='bomb'&&room.cfg.ff))continue;
+      const dx=bot.x-center.x,dy=bot.y+40-center.y,dz=bot.z-center.z,len=Math.hypot(dx,dy,dz)||1;
+      if(len>=450||blocked(room.botMap,center,{x:dx/len,y:dy/len,z:dz/len},len))continue;
+      const damage=180*(1-len/450),dead=applyDamage(room,bot,damage,'c',now);
+      events.push({t:'bot-hurt',server:true,bot:bot.i,hp:bot.hp,ar:bot.ar,by:p.id,w:'hegrenade',p:[bot.x,bot.y+40,bot.z],g:'c'});
+      if(dead){p.k=(p.k||0)+1;events.push({t:'bot-kill',server:true,bot:bot.i,by:p.id,bn:bot.n,bt:bot.team,w:'hegrenade',g:'c',hs:false});}
+    }
+    return events;
+  }
+  function flash(room,p,point,now) {
+    if(!room.botMap||!Array.isArray(room.botStates)||!point||point.length!==3)return;
+    const center={x:+point[0],y:+point[1]+10,z:+point[2]},teamMode=['tdm','bomb'].includes(room.cfg.mode);
+    for(const bot of room.botStates){
+      if(bot.dead||(teamMode&&bot.team===p.team))continue;
+      const dx=bot.x-center.x,dy=bot.y+60-center.y,dz=bot.z-center.z,len=Math.hypot(dx,dy,dz)||1;
+      if(len>=1450||blocked(room.botMap,center,{x:dx/len,y:dy/len,z:dz/len},len))continue;
+      bot.blindUntil=Math.max(bot.blindUntil||0,now+(1-len/1450)*4300+500);
+    }
+  }
   function tick(room,dt,now) {
     if(!room.botMap||!room.botStates||!room.botStates.length)return [];
     const map=room.botMap,players=[...room.players.values()].filter(p=>!p.dead&&p.x!==null&&p.ws&&p.ws.readyState===1);
@@ -183,7 +224,7 @@ function createBotRuntime(weaponSpecs) {
     for(const b of room.botStates){
       if(b.dead){if(room.cfg.mode!=='bomb'&&now-b.deadAt>3200)spawnBot(room,b,now);continue;}
       let target=null,targetD=Infinity;
-      for(const p of players){if(p.team===b.team&&['tdm','bomb'].includes(room.cfg.mode))continue;const dx=p.x-b.x,dz=p.z-b.z,d=Math.hypot(dx,dz);if(d<targetD&&d<2450&&canSee(map,b,p)){target=p;targetD=d;}}
+      if(now>=(b.blindUntil||0))for(const p of players){if(p.team===b.team&&['tdm','bomb'].includes(room.cfg.mode))continue;const dx=p.x-b.x,dz=p.z-b.z,d=Math.hypot(dx,dz);if(d<targetD&&d<2450&&canSee(map,b,p)){target=p;targetD=d;}}
       const sounds=(room.botSounds||[]).filter(q=>q.team!==b.team&&now-q.at<6200);
       if(target){
         if(b.target!==target.id)b.reactionAt=now+180+Math.random()*270;
@@ -250,6 +291,6 @@ function createBotRuntime(weaponSpecs) {
     const dx=n.x-b.x,dz=n.z-b.z,d=Math.hypot(dx,dz)||1,speed=185*dt,k=Math.min(1,speed/d);b.x+=dx*k;b.z+=dz*k;b.y+=(n.y-b.y)*Math.min(1,dt*6);
     const wanted=Math.atan2(-dx,-dz),step=220*Math.PI/180*dt;b.yaw=normAngle(b.yaw+clamp(normAngle(wanted-b.yaw),-step,step));
   }
-  return{buildMap,resetRoom,resetRound,snapshot,tick,noteSound,playerShot,blocked};
+  return{buildMap,resetRoom,resetRound,snapshot,tick,noteSound,playerShot,playerMelee,grenade,flash,blocked};
 }
 module.exports={createBotRuntime,nearestNode,findPath,rayAabb,rayTri,rayCylinder};
