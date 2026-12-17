@@ -289,6 +289,8 @@ function acceptSnapshot(room,p,msg) {
   broadcast(room,{type:'snapshot',payload:statePayload},p.ws);
   if(acknowledgeBombWarmupReset){p.x=p.y=p.z=null;p.lastState=0;send(p.ws,{type:'bomb-warmup-reset-ok'});}
   if(room.botAuthority!=='server'&&p.role==='owner'&&accepted.some(ev=>(ev.t==='h'&&ev.bot)||(ev.t==='d'&&ev.bot)||ev.t==='bot-kill'))send(p.ws,{type:'bot-stats',bots:room.botStates||[]});
+  const botAckEvents=accepted.filter(ev=>(ev.t==='bot-hurt'||ev.t==='bot-kill')&&ev.by===p.id);
+  if(room.botAuthority==='server'&&botAckEvents.length)send(p.ws,{type:'bot-state',bots:botRuntime.snapshot(room),events:botAckEvents});
   const attackerEvents=accepted.filter(ev=>ev.t==='d'||ev.t==='teamkill-penalty');
   if(attackerEvents.length)send(p.ws,{type:'snapshot',payload:{a:statePayload.a,e:attackerEvents}});
   if(rosterChanged){room.lastRosterAt=now;sendRoster(room);}else if(!room.lastRosterAt||now-room.lastRosterAt>1000){room.lastRosterAt=now;sendRoster(room);}
