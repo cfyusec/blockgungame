@@ -127,7 +127,7 @@ function createBotRuntime(weaponSpecs) {
     let p=list.length?list[(Math.random()*list.length)|0]:null;
     if(!p){let best=0;for(let i=1;i<map.nodes.length;i++)if(Math.random()<.02)best=i;const n=map.nodes[best];p=n;}
     b.x=p.x;b.y=p.y;b.z=p.z;b.yaw=Number(p.yaw)||0;b.pitch=0;b.hp=100;b.ar=100;b.dead=false;b.deadAt=0;b.weapon=b.baseWeapon;
-    b.clip=(specs[b.weapon]&&specs[b.weapon][0])?30:30;b.reloadAt=0;b.nextFire=now+300+Math.random()*500;b.reactionAt=0;b.target=null;b.lastSeen=null;b.investigate=null;b.aimTrack=0;b.path=null;b.pathAt=0;b.pathGoal=-1;b.state='PATROL';b.strafeAt=now+500;b.strafe=1;b.fr=b.fr||0;b.de=b.de||0;b.ragSeed=0;
+    b.clip=(specs[b.weapon]&&specs[b.weapon][0])?30:30;b.blindUntil=0;b.reloadAt=0;b.nextFire=now+300+Math.random()*500;b.reactionAt=0;b.target=null;b.lastSeen=null;b.investigate=null;b.aimTrack=0;b.path=null;b.pathAt=0;b.pathGoal=-1;b.state='PATROL';b.strafeAt=now+500;b.strafe=1;b.fr=b.fr||0;b.de=b.de||0;b.ragSeed=0;
   }
   function resetRoom(room,now=Date.now()) {
     if(!room.botMap)return;
