@@ -161,7 +161,7 @@ function acceptSnapshot(room,p,msg) {
       botRuntime.noteSound(room,{x:+o[0],y:+o[1],z:+o[2]},p.team,'gunfire',time);
       if(room.botAuthority==='server'){
         const botEvents=botRuntime.playerShot(room,p,p.lastShotData,time);
-        for(const ev of botEvents){accepted.push(ev);if(ev.t==='bot-kill')p.k=(p.k||0)+1;}
+        for(const ev of botEvents){accepted.push(ev);if(ev.t==='bot-kill')rosterChanged=true;}
       }
       accepted.push({...raw,f:p.id,w,sl:raw.sl?1:0});continue;
     }
@@ -251,8 +251,24 @@ function acceptSnapshot(room,p,msg) {
     }
     if(t==='g'){if(room.readyGate)continue;
       if(!['hegrenade','flashbang','smokegrenade'].includes(raw.id)||!Array.isArray(raw.p)||!Array.isArray(raw.v)||raw.p.length!==3||raw.v.length!==3||![...raw.p,...raw.v].every(v=>Number.isFinite(+v)))continue;
+      p.lastGrenade={id:raw.id,at:Date.now(),origin:raw.p.map(Number)};
       if(raw.id==='hegrenade'){p.lastHe=Date.now();p.lastHePos=raw.p.map(Number);}
-      accepted.push({...raw,f:p.id});continue;
+      accepted.push({...raw,f:p.id,team:p.team});continue;
+    }
+    if(t==='bot-melee'){
+      if(room.botAuthority!=='server'||room.readyGate||p.dead||p.active!=='knife')continue;
+      for(const ev of botRuntime.playerMelee(room,p,Number(raw.bot),raw.g,Date.now())){accepted.push(ev);if(ev.t==='bot-kill')rosterChanged=true;}
+      continue;
+    }
+    if(t==='bot-grenade'||t==='bot-flash'){
+      const g=p.lastGrenade,now=Date.now(),pos=raw.p,expected=t==='bot-flash'?'flashbang':'hegrenade';
+      if(room.botAuthority!=='server'||room.readyGate||!g||g.id!==expected||now-g.at<600||now-g.at>8500||
+         !Array.isArray(pos)||pos.length!==3||!pos.every(v=>Number.isFinite(+v))||
+         Math.hypot(+pos[0]-g.origin[0],+pos[1]-g.origin[1],+pos[2]-g.origin[2])>2200)continue;
+      p.lastGrenade=null;
+      if(t==='bot-grenade')for(const ev of botRuntime.grenade(room,p,pos,now)){accepted.push(ev);if(ev.t==='bot-kill')rosterChanged=true;}
+      else botRuntime.flash(room,p,pos,now);
+      continue;
     }
     if(t==='bomb-warmup-reset'){continue;}
     if(t==='bomb-newround'){
