@@ -11,7 +11,6 @@ const MAX_SNAPSHOT_RATE = 18;
 const MAX_RAGDOLL_RATE = 15;
 const MAX_SPEED = 1150;
 const rooms = new Map();
-const botRuntime = createBotRuntime(weapons);
 const hash = value => crypto.createHash('sha256').update(String(value)).digest();
 const token = () => crypto.randomBytes(32).toString('base64url');
 const safeText = (v, n=24) => String(v || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0,n) || 'Player';
@@ -25,6 +24,7 @@ const weapons = {
   mp5:[26,.84,75,6500],p90:[26,.84,70,6500],tmp:[20,.85,70,6000],mac10:[29,.82,75,6000],ump45:[30,.82,105,6500],m249:[18,.97,80,8000],
   m3:[30,.72,880,4200],xm1014:[20,.7,250,4200],knife:[34,1,280,100]
 };
+const botRuntime = createBotRuntime(weapons);
 function publicPlayer(p) {
   return {id:p.id,name:p.name,team:p.team,k:p.k,d:p.d,dead:!!p.dead,ready:!!p.ready,hp:p.hp,ar:p.ar,x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,duck:!!p.duck,role:p.role,connected:p.ws.readyState===WebSocket.OPEN};
 }
