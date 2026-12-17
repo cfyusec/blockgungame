@@ -6,6 +6,7 @@ on:
     paths:
       - 'index.html'
       - 'server/server.js'
+      - 'server/bot-runtime.js'
       - '.github/workflows/game-check.yml'
 jobs:
   game-check:
@@ -36,12 +37,13 @@ jobs:
               checked += 1
           if not checked:
               raise SystemExit("No inline game JavaScript block found")
-          result = subprocess.run(["node", "--check", "server/server.js"], text=True, capture_output=True)
-          if result.returncode:
-              print(result.stdout)
-              print(result.stderr, file=sys.stderr)
-              raise SystemExit("WebSocket server failed syntax check")
-          print(f"PASS: {checked} inline game script(s) and server/server.js")
+          for path in ("server/server.js", "server/bot-runtime.js"):
+              result = subprocess.run(["node", "--check", path], text=True, capture_output=True)
+              if result.returncode:
+                  print(result.stdout)
+                  print(result.stderr, file=sys.stderr)
+                  raise SystemExit(path + " failed syntax check")
+          print(f"PASS: {checked} inline game script(s), server.js and bot-runtime.js")
           PY
       - name: Check bot architecture and multiplayer invariants
         run: |
@@ -57,14 +59,14 @@ jobs:
               "danger-map investigation": "function botDangerSignal(b,now)" in html and "dangerInvestigateThreshold" in html,
               "reaction delay": "aiReactionAt=now+" in html,
               "sound investigation": "BOT_SOUND_EVENTS" in html and "sense.heard" in html,
-              "host-only online bot simulation": "if(ONL&&GAME_WS_ROLE!=='owner')return;" in html,
-              "owner-only bot snapshot publishing": "function gameSocketPackBots(){if(!ONL||GAME_WS_ROLE!=='owner')" in html,
-              "non-owner bot interpolation": "function gameSocketBotRender(dt){if(!ONL||GAME_WS_ROLE==='owner')" in html,
+              "server-only online bot AI": "if(ONL)return;" in html,
+              "server nav upload helper": "function gameSocketUploadBotMap()" in html,
+              "all-client bot interpolation": "function gameSocketBotRender(dt){\n if(!ONL)return;" in html,
               "bot pitch smooth aim": "pitchStep=BOT_AI_TUNE.turnDegPerSec" in html and "b.H.head.rotation.x=-b.pitch*.6" in html,
               "bot pitch sent to and received from server": "pitch:+(b.pitch||0).toFixed(3)" in html and "netPitch=clamp(Number(q.pitch)||0,-1.2,1.2)" in html,
               "server validates bot pitch": "const pitch=clamp(Number(raw.pitch)||0,-1.2,1.2)" in server,
               "MP5 uses rifle burst profile": "['mp5','mp5navy','p90'" in html,
-              "bot snapshots sent": "bots:gameSocketPackBots()" in html,
+              "server bot-state receive": "m.type==='bot-state'" in html,
               "remote bot interpolation": "function gameSocketBotRender(dt)" in html,
               "bot hit and kill events": "t:'bot-hit'" in html and "t:'bot-kill'" in html,
               "server owner authorization": "p.role!=='owner'" in server,
