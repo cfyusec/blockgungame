@@ -2,6 +2,7 @@
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { WebSocketServer, WebSocket } = require('ws');
+const { createBotRuntime } = require('./bot-runtime');
 
 const HOST = process.env.HOST || '0.0.0.0';
 const PORT = Number(process.env.PORT) || 8787;
@@ -10,6 +11,7 @@ const MAX_SNAPSHOT_RATE = 18;
 const MAX_RAGDOLL_RATE = 15;
 const MAX_SPEED = 1150;
 const rooms = new Map();
+const botRuntime = createBotRuntime(null);
 const hash = value => crypto.createHash('sha256').update(String(value)).digest();
 const token = () => crypto.randomBytes(32).toString('base64url');
 const safeText = (v, n=24) => String(v || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0,n) || 'Player';
@@ -52,8 +54,8 @@ const server=http.createServer(async(req,res)=>{
       const ownerToken=suppliedOwnerToken.length>=32?suppliedOwnerToken:token(),cfg=b.cfg||{};
       const room={code,name:safeText(b.name||code,32),passwordHash:String(b.passwordHash||'').slice(0,80),
         ownerHash:hash(ownerToken),cfg:{mode:['dm','tdm','bomb','knife','sniper','pistol','train'].includes(cfg.mode)?cfg.mode:'dm',
-        max:clamp(+cfg.max||10,2,MAX_PLAYERS),ff:!!cfg.ff,frag:clamp(+cfg.frag||30,5,200),bots:clamp(Math.round(+cfg.bots||0),0,16)},
-        players:new Map(),drops:new Map(),bans:new Set(),round:1,createdAt:Date.now(),lastEmpty:0,lastRosterAt:0,startedAt:0,warmupUntil:0,readyGate:false};
+        max:clamp(+cfg.max||10,2,MAX_PLAYERS),ff:!!cfg.ff,frag:clamp(+cfg.frag||30,5,200),bots:clamp(Math.round(+cfg.bots||0),0,16),botAuthority:'server'},
+        players:new Map(),drops:new Map(),bans:new Set(),round:1,createdAt:Date.now(),lastEmpty:0,lastRosterAt:0,startedAt:0,warmupUntil:0,readyGate:false,botAuthority:'server',botMap:null,botMapUpload:null,botStates:[],botLastBroadcast:0,botSounds:[]};
       rooms.set(code,room);
       return json(res,201,{ok:true,ownerToken});
     }catch(e){return json(res,400,{ok:false,error:e.message||'Could not register room'});}
@@ -62,7 +64,7 @@ const server=http.createServer(async(req,res)=>{
 });
 const wss=new WebSocketServer({server,path:'/ws',maxPayload:48*1024,perMessageDeflate:false});
 
-function completeReadyGate(room){if(!room||!room.readyGate)return;const players=[...room.players.values()];if(!players.length||!players.every(p=>p.ready))return;room.readyGate=false;room.startedAt=Date.now();room.warmupUntil=room.cfg.mode==='bomb'?room.startedAt+40000:0;for(const p of players){p.bombWarmupReset=false;p.bombWarmupResetAt=0;}broadcast(room,{type:'match-ready',startedAt:room.startedAt,warmupUntil:room.warmupUntil});sendRoster(room);}
+function completeReadyGate(room){if(!room||!room.readyGate)return;const players=[...room.players.values()];if(!players.length||!players.every(p=>p.ready))return;room.readyGate=false;room.startedAt=Date.now();room.warmupUntil=room.cfg.mode==='bomb'?room.startedAt+40000:0;for(const p of players){p.bombWarmupReset=false;p.bombWarmupResetAt=0;}if(room.botMap)botRuntime.resetRound(room,Date.now());broadcast(room,{type:'match-ready',startedAt:room.startedAt,warmupUntil:room.warmupUntil});sendRoster(room);}
 function handleJoin(ws,b) {
   const code=String(b.room||'').toUpperCase(),room=rooms.get(code),id=String(b.id||'');
   if(!room)return send(ws,{type:'error',error:'Room not registered. The host must recreate the room after the game server restarts.'});
@@ -76,7 +78,7 @@ function handleJoin(ws,b) {
     x:null,y:null,z:null,yaw:0,pitch:0,duck:false,dead:false,hp:100,ar:100,k:0,d:0,weapons:[],
     joined:Date.now(),lastState:0,lastRag:0,lastShot:0,lastShotData:null,lastHe:0,teamKills:[],strikes:0};
   room.players.set(id,p);room.lastEmpty=0;ws.player=p;ws.room=room;
-  send(ws,{type:'welcome',id,role,config:room.cfg,players:roster(room),startedAt:room.startedAt||0,warmupUntil:room.warmupUntil||0});
+  send(ws,{type:'welcome',id,role,config:room.cfg,botAuthority:room.botAuthority,botMapReady:!!room.botMap,players:roster(room),startedAt:room.startedAt||0,warmupUntil:room.warmupUntil||0});
   sendRoster(room);
 }
 function strike(room,p,reason) {
@@ -116,12 +118,16 @@ function acceptSnapshot(room,p,msg) {
     const dt=clamp((now-p.lastState)/1000,.03,.5),speed=Math.hypot(x-p.x,y-p.y,z-p.z)/dt;
     if(speed>MAX_SPEED){send(p.ws,{type:'state-correction',x:p.x,y:p.y,z:p.z});strike(room,p,'Movement speed exceeded server limit');return;}
   }
+  if(p.x!==null&&p.lastState){
+    const footDt=Math.max(.02,(now-p.lastState)/1000),footSpeed=Math.hypot(x-p.x,z-p.z)/footDt;
+    if(footSpeed>115&&now-(p.lastFootstep||0)>420){p.lastFootstep=now;botRuntime.noteSound(room,{x,y,z},p.team,'footstep',now);}
+  }
   p.lastState=now;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.pitch=clamp(pitch,-1.6,1.6);p.duck=!!a[6];
   const active=String(a[8]||'');if(p.weapons.includes(active)||active==='')p.active=active;
   const accepted=[];let rosterChanged=acceptedWarmupRespawn||acceptedBombWarmupReset;
   // Only the room owner may publish authoritative bot snapshots. Other clients cannot
   // inject, replace, or steer bots by sending a "bots" field in their own snapshots.
-  if(p.role==='owner'&&Array.isArray(msg.bots)){
+  if(room.botAuthority!=='server'&&p.role==='owner'&&Array.isArray(msg.bots)){
     const seenBots=new Set(),nextBots=[];
     for(const raw of msg.bots.slice(0,16)){
       if(!raw||!Number.isInteger(raw.i)||raw.i<0||raw.i>=room.cfg.bots||seenBots.has(raw.i))continue;
@@ -152,6 +158,11 @@ function acceptSnapshot(room,p,msg) {
       if(Math.hypot(+o[0]-p.x,+o[1]-(p.y+(p.duck?36:64)),+o[2]-p.z)>220)continue;
       const len=Math.hypot(+d[0],+d[1],+d[2]);if(len<.8||len>1.2)continue;
       p.lastShot=time;p.lastShotData={at:time,weapon:w,o:o.map(Number),d:d.map(v=>Number(v)/len),silent:!!raw.sl};
+      botRuntime.noteSound(room,{x:+o[0],y:+o[1],z:+o[2]},p.team,'gunfire',time);
+      if(room.botAuthority==='server'){
+        const botEvents=botRuntime.playerShot(room,p,p.lastShotData,time);
+        for(const ev of botEvents){accepted.push(ev);if(ev.t==='bot-kill')p.k=(p.k||0)+1;}
+      }
       accepted.push({...raw,f:p.id,w,sl:raw.sl?1:0});continue;
     }
     if(t==='h'){if(room.readyGate)continue;
@@ -188,7 +199,7 @@ function acceptSnapshot(room,p,msg) {
       continue;
     }
     if(t==='bot-hit'){
-      if(p.role!=='owner'||room.readyGate)continue;
+      if(room.botAuthority==='server'||p.role!=='owner'||room.readyGate)continue;
       const target=room.players.get(String(raw.to||'')),botId=Number(raw.bot),bot=Array.isArray(room.botStates)?room.botStates.find(b=>b.i===botId):null;
       const w=String(raw.w||'').toLowerCase(),spec=weapons[w],group=['h','c','s','l'].includes(raw.g)?raw.g:'c';
       const point=raw.p,base=Number(raw.d),ratio=clamp(Number(raw.ar)||1,0.5,2);
@@ -212,7 +223,7 @@ function acceptSnapshot(room,p,msg) {
       continue;
     }
     if(t==='bot-kill'){
-      if(p.role!=='owner')continue;
+      if(room.botAuthority==='server'||p.role!=='owner')continue;
       const botId=Number(raw.bot),bot=Array.isArray(room.botStates)?room.botStates.find(b=>b.i===botId):null,shooter=room.players.get(String(raw.by||''));
       if(!bot||!shooter)continue;
       bot.dead=true;bot.hp=0;shooter.k=(shooter.k||0)+1;rosterChanged=true;
@@ -246,21 +257,67 @@ function acceptSnapshot(room,p,msg) {
     if(t==='bomb-warmup-reset'){continue;}
     if(t==='bomb-newround'){
       if(p.role!=='owner'&&p.role!=='admin')continue;
-      const r=Math.max(room.round+1,Number(raw.round)||room.round+1);room.round=r;accepted.push({...raw,f:p.id,round:r});continue;
+      const r=Math.max(room.round+1,Number(raw.round)||room.round+1);room.round=r;if(room.botMap)botRuntime.resetRound(room,Date.now());accepted.push({...raw,f:p.id,round:r});continue;
     }
-    if(t==='bomb-round'||t==='bomb-plant'||t==='bomb-drop'||t==='bomb-pick'){
+    if(t==='bomb-plant'){
+      room.bombPlanted=true;room.bombPos=Array.isArray(raw.p)?raw.p.map(Number):null;
       accepted.push({...raw,f:p.id});continue;
     }
+    if(t==='bomb-drop'){room.bombPlanted=false;room.bombPos=null;room.bombCarrier=null;accepted.push({...raw,f:p.id});continue;}
+    if(t==='bomb-pick'){room.bombCarrier=String(raw.by||p.id);accepted.push({...raw,f:p.id});continue;}
+    if(t==='bomb-round'){room.bombPlanted=false;room.bombPos=null;room.bombCarrier=null;accepted.push({...raw,f:p.id});continue;}
     if(t==='rl'||t==='in'){accepted.push({...raw,f:p.id});}
   }
   const statePayload={a:[p.id,x,y,z,p.yaw,p.pitch,p.duck?1:0,p.dead?1:0,p.active||a[8]||'',a[9],a[10]],e:accepted,
     ...(p.role==='owner'&&Array.isArray(room.botStates)?{bots:room.botStates}:{})};
   broadcast(room,{type:'snapshot',payload:statePayload},p.ws);
   if(acknowledgeBombWarmupReset){p.x=p.y=p.z=null;p.lastState=0;send(p.ws,{type:'bomb-warmup-reset-ok'});}
-  if(p.role==='owner'&&accepted.some(ev=>(ev.t==='h'&&ev.bot)||(ev.t==='d'&&ev.bot)||ev.t==='bot-kill'))send(p.ws,{type:'bot-stats',bots:room.botStates||[]});
+  if(room.botAuthority!=='server'&&p.role==='owner'&&accepted.some(ev=>(ev.t==='h'&&ev.bot)||(ev.t==='d'&&ev.bot)||ev.t==='bot-kill'))send(p.ws,{type:'bot-stats',bots:room.botStates||[]});
   const attackerEvents=accepted.filter(ev=>ev.t==='d'||ev.t==='teamkill-penalty');
   if(attackerEvents.length)send(p.ws,{type:'snapshot',payload:{a:statePayload.a,e:attackerEvents}});
   if(rosterChanged){room.lastRosterAt=now;sendRoster(room);}else if(!room.lastRosterAt||now-room.lastRosterAt>1000){room.lastRosterAt=now;sendRoster(room);}
+}
+function botMapMessage(room,p,m){
+  if(!room||p.role!=='owner'||room.botAuthority!=='server')return;
+  if(m.type==='bot-map-start'){
+    const nodeCount=+m.nodeCount,triangleCount=+m.triangleCount||0,boxCount=+m.boxCount||0;
+    const nodeChunks=+m.nodeChunks,triangleChunks=+m.triangleChunks||0,boxChunks=+m.boxChunks||0;
+    if(!Number.isInteger(nodeCount)||nodeCount<1||nodeCount>60000||!Number.isInteger(nodeChunks)||nodeChunks<1||nodeChunks>750||
+       !Number.isInteger(triangleCount)||triangleCount<0||triangleCount>120000||
+       !Number.isInteger(boxCount)||boxCount<0||boxCount>12000||
+       nodeChunks!==Math.ceil(nodeCount/100)||triangleChunks!==Math.ceil(triangleCount/120)||boxChunks!==Math.ceil(boxCount/100)){
+      return send(p.ws,{type:'bot-map-error',error:'Navigation/collision package exceeds limits'});
+    }
+    room.botMapUpload={id:String(m.id||''),nodeCount,triangleCount,boxCount,nodeChunks,triangleChunks,boxChunks,
+      nodes:new Array(nodeChunks),triangles:new Array(triangleChunks),boxes:new Array(boxChunks),
+      B:m.B,C:clamp(+m.C||64,16,256),nx:+m.nx||1,nz:+m.nz||1,spawns:m.spawns||{},sites:m.sites||[],killY:+m.killY||-1e6,
+      createdAt:Date.now()};
+    return;
+  }
+  const u=room.botMapUpload;if(!u||String(m.id||'')!==u.id)return;
+  if(m.type==='bot-map-nodes'){
+    const q=+m.seq;if(!Number.isInteger(q)||q<0||q>=u.nodeChunks||!Array.isArray(m.rows)||m.rows.length>100)return;
+    u.nodes[q]=m.rows;return;
+  }
+  if(m.type==='bot-map-triangles'){
+    const q=+m.seq;if(!Number.isInteger(q)||q<0||q>=u.triangleChunks||!Array.isArray(m.values)||m.values.length>1080||m.values.length%9)return;
+    u.triangles[q]=m.values;return;
+  }
+  if(m.type==='bot-map-boxes'){
+    const q=+m.seq;if(!Number.isInteger(q)||q<0||q>=u.boxChunks||!Array.isArray(m.rows)||m.rows.length>100)return;
+    u.boxes[q]=m.rows;return;
+  }
+  if(m.type==='bot-map-end'){
+    if(u.nodes.some(v=>!v)||u.triangleChunks&&u.triangles.some(v=>!v)||u.boxChunks&&u.boxes.some(v=>!v)){room.botMapUpload=null;return send(p.ws,{type:'bot-map-error',error:'Incomplete navigation upload'});}
+    try{
+      const nodes=u.nodes.flat(),triangles=u.triangles.flat(),boxes=u.boxes.flat();
+      if(nodes.length!==u.nodeCount||triangles.length!==u.triangleCount*9||boxes.length!==u.boxCount)throw new Error('Map chunk count mismatch');
+      room.botMap=botRuntime.buildMap({B:u.B,C:u.C,nx:u.nx,nz:u.nz,nodes,triangles,boxes,spawns:u.spawns,sites:u.sites,killY:u.killY});
+      room.botMapUpload=null;botRuntime.resetRoom(room,Date.now());
+      send(p.ws,{type:'bot-map-ready',nodes:room.botMap.nodes.length,triangles:room.botMap.triangles.length,boxes:room.botMap.boxes.length});
+      broadcast(room,{type:'bot-map-status',ready:true,bots:room.cfg.bots});
+    }catch(e){room.botMapUpload=null;console.warn('[bot-map]',e.message);send(p.ws,{type:'bot-map-error',error:e.message||'Could not build server bot map'});}
+  }
 }
 function handleAdmin(room,p,m){
   if(!admin(p))return send(p.ws,{type:'admin-result',ok:false,error:'Admin permission required'});
@@ -285,6 +342,7 @@ function handleMessage(ws,m){
   const p=ws.player,room=ws.room;
   if(!p){if(m.type==='join')return handleJoin(ws,m);return send(ws,{type:'error',error:'Join a room first'});}
   if(!room||room.players.get(p.id)!==p)return;
+  if(m.type==='bot-map-start'||m.type==='bot-map-nodes'||m.type==='bot-map-triangles'||m.type==='bot-map-boxes'||m.type==='bot-map-end')return botMapMessage(room,p,m);
   if(m.type==='snapshot')return acceptSnapshot(room,p,m);
   if(m.type==='team'){if(['T','CT','p'].includes(m.team))p.team=m.team;sendRoster(room);return;}
   if(m.type==='ready'){p.ready=true;completeReadyGate(room);sendRoster(room);return;}
@@ -310,6 +368,22 @@ wss.on('connection',(ws)=>{
   ws.on('close',()=>{const p=ws.player,r=ws.room;if(p&&r&&r.players.get(p.id)===p){r.players.delete(p.id);sendRoster(r);completeReadyGate(r);if(!r.players.size)r.lastEmpty=Date.now();}});
   ws.on('error',e=>console.warn('[ws]',e.message));
 });
+
+let botServerLast=Date.now();
+setInterval(()=>{
+  const now=Date.now(),dt=clamp((now-botServerLast)/1000,.01,.1);botServerLast=now;
+  for(const room of rooms.values()){
+    if(room.botAuthority!=='server'||!room.botMap||!room.cfg.bots||room.readyGate||!room.startedAt)continue;
+    let events=[];
+    try{events=botRuntime.tick(room,dt,now)||[];}catch(e){console.error('[server bot AI]',room.code,e);}
+    if(now-(room.botLastBroadcast||0)>=100||events.length){
+      room.botLastBroadcast=now;
+      broadcast(room,{type:'bot-state',bots:botRuntime.snapshot(room),events});
+      if(events.some(e=>e.t==='d'))sendRoster(room);
+    }
+  }
+},50).unref();
+
 setInterval(()=>{for(const ws of wss.clients){if(ws.isAlive===false){try{ws.terminate();}catch(_){}continue;}ws.isAlive=false;try{ws.ping();}catch(_){}}},30000).unref();
 setInterval(()=>{const now=Date.now();for(const [code,r] of rooms)if(!r.players.size&&r.lastEmpty&&now-r.lastEmpty>30*60*1000)rooms.delete(code);},60000).unref();
 server.listen(PORT,HOST,()=>console.log('Block Gun Game socket listening on '+PORT));
