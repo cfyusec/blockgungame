@@ -1,0 +1,247 @@
+'use strict';
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const TAU = Math.PI * 2;
+const normAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+const dist2 = (a,b) => (a.x-b.x)**2 + (a.z-b.z)**2;
+
+function makeHeap() {
+  const a=[];
+  return {
+    push(v){let i=a.length;a.push(v);while(i){const p=(i-1)>>1;if(a[p].f<=v.f)break;a[i]=a[p];i=p;}a[i]=v;},
+    pop(){if(!a.length)return null;const root=a[0],last=a.pop();if(a.length){let i=0;while(true){let l=i*2+1,r=l+1;if(l>=a.length)break;let c=r<a.length&&a[r].f<a[l].f?r:l;if(a[c].f>=last.f)break;a[i]=a[c];i=c;}a[i]=last;}return root;},
+    get size(){return a.length;}
+  };
+}
+
+function rayAabb(o,d,max,b) {
+  let lo=0,hi=max;
+  for(const k of ['x','y','z']){
+    const v=o[k],dv=d[k],mn=b[k+'0'],mx=b[k+'1'];
+    if(Math.abs(dv)<1e-9){if(v<mn||v>mx)return Infinity;continue;}
+    let a=(mn-v)/dv,c=(mx-v)/dv;if(a>c){const t=a;a=c;c=t;}
+    lo=Math.max(lo,a);hi=Math.min(hi,c);if(lo>hi)return Infinity;
+  }
+  return lo>=0&&lo<=max?lo:Infinity;
+}
+function rayTri(o,d,max,t) {
+  const ax=t[0],ay=t[1],az=t[2],e1x=t[3]-ax,e1y=t[4]-ay,e1z=t[5]-az,e2x=t[6]-ax,e2y=t[7]-ay,e2z=t[8]-az;
+  const px=d.y*e2z-d.z*e2y,py=d.z*e2x-d.x*e2z,pz=d.x*e2y-d.y*e2x,det=e1x*px+e1y*py+e1z*pz;
+  if(Math.abs(det)<1e-8)return Infinity;
+  const inv=1/det,tx=o.x-ax,ty=o.y-ay,tz=o.z-az,u=(tx*px+ty*py+tz*pz)*inv;
+  if(u<0||u>1)return Infinity;
+  const qx=ty*e1z-tz*e1y,qy=tz*e1x-tx*e1z,qz=tx*e1y-ty*e1x,v=(d.x*qx+d.y*qy+d.z*qz)*inv;
+  if(v<0||u+v>1)return Infinity;
+  const hit=(e2x*qx+e2y*qy+e2z*qz)*inv;
+  return hit>1&&hit<max?hit:Infinity;
+}
+function rayCylinder(o,d,max,p,r=20,height=76) {
+  const ox=o.x-p.x,oz=o.z-p.z,a=d.x*d.x+d.z*d.z;
+  if(a<1e-8)return Infinity;
+  const b=2*(ox*d.x+oz*d.z),c=ox*ox+oz*oz-r*r,disc=b*b-4*a*c;
+  if(disc<0)return Infinity;
+  const root=Math.sqrt(disc),t1=(-b-root)/(2*a),t2=(-b+root)/(2*a);
+  for(const t of [t1,t2])if(t>1&&t<max){const y=o.y+d.y*t;if(y>=p.y-3&&y<=p.y+height)return t;}
+  return Infinity;
+}
+function nearestNode(map,p) {
+  if(!map||!map.nodes.length)return -1;
+  const ix=Math.floor((p.x-map.B.x0)/map.C),iz=Math.floor((p.z-map.B.z0)/map.C);
+  let best=-1,score=Infinity;
+  for(let r=0;r<=2;r++)for(let x=-r;x<=r;x++)for(let z=-r;z<=r;z++){
+    if(r&&Math.abs(x)!==r&&Math.abs(z)!==r)continue;
+    const ids=map.grid.get((ix+x)*map.nz+iz+z);if(!ids)continue;
+    for(const id of ids){const n=map.nodes[id],v=dist2(n,p)+(n.y-p.y)**2*2;if(v<score){score=v;best=id;}}
+  }
+  if(best>=0)return best;
+  for(let i=0;i<map.nodes.length;i++){const n=map.nodes[i],v=dist2(n,p)+(n.y-p.y)**2*2;if(v<score){score=v;best=i;}}
+  return best;
+}
+function findPath(map,start,goal,team) {
+  if(start<0||goal<0||start===goal)return start===goal?[start]:null;
+  const open=makeHeap(),g=new Map([[start,0]]),from=new Map(),closed=new Set(),goalN=map.nodes[goal],danger=map.danger[team]||[];
+  const heuristic=i=>{const n=map.nodes[i];return Math.hypot(n.x-goalN.x,n.z-goalN.z)+Math.abs(n.y-goalN.y)*.55;};
+  open.push({i:start,f:heuristic(start)});
+  let visits=0;
+  while(open.size&&visits++<Math.min(16000,map.nodes.length*2)){
+    const cur=open.pop();if(closed.has(cur.i))continue;
+    if(cur.i===goal){const path=[goal];let q=goal;while(from.has(q)){q=from.get(q);path.push(q);}path.reverse();return path;}
+    closed.add(cur.i);const n=map.nodes[cur.i],base=g.get(cur.i)||0;
+    for(const id of n.a){if(closed.has(id))continue;const m=map.nodes[id],len=Math.hypot(m.x-n.x,m.z-n.z)+Math.abs(m.y-n.y)*1.1;
+      const risk=clamp(Number(danger[id])||0,0,100)*.7,ng=base+len+risk;
+      if(ng<(g.get(id)??Infinity)){g.set(id,ng);from.set(id,cur.i);open.push({i:id,f:ng+heuristic(id)});}
+    }
+  }
+  return null;
+}
+
+function createBotRuntime(weaponSpecs) {
+  const specs=weaponSpecs||{};
+  function buildMap(data) {
+    if(!data||!Array.isArray(data.nodes)||!data.nodes.length||data.nodes.length>60000)throw new Error('Invalid bot navigation nodes');
+    const nodes=data.nodes.map((a,i)=>{
+      if(!Array.isArray(a)||a.length<6)throw new Error('Malformed navigation node '+i);
+      const x=+a[0],y=+a[1],z=+a[2],ix=+a[3],iz=+a[4],edges=Array.isArray(a[5])?a[5].filter(v=>Number.isInteger(v)&&v>=0&&v<data.nodes.length):[];
+      if(![x,y,z,ix,iz].every(Number.isFinite))throw new Error('Non-finite navigation node');
+      return{x,y,z,ix,iz,a:edges};
+    });
+    const B=data.B||{x0:-2000,x1:2000,z0:-2000,z1:2000},C=clamp(+data.C||64,16,256),nz=clamp(Math.round(+data.nz||1),1,10000),grid=new Map();
+    nodes.forEach((n,i)=>{const k=n.ix*nz+n.iz;let q=grid.get(k);if(!q)grid.set(k,q=[]);q.push(i);});
+    const boxes=[];
+    for(const b of (Array.isArray(data.boxes)?data.boxes:[]).slice(0,12000)){
+      if(!Array.isArray(b)||b.length<6)continue;const q={x0:+b[0],y0:+b[1],z0:+b[2],x1:+b[3],y1:+b[4],z1:+b[5]};
+      if(Object.values(q).every(Number.isFinite)&&q.x0<q.x1&&q.y0<q.y1&&q.z0<q.z1)boxes.push(q);
+    }
+    const triangles=[];
+    if(Array.isArray(data.triangles))for(let i=0;i+8<data.triangles.length;i+=9){const t=data.triangles.slice(i,i+9).map(Number);if(t.every(Number.isFinite))triangles.push(t);}
+    const cell=384,geoGrid=new Map(),globalTris=[];
+    const addTri=(t,i)=>{
+      const xs=[t[0],t[3],t[6]],zs=[t[2],t[5],t[8]],x0=Math.floor(Math.min(...xs)/cell),x1=Math.floor(Math.max(...xs)/cell),z0=Math.floor(Math.min(...zs)/cell),z1=Math.floor(Math.max(...zs)/cell);
+      if((x1-x0+1)*(z1-z0+1)>36){globalTris.push(i);return;}
+      for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const k=x+','+z;let a=geoGrid.get(k);if(!a)geoGrid.set(k,a=[]);a.push(i);}
+    };
+    triangles.forEach(addTri);
+    const spawns=data.spawns||{},sites=Array.isArray(data.sites)?data.sites.filter(q=>q&&[q.x,q.y,q.z].every(Number.isFinite)).slice(0,8):[];
+    return{B,C,nz,nodes,grid,boxes,triangles,geoGrid,globalTris,cell,spawns,sites,killY:Number(data.killY)||-1e6,danger:{T:new Float32Array(nodes.length),CT:new Float32Array(nodes.length)}};
+  }
+  function blocked(map,o,d,max) {
+    if(!map)return false;
+    let nearest=Infinity;
+    for(const b of map.boxes){const t=rayAabb(o,d,max,b);if(t<nearest)nearest=t;}
+    const steps=Math.max(1,Math.ceil(max/(map.cell*.75))),seen=new Set(),ids=new Set(map.globalTris);
+    for(let i=0;i<=steps;i++){const t=max*i/steps,k=Math.floor((o.x+d.x*t)/map.cell)+','+Math.floor((o.z+d.z*t)/map.cell),a=map.geoGrid.get(k);if(a)for(const id of a)ids.add(id);}
+    for(const id of ids){const t=rayTri(o,d,max,map.triangles[id]);if(t<nearest)nearest=t;}
+    return nearest<max-4;
+  }
+  function canSee(map,bot,p) {
+    const dx=p.x-bot.x,dy=(p.y+(p.duck?38:52))-(bot.y+64),dz=p.z-bot.z,h=Math.hypot(dx,dz),len=Math.hypot(h,dy);
+    if(len<1||len>2450)return false;
+    const wanted=Math.atan2(-dx,-dz),da=Math.abs(normAngle(wanted-bot.yaw));
+    if(da>112*Math.PI/360)return false;
+    const pitch=Math.atan2(dy,Math.max(1,h));if(Math.abs(normAngle(pitch-bot.pitch))>78*Math.PI/360)return false;
+    const d={x:dx/len,y:dy/len,z:dz/len},o={x:bot.x,y:bot.y+64,z:bot.z};
+    return !blocked(map,o,d,len);
+  }
+  function spawnBot(room,b,now) {
+    const map=room.botMap,team=b.team,list=(map.spawns[team]&&map.spawns[team].length?map.spawns[team]:map.spawns.p)||[];
+    let p=list.length?list[(Math.random()*list.length)|0]:null;
+    if(!p){let best=0;for(let i=1;i<map.nodes.length;i++)if(Math.random()<.02)best=i;const n=map.nodes[best];p=n;}
+    b.x=p.x;b.y=p.y;b.z=p.z;b.yaw=Number(p.yaw)||0;b.pitch=0;b.hp=100;b.ar=100;b.dead=false;b.deadAt=0;b.weapon=b.baseWeapon;
+    b.clip=(specs[b.weapon]&&specs[b.weapon][0])?30:30;b.reloadAt=0;b.nextFire=now+300+Math.random()*500;b.reactionAt=0;b.target=null;b.lastSeen=null;b.investigate=null;b.aimTrack=0;b.path=null;b.pathAt=0;b.pathGoal=-1;b.state='PATROL';b.strafeAt=now+500;b.strafe=1;b.fr=b.fr||0;b.de=b.de||0;b.ragSeed=0;
+  }
+  function resetRoom(room,now=Date.now()) {
+    if(!room.botMap)return;
+    const count=room.cfg.bots,tdm=['tdm','bomb'].includes(room.cfg.mode),Tcount=tdm?Math.ceil(count/2):0;
+    room.botStates=[];
+    for(let i=0;i<count;i++){
+      const team=tdm?(i<Tcount?'T':'CT'):'p',weapon=room.cfg.mode==='sniper'?'awp':room.cfg.mode==='pistol'?'deagle':room.cfg.mode==='knife'?'knife':(team==='T'?'ak47':'m4a1');
+      const b={i,n:(tdm?team+' Bot ':'Bot ')+(i+1),team,x:0,y:0,z:0,yaw:0,pitch:0,duck:false,dead:false,hp:100,ar:100,weapon,baseWeapon:weapon,fr:0,de:0,state:'PATROL',path:null,target:null,skill:.62+(i%4)*.07};
+      room.botStates.push(b);spawnBot(room,b,now);
+    }
+    room.botStateAt=0;room.botLastTick=now;room.botLastBroadcast=0;room.botSounds=[];room.botRound=room.round||1;
+  }
+  function noteSound(room,point,team,kind,now=Date.now()) {
+    if(!room.botMap||!point||![point.x,point.y,point.z].every(Number.isFinite))return;
+    const nav=room.botMap,id=nearestNode(nav,point);if(id>=0){const t=team==='CT'?'T':'CT';nav.danger[t][id]=Math.min(100,nav.danger[t][id]+(kind==='gunfire'?30:12));}
+    room.botSounds=room.botSounds||[];room.botSounds.push({x:point.x,y:point.y,z:point.z,team,kind,at:now});if(room.botSounds.length>40)room.botSounds.splice(0,room.botSounds.length-40);
+  }
+  function applyDamage(room,bot,damage,group,now) {
+    const ratio=group==='l'?1:1.2;let actual=damage;
+    if(bot.ar>0&&group!=='l'){const absorbed=(damage-damage*ratio*.5)*.5;if(absorbed>bot.ar){actual=damage-bot.ar*2;bot.ar=0;}else{bot.ar-=absorbed;actual=damage*ratio*.5;}}
+    bot.hp=Math.max(0,bot.hp-actual);
+    if(bot.hp<=0&&!bot.dead){bot.dead=true;bot.deadAt=now;bot.de++;bot.ragSeed=((bot.i+1)*7919+(room.round||1)*104729+now)|0;bot.state='DEAD';return true;}
+    return false;
+  }
+  function playerShot(room,p,shot,now) {
+    if(!room.botMap||!Array.isArray(room.botStates)||!shot)return [];
+    const o=shot.o,d=shot.d,w=shot.weapon,spec=specs[w];if(!spec)return [];
+    let best=Infinity,hit=null,group='c';
+    for(const b of room.botStates){if(b.dead||b.team===p.team&&['tdm','bomb'].includes(room.cfg.mode))continue;
+      const t=rayCylinder(o,d,Math.min(best,spec[3]),b,22,76);if(t>=best)continue;
+      const end={x:o.x+d.x*t,y:o.y+d.y*t,z:o.z+d.z*t};if(blocked(room.botMap,o,d,t))continue;
+      best=t;hit=b;const headY=b.y+58;group=end.y>headY?'h':(end.y<b.y+22?'l':'c');
+    }
+    if(!hit)return [];
+    const base=Math.max(1,spec[0]*Math.pow(spec[1],best/500)),damage=base*(group==='h'?4:group==='l'?.75:1),dead=applyDamage(room,hit,damage,group,now);
+    const events=[{t:'bot-hurt',server:true,bot:hit.i,hp:hit.hp,ar:hit.ar,by:p.id,w,p:[o.x+d.x*best,o.y+d.y*best,o.z+d.z*best],g:group}];
+    if(dead){p.k=(p.k||0)+1;events.push({t:'bot-kill',server:true,bot:hit.i,by:p.id,bn:hit.n,bt:hit.team,w,g:group,hs:group==='h'});}
+    return events;
+  }
+  function tick(room,dt,now) {
+    if(!room.botMap||!room.botStates||!room.botStates.length)return [];
+    const map=room.botMap,players=[...room.players.values()].filter(p=>!p.dead&&p.x!==null&&p.ws&&p.ws.readyState===1);
+    if(now-(map.dangerAt||0)>3000){map.dangerAt=now;for(const a of Object.values(map.danger))for(let i=0;i<a.length;i++)a[i]*=.91;}
+    const events=[];
+    for(const b of room.botStates){
+      if(b.dead){if(room.cfg.mode!=='bomb'&&now-b.deadAt>3200)spawnBot(room,b,now);continue;}
+      let target=null,targetD=Infinity;
+      for(const p of players){if(p.team===b.team&&['tdm','bomb'].includes(room.cfg.mode))continue;const dx=p.x-b.x,dz=p.z-b.z,d=Math.hypot(dx,dz);if(d<targetD&&d<2450&&canSee(map,b,p)){target=p;targetD=d;}}
+      const sounds=(room.botSounds||[]).filter(q=>q.team!==b.team&&now-q.at<6200);
+      if(target){
+        if(b.target!==target.id)b.reactionAt=now+180+Math.random()*270;
+        b.target=target.id;b.lastSeen={x:target.x,y:target.y,z:target.z,at:now};b.aimTrack=clamp(b.aimTrack+dt*1.2,0,1);
+      }else{b.target=null;b.aimTrack=Math.max(0,b.aimTrack-dt*.45);}
+      let goal=null;
+      if(target&&now>=b.reactionAt&&targetD<1100){
+        b.state='ENGAGE';const dx=target.x-b.x,dz=target.z-b.z;
+        const desired=Math.atan2(-dx,-dz),step=220*Math.PI/180*dt;b.yaw=normAngle(b.yaw+clamp(normAngle(desired-b.yaw),-step,step));
+        const vy=(target.y+(target.duck?38:52))-(b.y+64),pitch=Math.atan2(vy,Math.max(1,targetD));b.pitch=clamp(b.pitch+clamp(normAngle(pitch-b.pitch),-step*.8,step*.8),-.95,.95);
+        b.strafeAt=b.strafeAt||now;if(now>b.strafeAt){b.strafeAt=now+600+Math.random()*600;b.strafe=Math.random()<.5?-1:1;}
+        const ideal=400,forward=targetD>ideal?1:targetD<190?-.45:0,side=b.strafe*.55;
+        if(targetD>280){const vx=dx/targetD*forward-dz/targetD*side,vz=dz/targetD*forward+dx/targetD*side;moveOnNav(map,b,vx*180*dt,vz*180*dt,dt);}
+        const spec=specs[b.weapon]||specs.ak47;
+        if(now>=b.nextFire&&now>=b.reloadAt){
+          if(b.clip<=0){b.reloadAt=now+2.2;b.clip=30;b.state='RETREAT';}
+          else{
+            b.nextFire=now+Math.max(.08,(spec&&spec[2]||100)/1000)*(b.weapon==='awp'||b.weapon==='scout'?1.1:1);
+            b.clip--;
+            events.push({t:'bot-fire',server:true,bot:b.i,n:b.n,team:b.team,w:b.weapon,o:[b.x,b.y+58,b.z],yaw:b.yaw,pitch:b.pitch});
+            const accuracy=clamp((.2+b.aimTrack*.5)*b.skill*(targetD<500?1:clamp(1-targetD/3600,.3,.9)),.06,.86);
+            const spread=(1-accuracy)*.035,shotYaw=b.yaw+(Math.random()-.5)*spread,shotPitch=b.pitch+(Math.random()-.5)*spread*.7,dir={x:-Math.sin(shotYaw)*Math.cos(shotPitch),y:Math.sin(shotPitch),z:-Math.cos(shotYaw)*Math.cos(shotPitch)},origin={x:b.x,y:b.y+58,z:b.z};
+            const t=rayCylinder(origin,dir,targetD+80,target,22,target.duck?54:76);
+            if(t<Infinity&&!blocked(map,origin,dir,t)){
+              const point=[origin.x+dir.x*t,origin.y+dir.y*t,origin.z+dir.z*t],g=point[1]>target.y+(target.duck?54:76)*.68?'h':point[1]<target.y+20?'l':'c';
+              const damage=Math.max(1,(spec&&spec[0]||28)*Math.pow(spec&&spec[1]||.98,t/500)),dead=target.ar>0&&g!=='l'?false:false;
+              const ratio=g==='l'?1:1.2,raw=damage*(g==='h'?4:g==='l'?.75:1),arm=target.ar>0&&g!=='l';
+              let actual=raw;if(arm){const absorb=(raw-raw*ratio*.5)*.5;if(absorb>target.ar){actual=raw-target.ar*2;target.ar=0;}else{target.ar-=absorb;actual=raw*ratio*.5;}}
+              target.hp=Math.max(0,target.hp-actual);const teamHit=target.team===b.team&&['tdm','bomb'].includes(room.cfg.mode);
+              events.push({t:'h',server:true,bot:true,bi:b.i,bn:b.n,bt:b.team,f:'bot:'+b.i,to:target.id,d:Math.round(damage),ar:ratio,g,w:b.weapon,p:point,n:[-dir.x,-dir.y,-dir.z],m:'bullet'});
+              if(target.hp<=0){target.dead=true;target.de=(target.de||0)+1;target.deathAt=now;target.deathPos=[target.x,target.y,target.z];b.fr++;events.push({t:'d',server:true,bot:true,id:target.id,by:'bot:'+b.i,bn:b.n,bt:b.team,w:b.weapon,h:g==='h',g,dmg:Math.round(raw),rs:cryptoSeed(),kp:[b.x,b.y,b.z],vp:[target.x,target.y,target.z],vy:b.yaw});}
+            }
+          }
+        }
+      }else{
+        const sound=sounds.sort((a,c)=>dist2(a,b)-dist2(c,b))[0];
+        if(sound){b.state='INVESTIGATE';goal=sound;}
+        else if(b.lastSeen&&now-b.lastSeen.at<6200){b.state='INVESTIGATE';goal=b.lastSeen;}
+        else{
+          const tm=b.team==='CT'?'CT':'T',danger=map.danger[tm];let best=-Infinity,idx=-1;
+          for(let i=0;i<Math.min(map.nodes.length,600);i++){const n=map.nodes[(i*37+b.i*19)%map.nodes.length],v=danger[(i*37+b.i*19)%map.nodes.length]||0,d=Math.hypot(n.x-b.x,n.z-b.z);const score=v*2-d*.025;if(score>best&&d<900){best=score;idx=(i*37+b.i*19)%map.nodes.length;}}
+          if(idx>=0&&best>12){b.state='INVESTIGATE';goal=map.nodes[idx];}
+          else{b.state='PATROL';if(!b.patrolGoal||Math.hypot(b.patrolGoal.x-b.x,b.patrolGoal.z-b.z)<100||now>(b.patrolAt||0)){b.patrolGoal=map.nodes[Math.floor(Math.random()*map.nodes.length)];b.patrolAt=now+3500+Math.random()*3000;}goal=b.patrolGoal;}
+        }
+      }
+      if(goal&&!(target&&now>=b.reactionAt&&targetD<1100))followGoal(map,b,goal,dt);
+    }
+    room.botSounds=(room.botSounds||[]).filter(q=>now-q.at<6500);
+    return events;
+  }
+  function cryptoSeed(){return (Math.random()*2147483646|0)+1;}
+  function moveOnNav(map,b,dx,dz,dt) {
+    const speed=Math.hypot(dx,dz);if(speed<.001)return;
+    const dest={x:b.x+dx,y:b.y,z:b.z+dz},id=nearestNode(map,dest);if(id<0)return;
+    const n=map.nodes[id],max=Math.max(20,map.C*.85);
+    if(Math.hypot(n.x-dest.x,n.z-dest.z)>max)return;
+    b.x=dest.x;b.z=dest.z;b.y+=(n.y-b.y)*Math.min(1,dt*8);
+  }
+  function followGoal(map,b,g,dt) {
+    const now=Date.now();if(!b.path||now>(b.pathAt||0)||!Number.isFinite(b.pathGoal)){const a=nearestNode(map,b),z=nearestNode(map,g);b.path=a>=0&&z>=0?findPath(map,a,z,b.team):null;b.pathIndex=1;b.pathGoal=z;b.pathAt=now+700;}
+    if(!b.path||b.pathIndex>=b.path.length)return;
+    let n=map.nodes[b.path[b.pathIndex]];
+    if(Math.hypot(n.x-b.x,n.z-b.z)<40&&Math.abs(n.y-b.y)<28){b.pathIndex++;if(b.pathIndex>=b.path.length)return;n=map.nodes[b.path[b.pathIndex]];}
+    const dx=n.x-b.x,dz=n.z-b.z,d=Math.hypot(dx,dz)||1,speed=185*dt,k=Math.min(1,speed/d);b.x+=dx*k;b.z+=dz*k;b.y+=(n.y-b.y)*Math.min(1,dt*6);
+    const wanted=Math.atan2(-dx,-dz),step=220*Math.PI/180*dt;b.yaw=normAngle(b.yaw+clamp(normAngle(wanted-b.yaw),-step,step));
+  }
+  return{buildMap,resetRoom,tick,noteSound,playerShot,blocked};
+}
+module.exports={createBotRuntime,nearestNode,findPath,rayAabb,rayTri,rayCylinder};
