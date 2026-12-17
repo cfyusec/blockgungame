@@ -18,11 +18,11 @@ const safeCode = v => /^[A-Z0-9]{4}$/.test(String(v || '').toUpperCase());
 const same = (a,b) => { try { const x=Buffer.isBuffer(a)?a:Buffer.from(String(a)), y=Buffer.isBuffer(b)?b:Buffer.from(String(b)); return x.length===y.length && crypto.timingSafeEqual(x,y); } catch { return false; } };
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 const weapons = {
-  ak47:[36,.98,95,8000],m4a1:[33,.97,88,8000],aug:[32,.96,90,8000],sg552:[33,.955,90,8000],galil:[30,.98,88,8000],famas:[30,.96,83,8000],
-  awp:[115,.99,1500,12000],scout:[75,.98,1250,9000],g3sg1:[80,.98,250,10000],sg550:[70,.98,250,10000],
-  deagle:[54,.81,225,7000],glock18:[25,.75,165,6000],usp:[34,.79,150,6500],p228:[32,.8,150,6000],fiveseven:[20,.885,150,6000],elite:[36,.75,120,6000],
-  mp5:[26,.84,75,6500],p90:[26,.84,70,6500],tmp:[20,.85,70,6000],mac10:[29,.82,75,6000],ump45:[30,.82,105,6500],m249:[18,.97,80,8000],
-  m3:[30,.72,880,4200],xm1014:[20,.7,250,4200],knife:[34,1,280,100]
+  ak47:[36,.98,95,8000,30],m4a1:[33,.97,88,8000,30],aug:[32,.96,82.5,8000,30],sg552:[33,.955,82.5,8000,30],galil:[30,.98,87.5,8000,35],famas:[30,.96,82.5,8000,25],
+  awp:[115,.99,1500,12000,10],scout:[75,.98,1250,9000,10],g3sg1:[80,.98,250,10000,20],sg550:[70,.98,250,10000,30],
+  deagle:[54,.81,225,7000,7],glock18:[25,.75,165,6000,20],usp:[34,.79,150,6500,12],p228:[32,.8,150,6000,13],fiveseven:[20,.885,150,6000,20],elite:[36,.75,120,6000,30],
+  mp5:[26,.84,75,6500,30],p90:[26,.84,70,6500,50],tmp:[20,.85,70,6000,30],mac10:[29,.82,75,6000,30],ump45:[30,.82,105,6500,25],m249:[18,.97,80,8000,100],
+  m3:[30,.72,880,4200,8],xm1014:[20,.7,250,4200,7],knife:[34,1,350,100,0]
 };
 const botRuntime = createBotRuntime(weapons);
 function publicPlayer(p) {
@@ -54,7 +54,7 @@ const server=http.createServer(async(req,res)=>{
       const ownerToken=suppliedOwnerToken.length>=32?suppliedOwnerToken:token(),cfg=b.cfg||{};
       const room={code,name:safeText(b.name||code,32),passwordHash:String(b.passwordHash||'').slice(0,80),
         ownerHash:hash(ownerToken),cfg:{mode:['dm','tdm','bomb','knife','sniper','pistol','train'].includes(cfg.mode)?cfg.mode:'dm',
-        max:clamp(+cfg.max||10,2,MAX_PLAYERS),ff:!!cfg.ff,frag:clamp(+cfg.frag||30,5,200),bots:clamp(Math.round(+cfg.bots||0),0,16),botAuthority:'server'},
+        max:clamp(+cfg.max||10,2,MAX_PLAYERS),ff:!!cfg.ff,frag:clamp(+cfg.frag||30,5,200),bots:clamp(Math.round(+cfg.bots||0),0,16),diff:clamp(Math.round(Number.isFinite(+cfg.diff)?+cfg.diff:1),0,3),botAuthority:'server'},
         players:new Map(),drops:new Map(),bans:new Set(),round:1,createdAt:Date.now(),lastEmpty:0,lastRosterAt:0,startedAt:0,warmupUntil:0,readyGate:false,botAuthority:'server',botMap:null,botMapUpload:null,botStates:[],botLastBroadcast:0,botSounds:[]};
       rooms.set(code,room);
       return json(res,201,{ok:true,ownerToken});
