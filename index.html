@@ -1962,9 +1962,8 @@ function ragTick(dt){
   try{
    if(S.gfx.ragCleanup5s!==false&&Number.isFinite(R.createdAt)&&now-R.createdAt>=5000){
     const localCorpse=H===PCORPSE,root=H.g,remote=localCorpse?null:RPLIST().find(q=>q&&q.H===H),bot=localCorpse?null:bots.find(q=>q&&q.H===H);
-    ragClear(H);
-    if(localCorpse){if(root)scene.remove(root);PCORPSE=null;PH.g.visible=!P.dead;}
-    else{if(root)root.visible=false;if(remote&&remote.m)remote.m.visible=false;if(bot&&bot.m)bot.m.visible=false;}
+    if(localCorpse){ragClear(H);if(root)scene.remove(root);PCORPSE=null;PH.g.visible=!P.dead;}
+    else{unragdoll(H);if(root)root.visible=false;if(remote&&remote.m)remote.m.visible=false;if(bot&&bot.m)bot.m.visible=false;}
     i--;continue;
    }
    if(!ragDetailWanted(R)){
