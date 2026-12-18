@@ -280,7 +280,7 @@ function acceptSnapshot(room,p,msg) {
     }
     if(t==='bot-melee'){
       if(room.botAuthority!=='server'||room.readyGate||p.dead||p.active!=='knife')continue;
-      for(const ev of botRuntime.playerMelee(room,p,Number(raw.bot),raw.g,Date.now())){accepted.push(ev);if(ev.t==='bot-kill')rosterChanged=true;}
+      for(const ev of botRuntime.playerMelee(room,p,Number(raw.bot),raw.g,Date.now())){accepted.push(ev);if(ev.t==='bot-kill'){rosterChanged=true;const deadBot=room.botStates.find(b=>b.i===ev.bot),drop=registerBotDeathWeaponDrop(room,deadBot,Date.now());if(drop)accepted.push(drop);}}
       continue;
     }
     if(t==='bot-grenade'||t==='bot-flash'){
@@ -289,7 +289,7 @@ function acceptSnapshot(room,p,msg) {
          !Array.isArray(pos)||pos.length!==3||!pos.every(v=>Number.isFinite(+v))||
          Math.hypot(+pos[0]-g.origin[0],+pos[1]-g.origin[1],+pos[2]-g.origin[2])>2200)continue;
       p.lastGrenade=null;
-      if(t==='bot-grenade')for(const ev of botRuntime.grenade(room,p,pos,now)){accepted.push(ev);if(ev.t==='bot-kill')rosterChanged=true;}
+      if(t==='bot-grenade')for(const ev of botRuntime.grenade(room,p,pos,now)){accepted.push(ev);if(ev.t==='bot-kill'){rosterChanged=true;const deadBot=room.botStates.find(b=>b.i===ev.bot),drop=registerBotDeathWeaponDrop(room,deadBot,now);if(drop)accepted.push(drop);}}
       else botRuntime.flash(room,p,pos,now);
       continue;
     }
