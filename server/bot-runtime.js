@@ -133,7 +133,7 @@ function createBotRuntime(weaponSpecs) {
     const map=room.botMap,team=b.team,list=(map.spawns[team]&&map.spawns[team].length?map.spawns[team]:map.spawns.p)||[];
     let p=list.length?list[(Math.random()*list.length)|0]:null;
     if(!p){let best=0;for(let i=1;i<map.nodes.length;i++)if(Math.random()<.02)best=i;const n=map.nodes[best];p=n;}
-    b.x=p.x;b.y=p.y;b.z=p.z;b.yaw=Number(p.yaw)||0;b.pitch=0;b.hp=100;b.ar=100;b.dead=false;b.deadAt=0;b.weapon=b.baseWeapon;
+    b.x=p.x;b.y=p.y;b.z=p.z;b.yaw=Number(p.yaw)||0;b.pitch=0;b.hp=100;b.ar=100;b.dead=false;b.deadAt=0;b.plantProgress=0;b.plantSentRound=0;b.defuseProgress=0;b.defuseSentRound=0;b.weapon=b.baseWeapon;
     b.clip=(specs[b.weapon]&&specs[b.weapon][4])||30;b.blindUntil=0;b.reloadAt=0;b.nextFire=now+300+Math.random()*500;b.reactionAt=0;b.target=null;b.aimHead=false;b.aimNoise=0;b.lastSeen=null;b.investigate=null;b.aimTrack=0;b.path=null;b.pathAt=0;b.pathGoal=-1;b.jumping=false;b.jumpVy=0;b.jumpTargetX=0;b.jumpTargetY=0;b.jumpTargetZ=0;b.jumpAt=0;b.duck=false;b.duckUntil=0;b.nextDuck=now+900;b.state='PATROL';b.strafeAt=now+500;b.strafe=1;b.fr=b.fr||0;b.de=b.de||0;b.ragSeed=0;
   }
   function resetRoom(room,now=Date.now()) {
@@ -153,7 +153,7 @@ function createBotRuntime(weaponSpecs) {
     room.botSounds=[];room.botRound=room.round||1;room.botLastTick=now;
   }
   function snapshot(room) {
-    return (room.botStates||[]).map(b=>({i:b.i,n:b.n,team:b.team,x:+b.x.toFixed(1),y:+b.y.toFixed(1),z:+b.z.toFixed(1),yaw:+b.yaw.toFixed(3),pitch:+b.pitch.toFixed(3),duck:!!b.duck,dead:!!b.dead,hp:b.hp,ar:b.ar,w:b.weapon,fr:b.fr||0,de:b.de||0,state:b.state,ragSeed:b.ragSeed||0}));
+    return (room.botStates||[]).map(b=>({i:b.i,n:b.n,team:b.team,x:+b.x.toFixed(1),y:+b.y.toFixed(1),z:+b.z.toFixed(1),yaw:+b.yaw.toFixed(3),pitch:+b.pitch.toFixed(3),duck:!!b.duck,dead:!!b.dead,hp:b.hp,ar:b.ar,w:b.weapon,fr:b.fr||0,de:b.de||0,state:b.state,spotted:b.target||'',spotTeam:b.target?b.team:'',ragSeed:b.ragSeed||0}));
   }
   function noteSound(room,point,team,kind,now=Date.now()) {
     if(!room.botMap||!point||![point.x,point.y,point.z].every(Number.isFinite))return;
@@ -223,6 +223,12 @@ function createBotRuntime(weaponSpecs) {
       bot.blindUntil=Math.max(bot.blindUntil||0,now+(1-len/1450)*4300+500);
     }
   }
+  function safeBombEscape(map,b,bomb) {
+    if(!bomb||!map.nodes.length)return null;
+    let best=null,score=Infinity;
+    for(let i=0;i<map.nodes.length;i++){const n=map.nodes[i],away=Math.hypot(n.x-bomb.x,n.z-bomb.z);if(away<900||Math.abs(n.y-b.y)>220)continue;const travel=Math.hypot(n.x-b.x,n.z-b.z),value=travel+Math.max(0,1250-away)*1.8;if(value<score){score=value;best=n;}}
+    return best;
+  }
   function stepBotJump(map,b,dt,now) {
     if(!b.jumping)return;
     b.jumpVy-=720*dt;b.y+=b.jumpVy*dt;
@@ -237,7 +243,7 @@ function createBotRuntime(weaponSpecs) {
   }
   function tick(room,dt,now) {
     if(!room.botMap||!room.botStates||!room.botStates.length)return [];
-    const map=room.botMap,players=[...room.players.values()].filter(p=>!p.dead&&p.x!==null&&p.ws&&p.ws.readyState===1),profile=BOT_DIFFICULTY[difficultyOf(room)];
+    const map=room.botMap,players=[...room.players.values()].filter(p=>!p.dead&&p.x!==null&&p.ws&&p.ws.readyState===1),profile=BOT_DIFFICULTY[difficultyOf(room)],objective=room.cfg.mode==='bomb'&&room.botObjective&&room.botObjective.round===(room.round||1)&&now-(room.botObjective.at||0)<1800?room.botObjective:null;
     if(now-(map.dangerAt||0)>3000){map.dangerAt=now;for(const a of Object.values(map.danger))for(let i=0;i<a.length;i++)a[i]*=.91;}
     const events=[];
     for(const b of room.botStates){
@@ -254,14 +260,37 @@ function createBotRuntime(weaponSpecs) {
         }
         b.target=target.id;b.lastSeen={x:target.x,y:target.y,z:target.z,at:now};b.aimTrack=clamp(b.aimTrack+dt*(.65+b.skill*.95),0,1);
       }else{b.target=null;b.aimTrack=Math.max(0,b.aimTrack-dt*.45);}
-      let goal=null;
+      let goal=null,objectiveGoal=null,objectiveState='';
+      const liveObjective=objective&&objective.phase==='live';
+      const carrierIsBot=objective&&objective.carrier&&objective.carrier.kind==='bot';
+      const isCarrier=!!(carrierIsBot&&objective.carrier.index===b.i);
+      const isDroppedPicker=!!(objective&&objective.drop&&b.team==='T'&&room.botStates.filter(q=>!q.dead&&q.team==='T').sort((a,c)=>Math.hypot(a.x-objective.drop.x,a.z-objective.drop.z)-Math.hypot(c.x-objective.drop.x,c.z-objective.drop.z))[0]===b);
+      const retreatBomb=!!(liveObjective&&objective.planted&&objective.timeLeft<=10&&objective.bomb);
+      if(liveObjective&&retreatBomb){objectiveGoal=safeBombEscape(map,b,objective.bomb);objectiveState='RETREAT';}
+      else if(liveObjective&&objective.planted&&objective.bomb){
+        if(b.team==='CT'){
+          const defuser=room.botStates.filter(q=>!q.dead&&q.team==='CT').sort((a,c)=>Math.hypot(a.x-objective.bomb.x,a.z-objective.bomb.z)-Math.hypot(c.x-objective.bomb.x,c.z-objective.bomb.z))[0];
+          if(defuser===b){objectiveGoal=objective.bomb;objectiveState='DEFUSE';const d=Math.hypot(b.x-objective.bomb.x,b.z-objective.bomb.z);if(d<44&&!target){b.defuseProgress=(b.defuseProgress||0)+dt;if(b.defuseProgress>=10&&!b.defuseSentRound){b.defuseSentRound=objective.round;events.push({t:'bot-defuse',bot:b.i,round:objective.round});}}else b.defuseProgress=0;}
+          else{b.defuseProgress=0;objectiveGoal=map.nodes[(b.i*37)%map.nodes.length];objectiveState='HUNT';}
+        }else{const a=b.i*2.399963229728653;objectiveGoal={x:objective.bomb.x+Math.cos(a)*220,y:objective.bomb.y,z:objective.bomb.z+Math.sin(a)*220};objectiveState='GUARD';}
+      }else if(liveObjective&&!objective.planted){
+        const site=objective.site||(map.sites[0]||null);
+        if(objective.drop&&isDroppedPicker){objectiveGoal=objective.drop;objectiveState='PICKUP';}
+        else if(b.team==='T'&&site){
+          if(isCarrier){objectiveGoal=site;objectiveState='PLANT';const radius=clamp(+site.r*.28,60,150);if(Math.hypot(b.x-site.x,b.z-site.z)<=radius){b.plantProgress=(b.plantProgress||0)+dt;if(b.plantProgress>=3.2&&!b.plantSentRound){b.plantSentRound=objective.round;events.push({t:'bot-plant',bot:b.i,round:objective.round,p:[b.x,b.y,b.z]});}}else b.plantProgress=0;}
+          else if(objective.carrier&&objective.carrier.kind==='player'){const carrier=players.find(p=>p.id===objective.carrier.id);if(carrier){objectiveGoal={x:carrier.x+Math.cos(b.i*2.4)*115,y:carrier.y,z:carrier.z+Math.sin(b.i*2.4)*115};objectiveState='ESCORT';}else{objectiveGoal=site;objectiveState='RUSH';}}
+          else if(b.i%5===1||b.i%5===3){const a=(b.i%5)*1.2566;objectiveGoal={x:site.x+Math.cos(a)*260,y:site.y,z:site.z+Math.sin(a)*260};objectiveState='FLANK';}
+          else{objectiveGoal=site;objectiveState='RUSH';}
+        }else if(b.team==='CT'&&site){objectiveGoal=site;objectiveState='DEFEND';}
+      }
       if(target&&now>=b.reactionAt&&targetD<1100){
         b.state='ENGAGE';const dx=target.x-b.x,dz=target.z-b.z;
         const desired=Math.atan2(-dx,-dz),step=profile.turn*Math.PI/180*dt;b.yaw=normAngle(b.yaw+clamp(normAngle(desired-b.yaw),-step,step));
         const aimHeight=target.duck?(b.aimHead?45:25):(b.aimHead?66:39),aimY=target.y+aimHeight+(b.aimNoise||0),vy=aimY-(b.y+58),pitch=Math.atan2(vy,Math.max(1,targetD));b.pitch=clamp(b.pitch+clamp(normAngle(pitch-b.pitch),-step*.8,step*.8),-.95,.95);
         b.strafeAt=b.strafeAt||now;if(now>b.strafeAt){b.strafeAt=now+600+Math.random()*600;b.strafe=Math.random()<.5?-1:1;}
         const ideal=400,forward=targetD>ideal?1:targetD<190?-.45:0,side=b.strafe*.55;
-        if(targetD>280){const vx=dx/targetD*forward-dz/targetD*side,vz=dz/targetD*forward+dx/targetD*side;moveOnNav(map,b,vx*180*dt,vz*180*dt,dt);}
+        if(retreatBomb){const rx=b.x-objective.bomb.x,rz=b.z-objective.bomb.z,rl=Math.hypot(rx,rz)||1;moveOnNav(map,b,rx/rl*185*dt,rz/rl*185*dt,dt);}
+        else if(targetD>280){const vx=dx/targetD*forward-dz/targetD*side,vz=dz/targetD*forward+dx/targetD*side;moveOnNav(map,b,vx*180*dt,vz*180*dt,dt);}
         const spec=specs[b.weapon]||specs.ak47;
         if(now>=b.nextFire&&now>=b.reloadAt){
           const magazine=(spec&&spec[4])||30;
@@ -286,14 +315,15 @@ function createBotRuntime(weaponSpecs) {
           }
         }
       }else{
+        if(objectiveGoal){goal=objectiveGoal;b.state=objectiveState;}
         const sound=sounds.sort((a,c)=>dist2(a,b)-dist2(c,b))[0];
-        if(sound){b.state='INVESTIGATE';goal=sound;}
-        else if(b.lastSeen&&now-b.lastSeen.at<6200){b.state='INVESTIGATE';goal=b.lastSeen;}
+        if(!objectiveGoal&&sound){b.state='INVESTIGATE';goal=sound;}
+        else if(!objectiveGoal&&b.lastSeen&&now-b.lastSeen.at<6200){b.state='INVESTIGATE';goal=b.lastSeen;}
         else{
           const tm=b.team==='CT'?'CT':'T',danger=map.danger[tm];let best=-Infinity,idx=-1;
           for(let i=0;i<Math.min(map.nodes.length,600);i++){const n=map.nodes[(i*37+b.i*19)%map.nodes.length],v=danger[(i*37+b.i*19)%map.nodes.length]||0,d=Math.hypot(n.x-b.x,n.z-b.z);const score=v*2-d*.025;if(score>best&&d<900){best=score;idx=(i*37+b.i*19)%map.nodes.length;}}
-          if(idx>=0&&best>12){b.state='INVESTIGATE';goal=map.nodes[idx];}
-          else{b.state='PATROL';if(!b.patrolGoal||Math.hypot(b.patrolGoal.x-b.x,b.patrolGoal.z-b.z)<100||now>(b.patrolAt||0)){b.patrolGoal=map.nodes[Math.floor(Math.random()*map.nodes.length)];b.patrolAt=now+3500+Math.random()*3000;}goal=b.patrolGoal;}
+          if(!objectiveGoal&&idx>=0&&best>12){b.state='INVESTIGATE';goal=map.nodes[idx];}
+          else if(!objectiveGoal){b.state='PATROL';if(!b.patrolGoal||Math.hypot(b.patrolGoal.x-b.x,b.patrolGoal.z-b.z)<100||now>(b.patrolAt||0)){b.patrolGoal=map.nodes[Math.floor(Math.random()*map.nodes.length)];b.patrolAt=now+3500+Math.random()*3000;}goal=b.patrolGoal;}
         }
       }
       if(target&&now>=b.reactionAt&&targetD<1100&&now>=(b.nextDuck||0)){
