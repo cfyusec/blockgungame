@@ -278,7 +278,7 @@ function createBotRuntime(weaponSpecs) {
         if(objective.drop&&isDroppedPicker){objectiveGoal=objective.drop;objectiveState='PICKUP';}
         else if(b.team==='T'&&site){
           if(isCarrier){objectiveGoal=site;objectiveState='PLANT';const radius=clamp(+site.r*.28,60,150);if(Math.hypot(b.x-site.x,b.z-site.z)<=radius){b.plantProgress=(b.plantProgress||0)+dt;if(b.plantProgress>=3.2&&!b.plantSentRound){b.plantSentRound=objective.round;events.push({t:'bot-plant',bot:b.i,round:objective.round,p:[b.x,b.y,b.z]});}}else b.plantProgress=0;}
-          else if(objective.carrier&&objective.carrier.kind==='player'){const carrier=players.find(p=>p.id===objective.carrier.id);if(carrier){objectiveGoal={x:carrier.x+Math.cos(b.i*2.4)*115,y:carrier.y,z:carrier.z+Math.sin(b.i*2.4)*115};objectiveState='ESCORT';}else{objectiveGoal=site;objectiveState='RUSH';}}
+          else if(objective.carrier&&objective.carrier.kind==='player'){if(b.i%5===1||b.i%5===3){const a=(b.i%5)*1.2566;objectiveGoal={x:site.x+Math.cos(a)*260,y:site.y,z:site.z+Math.sin(a)*260};objectiveState='FLANK';}else{const carrier=players.find(p=>p.id===objective.carrier.id);if(carrier){objectiveGoal={x:carrier.x+Math.cos(b.i*2.4)*115,y:carrier.y,z:carrier.z+Math.sin(b.i*2.4)*115};objectiveState='ESCORT';}else{objectiveGoal=site;objectiveState='RUSH';}}}
           else if(b.i%5===1||b.i%5===3){const a=(b.i%5)*1.2566;objectiveGoal={x:site.x+Math.cos(a)*260,y:site.y,z:site.z+Math.sin(a)*260};objectiveState='FLANK';}
           else{objectiveGoal=site;objectiveState='RUSH';}
         }else if(b.team==='CT'&&site){objectiveGoal=site;objectiveState='DEFEND';}
