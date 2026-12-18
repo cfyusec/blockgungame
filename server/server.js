@@ -93,6 +93,26 @@ function removePlayer(room,p,reason,ban=false) {
   try{p.ws.close(4001,'Removed from room');}catch{}
   sendRoster(room);completeReadyGate(room);if(!room.players.size)room.lastEmpty=Date.now();
 }
+const DROP_GUNS=new Set(Object.keys(weapons).filter(id=>id!=='knife'));
+function registerDeathWeaponDrops(room,victim,events,now=Date.now()){
+  if(!victim||victim.deathDropIssued||!Number.isFinite(victim.x)||!Number.isFinite(victim.y)||!Number.isFinite(victim.z))return;
+  victim.deathDropIssued=true;
+  const ids=[victim.active,...(Array.isArray(victim.weapons)?victim.weapons:[])].map(v=>String(v||'').toLowerCase()).filter((id,i,a)=>DROP_GUNS.has(id)&&a.indexOf(id)===i).slice(0,2);
+  const yaw=Number(victim.yaw)||0,dx=-Math.sin(yaw),dz=-Math.cos(yaw);
+  ids.forEach((id,i)=>{
+    const uid='pd'+crypto.randomBytes(6).toString('hex'),pos=[victim.x,victim.y+24,victim.z],vel=[dx*115+(i?34:-34),105,dz*115];
+    room.drops.set(uid,{uid,id,pos,owner:victim.id,created:now});
+    events.push({t:'p',server:true,uid,id,p:pos,v:vel,a:null,by:victim.id});
+  });
+  victim.weapons=(victim.weapons||[]).filter(id=>!ids.includes(id));victim.active='';
+}
+function registerBotDeathWeaponDrop(room,bot,now=Date.now()){
+  const id=String(bot&&(bot.weapon||bot.w)||'').toLowerCase();if(!bot||!DROP_GUNS.has(id))return null;
+  const uid='bd'+crypto.randomBytes(6).toString('hex'),yaw=Number(bot.yaw)||0,pos=[+bot.x,+bot.y+24,+bot.z],vel=[-Math.sin(yaw)*115,105,-Math.cos(yaw)*115];
+  if(!pos.every(Number.isFinite))return null;
+  room.drops.set(uid,{uid,id,pos,owner:'bot:'+bot.i,created:now});
+  return{t:'p',server:true,uid,id,p:pos,v:vel,a:null,by:'bot:'+bot.i};
+}
 function acceptSnapshot(room,p,msg) {
   const a=msg.a;
   if(!Array.isArray(a)||a.length<11)return strike(room,p,'Malformed player snapshot');
@@ -108,11 +128,11 @@ function acceptSnapshot(room,p,msg) {
   const acceptedBombWarmupReset=!!(requestedBombWarmupReset&&bombWarmupResetWindow&&!p.bombWarmupReset);
   const repeatedBombWarmupReset=!!(requestedBombWarmupReset&&bombWarmupResetWindow&&p.bombWarmupReset&&now-(p.bombWarmupResetAt||0)<5000);
   const acknowledgeBombWarmupReset=acceptedBombWarmupReset||repeatedBombWarmupReset;
-  if(acceptedWarmupRespawn){p.dead=false;p.hp=100;p.ar=100;p.deathAt=0;p.x=null;p.y=null;p.z=null;p.lastState=0;}
+  if(acceptedWarmupRespawn){p.dead=false;p.hp=100;p.ar=100;p.deathAt=0;p.deathDropIssued=false;p.x=null;p.y=null;p.z=null;p.lastState=0;}
   // Allow exactly one client-authorized spawn reset after the server's warm-up deadline.
   // Clearing the old authoritative position prevents the anti-teleport speed check
   // from mistaking the legitimate round-start spawn move for a speed hack.
-  if(acknowledgeBombWarmupReset){const pistol=p.team==='T'?'glock18':'usp';if(acceptedBombWarmupReset){p.bombWarmupReset=true;p.bombWarmupResetAt=now;p.dead=false;p.hp=100;p.ar=0;p.deathAt=0;p.active=pistol;p.weapons=[pistol,'knife'];}p.x=null;p.y=null;p.z=null;p.lastState=0;}
+  if(acknowledgeBombWarmupReset){const pistol=p.team==='T'?'glock18':'usp';if(acceptedBombWarmupReset){p.bombWarmupReset=true;p.bombWarmupResetAt=now;p.dead=false;p.hp=100;p.ar=0;p.deathAt=0;p.deathDropIssued=false;p.active=pistol;p.weapons=[pistol,'knife'];}p.x=null;p.y=null;p.z=null;p.lastState=0;}
   if(p.lastState&&now-p.lastState<1000/MAX_SNAPSHOT_RATE-3)return;
   if(p.x!==null&&p.lastState){
     const dt=clamp((now-p.lastState)/1000,.03,.5),speed=Math.hypot(x-p.x,y-p.y,z-p.z)/dt;
@@ -161,7 +181,7 @@ function acceptSnapshot(room,p,msg) {
       botRuntime.noteSound(room,{x:+o[0],y:+o[1],z:+o[2]},p.team,'gunfire',time);
       if(room.botAuthority==='server'){
         const botEvents=botRuntime.playerShot(room,p,p.lastShotData,time);
-        for(const ev of botEvents){accepted.push(ev);if(ev.t==='bot-kill')rosterChanged=true;}
+        for(const ev of botEvents){accepted.push(ev);if(ev.t==='bot-kill'){rosterChanged=true;const deadBot=room.botStates.find(b=>b.i===ev.bot),drop=registerBotDeathWeaponDrop(room,deadBot,time);if(drop)accepted.push(drop);}}
       }
       accepted.push({...raw,f:p.id,w,sl:raw.sl?1:0});continue;
     }
@@ -189,6 +209,7 @@ function acceptSnapshot(room,p,msg) {
         const seed=crypto.randomInt(1,2147483646);
         accepted.push({t:'d',server:true,id:target.id,by:p.id,w,h:group==='h',g:group,dmg:Math.round(dmg),rs:seed,
           kp:[p.x,p.y,p.z],vp:[target.x,target.y,target.z],vy:p.yaw});
+        registerDeathWeaponDrops(room,target,accepted,Date.now());
         if(sameTeam&&room.cfg.mode==='bomb'&&room.cfg.ff&&(!room.warmupUntil||Date.now()>=room.warmupUntil)){
           p.teamKills=p.teamKills.filter(r=>r>=room.round-1&&r<=room.round);p.teamKills.push(room.round);
           p.money=Math.max(0,(p.money||0)-2500);
@@ -219,6 +240,7 @@ function acceptSnapshot(room,p,msg) {
         bot.fr=(bot.fr||0)+1;
         const seed=crypto.randomInt(1,2147483646);
         accepted.push({t:'d',server:true,bot:true,id:target.id,by:'bot:'+botId,bn:bot.n,bt:bot.team,w,h:group==='h',g:group,dmg:Math.round(base),rs:seed,kp:[bot.x,bot.y,bot.z],vp:[target.x,target.y,target.z],vy:bot.yaw});
+        registerDeathWeaponDrops(room,target,accepted,hitNow);
       }
       continue;
     }
@@ -228,12 +250,13 @@ function acceptSnapshot(room,p,msg) {
       if(!bot||!shooter)continue;
       bot.dead=true;bot.hp=0;shooter.k=(shooter.k||0)+1;rosterChanged=true;
       accepted.push({t:'bot-kill',server:true,bot:botId,by:shooter.id,bn:bot.n,bt:bot.team,w:weapons[String(raw.w||'').toLowerCase()]?String(raw.w).toLowerCase():'',g:['h','c','s','l'].includes(raw.g)?raw.g:'c',hs:!!raw.hs});
+      const botDrop=registerBotDeathWeaponDrop(room,bot,Date.now());if(botDrop)accepted.push(botDrop);
       continue;
     }
     if(t==='d'||t==='teamkill-kick'||t==='teamkill-penalty')continue;
     if(t==='r'){
       if(p.dead&&Date.now()-p.deathAt>=2200&&room.cfg.mode!=='bomb'){
-        p.dead=false;p.hp=100;p.ar=0;p.x=p.y=p.z=null;p.lastState=0;rosterChanged=true;
+        p.dead=false;p.hp=100;p.ar=0;p.deathDropIssued=false;p.x=p.y=p.z=null;p.lastState=0;rosterChanged=true;
         accepted.push({t:'r',server:true,id:p.id,f:p.id});
       }
       continue;
@@ -289,10 +312,12 @@ function acceptSnapshot(room,p,msg) {
   broadcast(room,{type:'snapshot',payload:statePayload},p.ws);
   if(acknowledgeBombWarmupReset){p.x=p.y=p.z=null;p.lastState=0;send(p.ws,{type:'bomb-warmup-reset-ok'});}
   if(room.botAuthority!=='server'&&p.role==='owner'&&accepted.some(ev=>(ev.t==='h'&&ev.bot)||(ev.t==='d'&&ev.bot)||ev.t==='bot-kill'))send(p.ws,{type:'bot-stats',bots:room.botStates||[]});
-  const botAckEvents=accepted.filter(ev=>(ev.t==='bot-hurt'||ev.t==='bot-kill')&&ev.by===p.id);
+  const botAckEvents=accepted.filter(ev=>((ev.t==='bot-hurt'||ev.t==='bot-kill')&&ev.by===p.id)||(ev.t==='p'&&String(ev.by||'').startsWith('bot:')));
   if(room.botAuthority==='server'&&botAckEvents.length)send(p.ws,{type:'bot-state',bots:botRuntime.snapshot(room),events:botAckEvents});
   const attackerEvents=accepted.filter(ev=>ev.t==='d'||ev.t==='teamkill-penalty');
   if(attackerEvents.length)send(p.ws,{type:'snapshot',payload:{a:statePayload.a,e:attackerEvents}});
+  const selfDropEvents=accepted.filter(ev=>ev.t==='p'&&ev.by===p.id);
+  if(selfDropEvents.length)send(p.ws,{type:'snapshot',payload:{a:statePayload.a,e:selfDropEvents}});
   if(rosterChanged){room.lastRosterAt=now;sendRoster(room);}else if(!room.lastRosterAt||now-room.lastRosterAt>1000){room.lastRosterAt=now;sendRoster(room);}
 }
 function botMapMessage(room,p,m){
@@ -401,6 +426,10 @@ setInterval(()=>{
     if(room.botAuthority!=='server'||!room.botMap||!room.cfg.bots||room.readyGate||!room.startedAt)continue;
     let events=[];
     try{events=botRuntime.tick(room,dt,now)||[];}catch(e){console.error('[server bot AI]',room.code,e);}
+    for(const ev of events.slice()){
+      if(ev&&ev.t==='bot-kill'&&Number.isInteger(ev.bot)){const deadBot=room.botStates.find(b=>b.i===ev.bot),drop=registerBotDeathWeaponDrop(room,deadBot,now);if(drop)events.push(drop);}
+      if(ev&&ev.t==='d'&&ev.server&&ev.bot){const victim=room.players.get(String(ev.id||''));if(victim)registerDeathWeaponDrops(room,victim,events,now);}
+    }
     if(now-(room.botLastBroadcast||0)>=100||events.length){
       room.botLastBroadcast=now;
       broadcast(room,{type:'bot-state',bots:botRuntime.snapshot(room),events});
