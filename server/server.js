@@ -107,7 +107,7 @@ function registerDeathWeaponDrops(room,victim,events,now=Date.now()){
   victim.weapons=(victim.weapons||[]).filter(id=>!ids.includes(id));victim.active='';
 }
 function registerBotDeathWeaponDrop(room,bot,now=Date.now()){
-  const id=String(bot&&(bot.weapon||bot.w)||'').toLowerCase();if(!bot||!DROP_GUNS.has(id))return null;
+  const id=String(bot&&(bot.dropW||bot.weapon||bot.w)||'').toLowerCase();if(!bot||!DROP_GUNS.has(id))return null;
   const uid='bd'+crypto.randomBytes(6).toString('hex'),yaw=Number(bot.yaw)||0,pos=[+bot.x,+bot.y+24,+bot.z],vel=[-Math.sin(yaw)*115,105,-Math.cos(yaw)*115];
   if(!pos.every(Number.isFinite))return null;
   room.drops.set(uid,{uid,id,pos,owner:'bot:'+bot.i,created:now});
@@ -160,7 +160,7 @@ function acceptSnapshot(room,p,msg) {
       const pitch=clamp(Number(raw.pitch)||0,-1.2,1.2);
       nextBots.push({i:raw.i,n:safeText(raw.n,24),team,x,y,z,yaw,pitch,duck:!!raw.duck,dead:!!raw.dead,
         hp:clamp(Number(raw.hp)||0,0,100),ar:clamp(Number(raw.ar)||0,0,100),
-        w:weapons[weapon]?weapon:'',ragSeed:Number.isInteger(raw.ragSeed)?raw.ragSeed:previous&&previous.ragSeed||0,fr:Math.max(previous&&previous.fr||0,clamp(Number(raw.fr)||0,0,999999)),de:Math.max(previous&&previous.de||0,clamp(Number(raw.de)||0,0,999999)),state});
+        w:weapons[weapon]?weapon:'',dropW:DROP_GUNS.has(String(raw.dropW||'').toLowerCase())?String(raw.dropW).toLowerCase():'',ragSeed:Number.isInteger(raw.ragSeed)?raw.ragSeed:previous&&previous.ragSeed||0,fr:Math.max(previous&&previous.fr||0,clamp(Number(raw.fr)||0,0,999999)),de:Math.max(previous&&previous.de||0,clamp(Number(raw.de)||0,0,999999)),state});
       seenBots.add(raw.i);
     }
     room.botStates=nextBots;
