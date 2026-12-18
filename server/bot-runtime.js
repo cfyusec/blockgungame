@@ -103,7 +103,7 @@ function createBotRuntime(weaponSpecs) {
     const triangles=[];
     if(Array.isArray(data.triangles))for(let i=0;i+8<data.triangles.length;i+=9){const t=data.triangles.slice(i,i+9).map(Number);if(t.every(Number.isFinite))triangles.push(t);}
     // Pre-scan every validated nav edge before the map becomes available to bots.
-    const edgeMeta=nodes.map(n=>n.a.map(to=>{const m=nodes[to],dy=m.y-n.y,len=Math.hypot(m.x-n.x,m.z-n.z);return{to,len,dy,jump:dy>18&&dy<=112,drop:dy< -24,crouch:Math.abs(dy)<18&&len<Math.max(96,C*1.5)};}));
+    const edgeMeta=nodes.map(n=>n.a.map(to=>{const m=nodes[to],dy=m.y-n.y,len=Math.hypot(m.x-n.x,m.z-n.z);return{to,len,dy,jump:dy>18&&dy<=112,drop:dy< -24,crouch:boxes.some(w=>w.x0<=((n.x+m.x)*.5)&&w.x1>=((n.x+m.x)*.5)&&w.z0<=((n.z+m.z)*.5)&&w.z1>=((n.z+m.z)*.5)&&w.y0>Math.min(n.y,m.y)+34&&w.y0<Math.min(n.y,m.y)+72)};}));
     const component=new Int32Array(nodes.length);component.fill(-1);let componentCount=0;
     for(let i=0;i<nodes.length;i++)if(component[i]<0){const stack=[i];component[i]=componentCount;while(stack.length){const u=stack.pop();for(const e of edgeMeta[u])if(component[e.to]<0){component[e.to]=componentCount;stack.push(e.to);}}componentCount++;}
     const cell=384,geoGrid=new Map(),globalTris=[];
