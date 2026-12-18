@@ -3479,7 +3479,7 @@ function gameSocketApplyBots(list){
   b.netWeapon=W[q.w]?q.w:b.w;b.netFr=+q.fr||0;b.netDe=+q.de||0;if(q.spotted&&q.spotTeam===MYTEAM)spottedNow.add(String(q.spotted));
   if(!b.netInitialized){b.p.set(b.netTx,b.netTy,b.netTz);b.yaw=b.netYaw;b.m.position.set(b.netTx,b.netTy,b.netTz);b.netInitialized=true;}
   if(q.dead&&!b.dead){b.p.set(b.netTx,b.netTy,b.netTz);b.m.position.set(b.netTx,b.netTy,b.netTz);b.yaw=b.netYaw;b.m.rotation.y=b.yaw;b.m.updateMatrixWorld(true);b.dead=true;b.dt=0;b.gy=b.p.y;b.rt=0;b.netDeadAt=performance.now();ragStart(b.H,b.m,null,false,'c',0,Number.isInteger(q.ragSeed)?q.ragSeed:((q.i+1)*7919+(BM.round||1)*104729)|0);}
-  else if(!q.dead&&b.dead){b.dead=false;b.dt=0;unragdoll(b.H);clearBodyMarks(b.H);}
+  else if(!q.dead&&b.dead){b.dead=false;b.dt=0;b.m.visible=true;unragdoll(b.H);clearBodyMarks(b.H);}
   b.hp=b.netHp;b.ar=b.netAr;b.fr=b.netFr;b.de=b.netDe;
   if(b.netWeapon!==b.w){b.w=b.netWeapon;setGun(b.H,b.w);}
  }
