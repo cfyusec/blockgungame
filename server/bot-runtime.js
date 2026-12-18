@@ -230,6 +230,7 @@ function createBotRuntime(weaponSpecs) {
   }
   function bombGuardGoal(map,b,bomb) {
     if(!map||!bomb||!map.nodes.length)return bomb;
+    const now=Date.now();if(b.bombGuardGoal&&now<(b.bombGuardUntil||0)&&b.bombGuardPoint&&Math.hypot(b.bombGuardPoint.x-bomb.x,b.bombGuardPoint.z-bomb.z)<8)return b.bombGuardGoal;
     const start=nearestNode(map,b),component=map.component&&start>=0?map.component[start]:-1,angle=(b.i+1)*2.399963229728653,danger=map.danger[b.team==='CT'?'CT':'T'];
     let best=null,score=Infinity;const stride=Math.max(1,Math.ceil(map.nodes.length/3500));
     for(let i=0;i<map.nodes.length;i+=stride){const n=map.nodes[i],radius=Math.hypot(n.x-bomb.x,n.z-bomb.z);if(radius<170||radius>620||Math.abs(n.y-bomb.y)>170)continue;if(component>=0&&map.component&&map.component[i]!==component)continue;
@@ -237,13 +238,14 @@ function createBotRuntime(weaponSpecs) {
       const value=travel+Math.abs(radius-350)*.65+da*125+(Number(danger&&danger[i])||0)*2.5;
       if(value<score){score=value;best=n;}
     }
-    return best||bomb;
+    b.bombGuardGoal=best||bomb;b.bombGuardPoint={x:bomb.x,z:bomb.z};b.bombGuardUntil=now+1800;return b.bombGuardGoal;
   }
   function safeBombEscape(map,b,bomb) {
     if(!bomb||!map.nodes.length)return null;
+    const now=Date.now();if(b.bombEscapeGoal&&now<(b.bombEscapeUntil||0)&&b.bombEscapePoint&&Math.hypot(b.bombEscapePoint.x-bomb.x,b.bombEscapePoint.z-bomb.z)<8)return b.bombEscapeGoal;
     let best=null,score=Infinity;
     for(let i=0;i<map.nodes.length;i++){const n=map.nodes[i],away=Math.hypot(n.x-bomb.x,n.z-bomb.z);if(away<900||Math.abs(n.y-b.y)>220)continue;const travel=Math.hypot(n.x-b.x,n.z-b.z),value=travel+Math.max(0,1250-away)*1.8;if(value<score){score=value;best=n;}}
-    return best;
+    b.bombEscapeGoal=best;b.bombEscapePoint={x:bomb.x,z:bomb.z};b.bombEscapeUntil=now+1800;return best;
   }
   function stepBotJump(map,b,dt,now) {
     if(!b.jumping)return;
