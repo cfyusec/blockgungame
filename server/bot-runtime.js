@@ -228,6 +228,17 @@ function createBotRuntime(weaponSpecs) {
       bot.blindUntil=Math.max(bot.blindUntil||0,now+(1-len/1450)*4300+500);
     }
   }
+  function bombGuardGoal(map,b,bomb) {
+    if(!map||!bomb||!map.nodes.length)return bomb;
+    const start=nearestNode(map,b),component=map.component&&start>=0?map.component[start]:-1,angle=(b.i+1)*2.399963229728653,danger=map.danger[b.team==='CT'?'CT':'T'];
+    let best=null,score=Infinity;const stride=Math.max(1,Math.ceil(map.nodes.length/3500));
+    for(let i=0;i<map.nodes.length;i+=stride){const n=map.nodes[i],radius=Math.hypot(n.x-bomb.x,n.z-bomb.z);if(radius<170||radius>620||Math.abs(n.y-bomb.y)>170)continue;if(component>=0&&map.component&&map.component[i]!==component)continue;
+      const a=Math.atan2(n.z-bomb.z,n.x-bomb.x),da=Math.abs(Math.atan2(Math.sin(a-angle),Math.cos(a-angle))),travel=Math.hypot(n.x-b.x,n.z-b.z)+Math.abs(n.y-b.y)*.8;
+      const value=travel+Math.abs(radius-350)*.65+da*125+(Number(danger&&danger[i])||0)*2.5;
+      if(value<score){score=value;best=n;}
+    }
+    return best||bomb;
+  }
   function safeBombEscape(map,b,bomb) {
     if(!bomb||!map.nodes.length)return null;
     let best=null,score=Infinity;
@@ -275,8 +286,8 @@ function createBotRuntime(weaponSpecs) {
       else if(liveObjective&&objective.planted&&objective.bomb){
         if(b.team==='CT'){
           const defuser=room.botStates.filter(q=>!q.dead&&q.team==='CT').sort((a,c)=>Math.hypot(a.x-objective.bomb.x,a.z-objective.bomb.z)-Math.hypot(c.x-objective.bomb.x,c.z-objective.bomb.z))[0];
-          if(defuser===b){objectiveGoal=objective.bomb;objectiveState='DEFUSE';const d=Math.hypot(b.x-objective.bomb.x,b.z-objective.bomb.z);if(d<44&&!target){b.defuseProgress=(b.defuseProgress||0)+dt;if(b.defuseProgress>=10&&!b.defuseSentRound){b.defuseSentRound=objective.round;events.push({t:'bot-defuse',bot:b.i,round:objective.round});}}else b.defuseProgress=0;}
-          else{b.defuseProgress=0;objectiveGoal=map.nodes[(b.i*37)%map.nodes.length];objectiveState='HUNT';}
+          if(defuser===b){objectiveGoal=objective.bomb;objectiveState='DEFUSE';const d=Math.hypot(b.x-objective.bomb.x,b.z-objective.bomb.z);if(d<44){b.defuseProgress=(b.defuseProgress||0)+dt;if(b.defuseProgress>=10&&!b.defuseSentRound){b.defuseSentRound=objective.round;events.push({t:'bot-defuse',bot:b.i,round:objective.round});}}else b.defuseProgress=0;}
+          else{b.defuseProgress=0;objectiveGoal=bombGuardGoal(map,b,objective.bomb);objectiveState='GUARD';}
         }else{const a=b.i*2.399963229728653;objectiveGoal={x:objective.bomb.x+Math.cos(a)*220,y:objective.bomb.y,z:objective.bomb.z+Math.sin(a)*220};objectiveState='GUARD';}
       }else if(liveObjective&&!objective.planted){
         const site=objective.site||(map.sites[0]||null);
