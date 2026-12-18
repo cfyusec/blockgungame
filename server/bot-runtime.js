@@ -66,6 +66,7 @@ function nearestNode(map,p) {
 }
 function findPath(map,start,goal,team) {
   if(start<0||goal<0||start===goal)return start===goal?[start]:null;
+  if(map.component&&map.component[start]!==map.component[goal])return null;
   const open=makeHeap(),g=new Map([[start,0]]),from=new Map(),closed=new Set(),goalN=map.nodes[goal],danger=map.danger[team]||[];
   const heuristic=i=>{const n=map.nodes[i];return Math.hypot(n.x-goalN.x,n.z-goalN.z)+Math.abs(n.y-goalN.y)*.55;};
   open.push({i:start,f:heuristic(start)});
@@ -74,7 +75,7 @@ function findPath(map,start,goal,team) {
     const cur=open.pop();if(closed.has(cur.i))continue;
     if(cur.i===goal){const path=[goal];let q=goal;while(from.has(q)){q=from.get(q);path.push(q);}path.reverse();return path;}
     closed.add(cur.i);const n=map.nodes[cur.i],base=g.get(cur.i)||0;
-    for(const id of n.a){if(closed.has(id))continue;const m=map.nodes[id],len=Math.hypot(m.x-n.x,m.z-n.z)+Math.abs(m.y-n.y)*1.1;
+    for(const edge of (map.edgeMeta&&map.edgeMeta[cur.i])||n.a.map(to=>({to,len:Math.hypot(map.nodes[to].x-n.x,map.nodes[to].z-n.z),dy:map.nodes[to].y-n.y,jump:false,crouch:false}))){const id=edge.to;if(closed.has(id))continue;const len=edge.len+Math.abs(edge.dy)*1.1+(edge.jump?24:0)+(edge.crouch?8:0);
       const risk=clamp(Number(danger[id])||0,0,100)*.7,ng=base+len+risk;
       if(ng<(g.get(id)??Infinity)){g.set(id,ng);from.set(id,cur.i);open.push({i:id,f:ng+heuristic(id)});}
     }
@@ -101,6 +102,10 @@ function createBotRuntime(weaponSpecs) {
     }
     const triangles=[];
     if(Array.isArray(data.triangles))for(let i=0;i+8<data.triangles.length;i+=9){const t=data.triangles.slice(i,i+9).map(Number);if(t.every(Number.isFinite))triangles.push(t);}
+    // Pre-scan every validated nav edge before the map becomes available to bots.
+    const edgeMeta=nodes.map(n=>n.a.map(to=>{const m=nodes[to],dy=m.y-n.y,len=Math.hypot(m.x-n.x,m.z-n.z);return{to,len,dy,jump:dy>18&&dy<=112,drop:dy< -24,crouch:Math.abs(dy)<18&&len<Math.max(96,C*1.5)};}));
+    const component=new Int32Array(nodes.length);component.fill(-1);let componentCount=0;
+    for(let i=0;i<nodes.length;i++)if(component[i]<0){const stack=[i];component[i]=componentCount;while(stack.length){const u=stack.pop();for(const e of edgeMeta[u])if(component[e.to]<0){component[e.to]=componentCount;stack.push(e.to);}}componentCount++;}
     const cell=384,geoGrid=new Map(),globalTris=[];
     const addTri=(t,i)=>{
       const xs=[t[0],t[3],t[6]],zs=[t[2],t[5],t[8]],x0=Math.floor(Math.min(...xs)/cell),x1=Math.floor(Math.max(...xs)/cell),z0=Math.floor(Math.min(...zs)/cell),z1=Math.floor(Math.max(...zs)/cell);
@@ -109,7 +114,7 @@ function createBotRuntime(weaponSpecs) {
     };
     triangles.forEach(addTri);
     const spawns=data.spawns||{},sites=Array.isArray(data.sites)?data.sites.filter(q=>q&&[q.x,q.y,q.z].every(Number.isFinite)).slice(0,8):[];
-    return{B,C,nz,nodes,grid,boxes,triangles,geoGrid,globalTris,cell,spawns,sites,killY:Number(data.killY)||-1e6,danger:{T:new Float32Array(nodes.length),CT:new Float32Array(nodes.length)}};
+    return{B,C,nz,nodes,grid,boxes,triangles,geoGrid,globalTris,cell,spawns,sites,edgeMeta,component,componentCount,killY:Number(data.killY)||-1e6,danger:{T:new Float32Array(nodes.length),CT:new Float32Array(nodes.length)}};
   }
   function blocked(map,o,d,max) {
     if(!map)return false;
@@ -217,7 +222,7 @@ function createBotRuntime(weaponSpecs) {
     if(!room.botMap||!Array.isArray(room.botStates)||!point||point.length!==3)return;
     const center={x:+point[0],y:+point[1]+10,z:+point[2]},teamMode=['tdm','bomb'].includes(room.cfg.mode);
     for(const bot of room.botStates){
-      if(bot.dead||(teamMode&&bot.team===p.team))continue;
+      if(bot.dead)continue;
       const dx=bot.x-center.x,dy=bot.y+60-center.y,dz=bot.z-center.z,len=Math.hypot(dx,dy,dz)||1;
       if(len>=1450||blocked(room.botMap,center,{x:dx/len,y:dy/len,z:dz/len},len))continue;
       bot.blindUntil=Math.max(bot.blindUntil||0,now+(1-len/1450)*4300+500);
@@ -349,11 +354,13 @@ function createBotRuntime(weaponSpecs) {
     let n=map.nodes[b.path[b.pathIndex]];
     if(Math.hypot(n.x-b.x,n.z-b.z)<40&&Math.abs(n.y-b.y)<28){b.pathIndex++;if(b.pathIndex>=b.path.length)return;n=map.nodes[b.path[b.pathIndex]];}
     const dx=n.x-b.x,dz=n.z-b.z,d=Math.hypot(dx,dz)||1;
-    if(!b.jumping&&n.y-b.y>18&&n.y-b.y<=52&&d<=Math.max(105,map.C*1.65)){
+    if(!b.jumping&&n.y-b.y>18&&n.y-b.y<=112&&d<=Math.max(125,map.C*2)){
       b.jumping=true;b.jumpVy=280;b.jumpTargetX=n.x;b.jumpTargetY=n.y;b.jumpTargetZ=n.z;b.jumpAt=now;b.duck=true;b.duckUntil=now+800;
     }
     const speed=185*dt,k=Math.min(1,speed/d);b.x+=dx*k;b.z+=dz*k;if(!b.jumping)b.y+=(n.y-b.y)*Math.min(1,dt*6);
     else b.duck=true;
+    const fromNode=nearestNode(map,b),nextNode=b.path[b.pathIndex],edge=(map.edgeMeta&&map.edgeMeta[fromNode]||[]).find(e=>e.to===nextNode);
+    if(edge&&edge.crouch&&!b.jumping){b.duck=true;b.duckUntil=Math.max(b.duckUntil||0,now+180);}
     const wanted=Math.atan2(-dx,-dz),step=(b.turnSpeed||165)*Math.PI/180*dt;b.yaw=normAngle(b.yaw+clamp(normAngle(wanted-b.yaw),-step,step));
   }
   return{buildMap,resetRoom,resetRound,snapshot,tick,noteSound,playerShot,playerMelee,grenade,flash,blocked};
