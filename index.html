@@ -2341,7 +2341,7 @@ function setBombCarrier(){
  candidates.sort((a,b)=>a.order-b.order||a.dist-b.dist);
  BM.carrier=candidates.length?candidates[0].actor:null;
 }
-function resetBombRemotes(){if(!ONL)return;for(const r of RPL.values()){r.dead=false;r.hp=100;r.arm=0;r.dt=0;r.m.rotation.x=0;unragdoll(r.H);clearBodyMarks(r.H);r.has=false;}}
+function resetBombRemotes(){if(!ONL)return;for(const r of RPL.values()){r.dead=false;r.hp=100;r.arm=0;r.dt=0;r.m.rotation.x=0;unragdoll(r.H);clearBodyMarks(r.H);r.m.visible=true;r.has=false;}}
 function applyNetBombNewRound(round){if(!ONL||!BM.on||round<BM.round)return;if(round>BM.round){const wasDead=P.dead;BM.round=round;BM.ph='freeze';BM.t=6;BM.planted=false;BM.pl=BM.df=0;clearBomb();clearPK();clearRoundRags();P.dead=false;P.hp=100;if(wasDead){P.ar=0;P.hel=false;AM={};GN={hegrenade:0,flashbang:0,smokegrenade:0};}third=false;applyLoadout().then(()=>equip(S.load[0]?0:1,true));restart(true);}resetBombRemotes();setBombCarrier();}
 function newRound(){igcResetForRound();BM.round++;if(ONL)evSend({t:'bomb-newround',round:BM.round});BM.ph='freeze';BM.t=6;BM.planted=false;BM.pl=BM.df=0;clearBomb();clearPK();const pd=P.dead;clearRoundRags();P.dead=false;third=false;P.hp=100;
  if(pd){P.ar=0;P.hel=false;S.load[0]=null;S.load[1]=defLoad()[1];}if(pd)GN={hegrenade:0,flashbang:0,smokegrenade:0};AM={};
