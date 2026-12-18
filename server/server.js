@@ -20,7 +20,7 @@ const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 const weapons = {
   ak47:[36,.98,95,8000,30],m4a1:[33,.97,88,8000,30],aug:[32,.96,82.5,8000,30],sg552:[33,.955,82.5,8000,30],galil:[30,.98,87.5,8000,35],famas:[30,.96,82.5,8000,25],
   awp:[115,.99,1500,12000,10],scout:[75,.98,1250,9000,10],g3sg1:[80,.98,250,10000,20],sg550:[70,.98,250,10000,30],
-  deagle:[54,.81,225,7000,7],glock18:[25,.75,165,6000,20],usp:[34,.79,150,6500,12],p228:[32,.8,150,6000,13],fiveseven:[20,.885,150,6000,20],elite:[36,.75,120,6000,30],
+  deagle:[54,.81,1000,7000,7],glock18:[25,.75,1000,6000,20],usp:[34,.79,1000,6500,12],p228:[32,.8,1000,6000,13],fiveseven:[20,.885,1000,6000,20],elite:[36,.75,1000,6000,30],
   mp5:[26,.84,75,6500,30],p90:[26,.84,70,6500,50],tmp:[20,.85,70,6000,30],mac10:[29,.82,75,6000,30],ump45:[30,.82,105,6500,25],m249:[18,.97,80,8000,100],
   m3:[30,.72,880,4200,8],xm1014:[20,.7,250,4200,7],knife:[34,1,350,100,0]
 };
@@ -55,7 +55,7 @@ const server=http.createServer(async(req,res)=>{
       const room={code,name:safeText(b.name||code,32),passwordHash:String(b.passwordHash||'').slice(0,80),
         ownerHash:hash(ownerToken),cfg:{mode:['dm','tdm','bomb','knife','sniper','pistol','train'].includes(cfg.mode)?cfg.mode:'dm',
         max:clamp(+cfg.max||10,2,MAX_PLAYERS),ff:!!cfg.ff,frag:clamp(+cfg.frag||30,5,200),bots:clamp(Math.round(+cfg.bots||0),0,16),diff:clamp(Math.round(Number.isFinite(+cfg.diff)?+cfg.diff:1),0,3),botAuthority:'server'},
-        players:new Map(),drops:new Map(),bans:new Set(),round:1,createdAt:Date.now(),lastEmpty:0,lastRosterAt:0,startedAt:0,warmupUntil:0,readyGate:false,botAuthority:'server',botMap:null,botMapUpload:null,botStates:[],botLastBroadcast:0,botSounds:[]};
+        players:new Map(),drops:new Map(),bans:new Set(),round:1,createdAt:Date.now(),lastEmpty:0,lastRosterAt:0,startedAt:0,warmupUntil:0,readyGate:false,botAuthority:'server',botMap:null,botMapUpload:null,botStates:[],botLastBroadcast:0,botSounds:[],botObjective:null};
       rooms.set(code,room);
       return json(res,201,{ok:true,ownerToken});
     }catch(e){return json(res,400,{ok:false,error:e.message||'Could not register room'});}
@@ -362,6 +362,13 @@ function handleMessage(ws,m){
   if(!room||room.players.get(p.id)!==p)return;
   if(m.type==='bot-map-start'||m.type==='bot-map-nodes'||m.type==='bot-map-triangles'||m.type==='bot-map-boxes'||m.type==='bot-map-end')return botMapMessage(room,p,m);
   if(m.type==='snapshot')return acceptSnapshot(room,p,m);
+  if(m.type==='bot-objective'){
+    if(p.role!=='owner'||room.cfg.mode!=='bomb')return;
+    const v=m,validPoint=q=>q&&[q.x,q.y,q.z].every(n=>Number.isFinite(+n)&&Math.abs(+n)<2e6)?{x:+q.x,y:+q.y,z:+q.z}:null;
+    const carrier=v.carrier&&((v.carrier.kind==='bot'&&Number.isInteger(+v.carrier.index)&&+v.carrier.index>=0&&+v.carrier.index<16)?{kind:'bot',index:+v.carrier.index}:(v.carrier.kind==='player'&&typeof v.carrier.id==='string'&&v.carrier.id.length<=40?{kind:'player',id:v.carrier.id}:null));
+    room.botObjective={round:clamp(Math.round(+v.round||1),1,9999),phase:['waiting','warmup','freeze','live','end'].includes(v.phase)?v.phase:'live',planted:!!v.planted,timeLeft:clamp(Number.isFinite(+v.timeLeft)?+v.timeLeft:0,0,180),bomb:validPoint(v.bomb),site:validPoint(v.site)?Object.assign(validPoint(v.site),{r:clamp(+v.site.r||260,50,1200)}):null,carrier,drop:validPoint(v.drop),at:Date.now()};
+    return;
+  }
   if(m.type==='team'){if(['T','CT','p'].includes(m.team))p.team=m.team;sendRoster(room);return;}
   if(m.type==='ready'){p.ready=true;completeReadyGate(room);sendRoster(room);return;}
   if(m.type==='loadout'){
