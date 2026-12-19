@@ -532,7 +532,12 @@ function mdl(buf){
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));
    g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('uv',new THREE.BufferAttribute(u,2));g.setIndex(ix);
    const m=new THREE.Mesh(g,t?t.m:grey);m.frustumCulled=false;m.userData.mdlBoneIndices=pb;grp.add(m);meshes.push({m,pv,pn,pb,nb:nbn});}}
- const seqs=[];for(let i=0;i<nq;i++){const o=qo+i*176;{const fps=F(o+32)||30,nf=Math.max(1,I(o+56));const ev=[];{const ne=I(o+48),eo=I(o+52);for(let k=0;k<ne&&k<64;k++){const e=eo+k*76;if(e<0||e+76>buf.byteLength)break;const ty=I(e+4);if(ty===5004||ty===5005||ty===1004){let t='';for(let j=0;j<64&&B(e+12+j);j++)t+=String.fromCharCode(B(e+12+j));t=t.replace(/^.*[\\/]/,'').replace(/\.\w+$/,'').toLowerCase();if(t)ev.push({f:I(e),s:t});}}}
+ const seqs=[];for(let i=0;i<nq;i++){const o=qo+i*176;{const fps=F(o+32)||30,nf=Math.max(1,I(o+56));const ev=[];{const ne=I(o+48),eo=I(o+52);for(let k=0;k<ne&&k<64;k++){const e=eo+k*76;if(e<0||e+76>buf.byteLength)break;const id=I(e+4);if(id===5004||id===5005||id===1004){
+   let path='';for(let j=0;j<64&&B(e+12+j);j++)path+=String.fromCharCode(B(e+12+j));
+   path=path.replace(/\\/g,'/').trim().replace(/\/+/g,'/').replace(/^\.\//,'');
+   const s=path.split('/').pop().replace(/\.[^/.]+$/,'').toLowerCase();
+   if(s)ev.push({f:I(e),id,type:I(e+8),path,s});
+  }}}
   seqs.push({n:S_(o,32),fps,nf,ev,an:I(o+124),gr:I(o+156),gs:Math.hypot(F(o+76),F(o+80),F(o+84))*fps/Math.max(1,nf-1)});}}
  const chan=(base,bi,c,f)=>{const off=W16(base+bi*12+c*2);if(!off)return 0;let p=base+bi*12+off,k=f,g=0;
   while(B(p+1)<=k&&g++<512){const t=B(p+1);if(!t)break;k-=t;p+=2+B(p)*2;}
@@ -544,7 +549,7 @@ function mdl(buf){
  let cur=0,fr=0,idle=0,once=false,rate=1,holdL=false,lc=-1,lf=-1,pe=-1;const one=new THREE.Vector3(1,1,1);
  return{grp,seqs,play(i,o){if(!seqs[i]||(once&&!o))return;if(i!==cur||o){cur=i;fr=0;pe=-1;}once=!!o;},setIdle(i){idle=i;},rate(v){rate=v;},hold(b){holdL=b;},get busy(){return once},
   update(dt){let s=seqs[cur];
-   if(s&&s.gr===0&&s.nf>1){fr+=dt*s.fps*rate;if(once&&s.ev&&s.ev.length&&this.onEvt){const ef=Math.min(fr,s.nf);for(const e of s.ev)if(pe<e.f&&e.f<=ef)this.onEvt(e.s,cur);pe=ef;}if(fr>=s.nf){if(once){cur=idle;once=false;fr=0;rate=1;}else if(holdL)fr=s.nf-1;else fr%=s.nf;}}else if(once){cur=idle;once=false;fr=0;rate=1;}else fr=0;
+   if(s&&s.gr===0&&s.nf>1){fr+=dt*s.fps*rate;if(once&&s.ev&&s.ev.length&&this.onEvt){const ef=Math.min(fr,s.nf);for(const e of s.ev)if(pe<e.f&&e.f<=ef)this.onEvt(e,cur);pe=ef;}if(fr>=s.nf){if(once){cur=idle;once=false;fr=0;rate=1;}else if(holdL)fr=s.nf-1;else fr%=s.nf;}}else if(once){cur=idle;once=false;fr=0;rate=1;}else fr=0;
    if(cur===lc&&fr===lf)return;lc=cur;lf=fr;s=seqs[cur];const f0=Math.floor(fr),t=fr-f0,a=local(s,f0);
    if(t>0&&s&&s.nf>1){const b=local(s,(once||holdL)?Math.min(f0+1,s.nf-1):(f0+1)%s.nf);a.forEach((x,i)=>{x.p.lerp(b[i].p,t);x.q.slerp(b[i].q,t);});}
    const Wm=[];a.forEach((x,i)=>{const m=new THREE.Matrix4().compose(x.p,x.q,one),pr=bones[i].par;Wm[i]=pr>=0?new THREE.Matrix4().multiplyMatrices(Wm[pr],m):m;});this.boneWorldMatrices=Wm;
@@ -1137,7 +1142,7 @@ let tq=0;
 function queueThumbs(){const imgs=[...document.querySelectorAll('img.th[data-id]')],tok=++tq;
  const run=i=>{if(tok!==tq)return;if(i>=imgs.length){if(TS){try{TS.rd.dispose();TS.rd.forceContextLoss();}catch(e){}TS=null;}return;}const r=lib.find(x=>x.id===+imgs[i].dataset.id);if(r){const u=thumb(r);if(u)imgs[i].src=u;}setTimeout(()=>run(i+1),15);};run(0);}
 function updatePlayerThumb(){return;const r=lib.find(x=>x.id===S.slots[3]),im=$('pth');if(r){const u=thumb(r);if(u)im.src=u;im.style.visibility=u?'visible':'hidden';}else im.style.visibility='hidden';}
-function buildWeapon(wid){const r=(S.pack&&PKM[wid]?{id:'pk:'+wid+S.pack,type:'mdl',name:'(pack)',data:PKM[wid]}:null)||lib.find(x=>x.id===S.wep[wid])||defM(wid);if(!r||r.type!=='mdl')return null;try{const m=mdl(r.data.slice(0));m.wid=wid;m.onEvt=n=>evSnd(wid,n);preEvSnd(m);return m;}catch(e){err(r.name+': '+e.message);return null;}}
+function buildWeapon(wid){const r=(S.pack&&PKM[wid]?{id:'pk:'+wid+S.pack,type:'mdl',name:'(pack)',data:PKM[wid]}:null)||lib.find(x=>x.id===S.wep[wid])||defM(wid);if(!r||r.type!=='mdl')return null;try{const m=mdl(r.data.slice(0));m.wid=wid;m.onEvt=e=>evSnd(wid,e);preEvSnd(m,wid);return m;}catch(e){err(r.name+': '+e.message);return null;}}
 function applyInfo(){const t=[];for(let n=0;n<3;n++){const w=WBY[S.load[n]],m=slots[n];if(w&&m){const r=lib.find(x=>x.id===S.wep[w.id]);t.push(w.name+' → '+(r?r.name:'')+'\n   '+mapTxt(m));}}$('info').textContent=t.join('\n');}
 async function applyLoadout(){S.load[6]='c4';for(let n=0;n<7;n++)slots[n]=buildWeapon(S.load[n]);
  const r=null;let pmx=null;
@@ -1450,11 +1455,81 @@ function playFile(id,n,fb,gn){if(!n)return false;try{audioOutput();const r=(S.pa
  const off=S.sndOff[id+':'+n]||0,run=b=>{const s=AC.createBufferSource(),gx=AC.createGain();gx.gain.value=gn||1;s.buffer=b;s.connect(gx);gx.connect(audioOutput());if(off<0)s.start(0,Math.min(b.duration-.01,-off/1000));else s.start(AC.currentTime+off/1000);};
  if(bufs.has(r.id))run(bufs.get(r.id));else AC.decodeAudioData(r.data.slice(0)).then(b=>{bufs.set(r.id,b);run(b);}).catch(()=>{if(fb)fb();});return true;}catch(e){return false;}}
 /* Sounds stored in the model (GoldSrc events 5004 / 1004 at a frame of a sequence) play exactly on that frame, like CS 1.6. Files are looked up in the pack, then sound/ and sound/player|weapons/. */
-const EVL={};
-async function fetchSnd(n){for(const u of['sound/'+n+'.wav','sound/'+n+'.ogg','sound/'+n+'.mp3','sound/weapons/'+n+'.wav','sound/player/'+n+'.wav']){try{const r=await fetch(u);if(r.ok){const b=await r.arrayBuffer();if(new Uint8Array(b)[0]!==60)return b;}}catch(e){}}return null;}
-function preEvSnd(m){for(const q of m.seqs)for(const e of q.ev||[]){const n=e.s;if(DEFB[n]||PKS[n]||EVL[n]!==undefined)continue;EVL[n]=0;fetchSnd(n).then(b=>{if(b)DEFB[n]=b;EVL[n]=b?1:-1;});}}
-function evSnd(wid,n){if(!n)return;if(!playFile(wid,n)&&EVL[n]===undefined){EVL[n]=0;fetchSnd(n).then(b=>{if(b){DEFB[n]=b;EVL[n]=1;playFile(wid,n);}else EVL[n]=-1;});}}
-function seqSnd(m,k){if(!m)return false;return findSeq(m,k).some(i=>m.seqs[i].ev&&m.seqs[i].ev.length>0);}
+const EVL=new Map(),EVB=new Map();
+const mdlSoundEvent=e=>!!(e&&[1004,5004,5005].includes(+e.id));
+const mdlSoundName=e=>String(e&&e.s||'').toLowerCase();
+const mdlSoundPath=e=>String(e&&e.path||e&&e.s||'').replace(/\\/g,'/').replace(/^\/+|\/+$/g,'').trim();
+function mdlSoundUrls(event){
+ const raw=mdlSoundPath(event);if(!raw||raw.includes('://')||/[\u0000-\u001f]/.test(raw))return[];
+ let path=raw.replace(/^sound\//i,'').replace(/^(?:\.\/)+/,'');
+ const parts=path.split('/').filter(Boolean);if(parts.some(p=>p==='..'||p==='.'||p.includes(':')))return[];
+ path=parts.join('/');
+ const rel=[path],base=path.split('/').pop();
+ if(/^weapons\//i.test(path))rel.push(path.slice(8));
+ if(/^weapon\//i.test(path))rel.push(path.slice(7));
+ if(!path.includes('/'))rel.push('weapons/'+path,'weapon/'+path,'player/'+path);
+ const roots=['sound/','classic_model/sound/'],urls=[],seen=new Set();
+ for(const item of rel){
+  const files=/\.(?:wav|ogg|mp3)$/i.test(item)?[item]:[item+'.wav',item+'.ogg',item+'.mp3'];
+  for(const root of roots)for(const f of files){const u=root+f;if(!seen.has(u)){seen.add(u);urls.push(u);}}
+ }
+ // The main sound folder may use either GoldSrc's "weapons/" or the project's singular "weapon/" convention.
+ if(base)for(const dir of ['weapons/','weapon/','player/'])for(const ext of ['.wav','.ogg','.mp3']){
+  const u='sound/'+dir+base.replace(/\.(?:wav|ogg|mp3)$/i,'')+ext;if(!seen.has(u)){seen.add(u);urls.push(u);}
+ }
+ // Classic packs also keep flat aliases beside their per-weapon subfolders.
+ if(base)for(const root of roots)for(const ext of ['','.wav','.ogg','.mp3']){
+  const stem=base.replace(/\.(?:wav|ogg|mp3)$/i,'')+ext;if(!seen.has(root+stem)){seen.add(root+stem);urls.push(root+stem);}
+ }
+ return urls;
+}
+function fetchModelEventSound(event){
+ const raw=mdlSoundPath(event),key=raw.toLowerCase();if(!key)return Promise.resolve(null);
+ if(EVB.has(key))return Promise.resolve(EVB.get(key));
+ if(EVL.has(key))return EVL.get(key);
+ const task=(async()=>{
+  for(const url of mdlSoundUrls(event)){
+   try{const r=await fetch(url);if(!r.ok)continue;const data=await r.arrayBuffer();if(data.byteLength&&new Uint8Array(data)[0]!==60){EVB.set(key,data);return data;}}catch(_){}
+  }
+  return null;
+ })();
+ EVL.set(key,task);return task;
+}
+function playModelEventBuffer(event,data){
+ try{
+  audioOutput();const key=mdlSoundPath(event).toLowerCase(),cacheKey='mdl-event:'+key;
+  const run=b=>{const src=AC.createBufferSource();src.buffer=b;src.connect(audioOutput());src.start();};
+  if(bufs.has(cacheKey)){run(bufs.get(cacheKey));return;}
+  AC.decodeAudioData(data.slice(0)).then(b=>{bufs.set(cacheKey,b);run(b);}).catch(e=>console.warn('[model sound decode]',key,e));
+ }catch(e){console.warn('[model sound]',e);}
+}
+function modelEventSoundOverride(wid,name){
+ if(!name)return false;
+ if(S.pack&&S.pack!=='@classic'&&PKS[name])return true;
+ const id=S.snd&&S.snd[wid+':'+name];return id!==undefined&&id!==null&&lib.some(r=>r.id===id);
+}
+function preEvSnd(m,wid){
+ if(!m||!m.seqs)return;
+ const seen=new Set();
+ for(const q of m.seqs)for(const e of q.ev||[]){
+  if(!mdlSoundEvent(e))continue;
+  const name=mdlSoundName(e),key=mdlSoundPath(e).toLowerCase();if(!key||seen.has(key)||modelEventSoundOverride(wid,name))continue;
+  seen.add(key);fetchModelEventSound(e).catch(()=>{});
+ }
+}
+function evSnd(wid,event){
+ if(!mdlSoundEvent(event))return;
+ const name=mdlSoundName(event);if(!name)return;
+ if(modelEventSoundOverride(wid,name)&&playFile(wid,name))return;
+ fetchModelEventSound(event).then(data=>{
+  if(data)playModelEventBuffer(event,data);
+  else playFile(wid,name);
+ }).catch(()=>playFile(wid,name));
+}
+function seqSnd(m,k){
+ if(!m)return false;
+ return findSeq(m,k).some(i=>(m.seqs[i].ev||[]).some(mdlSoundEvent));
+}
 function playSnd(id,kind,vol,bot,sl){const L=SL[id];if(!L)return;
  if(kind==='reload'){L.rel.forEach(([n,f])=>setTimeout(()=>playFile(id,n),f*reloadT*1000));return;}
  const sil=kind==='fire'&&(bot?sl:SIL[id])&&SIL_FX[id]&&L.fs.length,pri=kind==='fire'?(sil?L.fs:L.f):L[{explode:'x',zoom:'z'}[kind]||kind],alt=kind==='fire'?(sil?L.f:L.fs):[],syn=(kind==='fire'&&W[id]&&W[id].mag)||kind==='explode',fb=syn?()=>synth(id,kind,vol,bot?!!sl:undefined):null;
@@ -1463,7 +1538,7 @@ function playSnd(id,kind,vol,bot,sl){const L=SL[id];if(!L)return;
 let SGR=null,silEvSnd=false;
 /* CS 1.6 shotgun reload: start_reload -> insert (+1 shell when each insert finishes, back to back without pauses) -> after_reload (pump).
    Every phase lasts exactly as long as its own model animation (native FPS), so nothing freezes or gets cut. */
-function sgSeq(re){const m=vm;if(!m)return null;const i=m.seqs.findIndex(q=>re.test(q.n));if(i<0)return null;const q=m.seqs[i];return{i,d:q.nf>1&&q.fps>0?q.nf/q.fps:0,snd:!!(q.ev&&q.ev.length)};}
+function sgSeq(re){const m=vm;if(!m)return null;const i=m.seqs.findIndex(q=>re.test(q.n));if(i<0)return null;const q=m.seqs[i];return{i,d:q.nf>1&&q.fps>0?q.nf/q.fps:0,snd:!!(q.ev&&q.ev.some(mdlSoundEvent))};}
 function sgPlay(re,fb,id,snd){const q=sgSeq(re);if(q&&vm){vm.rate(1);vm.play(q.i,true);vm.tag='reload';}if(snd&&!(q&&q.snd))playSnd(id,snd);return q&&q.d>.05?q.d*.97:fb;}
 function sgStart(id,w){const a=ammoOf(id);SGR={id,ph:'start',left:Math.min(w.mag-a.m,a.r),t:0};SGR.t=sgPlay(/start_?reload|reload_?start/i,SG_T[id].start,id);}
 function sgTick(dt){if(!SGR)return;if(P.dead||S.load[cs]!==SGR.id){SGR=null;if(vm)vm.rate(1);return;}SGR.t-=dt;if(SGR.t>0)return;const id=SGR.id,w=W[id],a=ammoOf(id);
@@ -1475,7 +1550,7 @@ function startReload(){const id=S.load[cs],w=W[id];if(!w||!w.mag||reloadT>0||bus
  reloadT=(SIL[id]&&SIL_RT[id])||w.rt;const m=vm;if(m){const l=findSeq(m,'reload');if(l.length){m.rate(1);m.play(l[0],true);m.tag='reload';}else flash('No "reload" animation: '+m.seqs.map(q=>q.n).join(', ').slice(0,90),3000);}if(!seqSnd(m,'reload'))playSnd(id,'reload');}
 function toggleSil(){const id=S.load[cs],m=vm;if(!(id in SIL)||reloadT>0||busyT>0||P.dead)return;const on=!SIL[id];SIL[id]=on;let dur=SIL_T[id]||2;silAnim=0;
  if(m){const re=on?/attach|add_?sil|sil\w*_?on/i:/detach|remove_?sil|sil\w*_?off/i,i=m.seqs.findIndex(q=>re.test(q.n)),j=findSeq(m,'idle')[0];if(j!==undefined)m.setIdle(j);
-  if(i>=0){m.rate(1);m.play(i,true);m.tag='sil';silEvSnd=!!(m.seqs[i].ev&&m.seqs[i].ev.length);}else{if(j!==undefined)m.play(j);silAnim=silDur=dur;}}else silAnim=silDur=dur;
+  if(i>=0){m.rate(1);m.play(i,true);m.tag='sil';silEvSnd=!!(m.seqs[i].ev&&m.seqs[i].ev.some(mdlSoundEvent));}else{if(j!==undefined)m.play(j);silAnim=silDur=dur;}}else silAnim=silDur=dur;
  busyT=dur;if(!silEvSnd)playSnd(id,on?'on':'off');silEvSnd=false;flash('Silencer '+(on?'ON':'OFF'));}
 const SNIP=['scout','awp'],SCP=['sg552','aug'],ZF={scout:[40,15],awp:[40,10],sg552:[55],aug:[55]},WSP={m3:230,xm1014:240,sg552:235,aug:240,m249:220,awp:210,scout:260,ak47:221,galil:215,famas:220,m4a1:230,p90:245},SSP={awp:150,scout:220};
 let zoomLv=0,zoomFov=0,rescopeAt=0,rescopeLv=0;
@@ -1643,7 +1718,7 @@ function extraPellets(o,w,id){for(let i=1;i<(w.pel||1);i++){const rr=w.sp*DG*Mat
  if(i<4)tracer({x:o.x+d.x*70,y:o.y-1.5+d.y*70,z:o.z+d.z*70},{x:o.x+d.x*T,y:o.y+d.y*T,z:o.z+d.z*T},0xffe08a);if(!h&&!rh&&!ph&&wh.p){hole(wh.p,wh.n);wallBang(o,d,wh,w,id,0,1);}
  if(h){const hp={x:o.x+d.x*h.t,y:o.y+d.y*h.t,z:o.z+d.z*h.t},hn={x:-d.x,y:-d.y,z:-d.z};bodyMark(h.b.H,hp,hn,'bullet',h.g);blood(hp,d,h.g==='h'?14:9);const dm=w.d*Math.pow(w.rm,h.t/500);if(ONL&&bots.includes(h.b)){}else if(h.b.net){if(!(isNetTeamMode()&&h.b.team===P.team&&!friendlyFireEnabled()))netHit(h.b,dm,w.ar,h.g,id,hp,hn,'bullet');}else if((h.b.team!==P.team||friendlyFireEnabled())&&hurt(h.b,dm,w.ar,h.g,P.team))killBot(h.b,id,h.g==='h',h.g,dm*({h:4,c:1,s:1.25,l:.75}[h.g]||1));}}}
 function gunFire(){if(S.load[cs]==='c4')return false;if(performance.now()<drawUntil&&!GR[S.load[cs]])return false;if(P.dead||reloadT>0||(busyT>0&&busyT<900)||(BM.on&&BM.ph!=='live'&&BM.ph!=='warmup'))return false;if(GR[S.load[cs]])return startNadeHold(S.load[cs]);const id=S.load[cs],w=W[id];if(!w)return false;if(SGR){if(ammoOf(id).m<=0)return false;SGR=null;if(vm)vm.rate(1);}
- if(id==='knife'){const n=performance.now();if(n<knifeNext)return false;knifeNext=n+350;meleeLater(w.d,64,.12);playSnd('knife','fire');return true;}
+ if(id==='knife'){const n=performance.now();if(n<knifeNext)return false;knifeNext=n+350;meleeLater(w.d,64,.12);if(!seqSnd(vm,'stab')&&!seqSnd(vm,'shoot'))playSnd('knife','fire');return true;}
  if((w.semi||BURST[id])&&semiLock&&!inBurst)return false;const a=ammoOf(id);if(a.m<=0){if(a.r>0)startReload();return false;}
  a.m--;if(w.semi||BURST[id])semiLock=true;if(BURST[id]&&!inBurst){burstN=2;burstT=BI[id];burstId=id;}const now=performance.now();if(now-lastShot>350)burst=0;lastShot=now;burst++;
  const o={x:P.p.x,y:P.p.y+P.eye,z:P.p.z},sp=Math.hypot(P.v.x,P.v.z)/MAXS,sd=((SNIP.includes(id)&&!zoomLv?4.5:w.acc)+w.mv*(P.g?sp:1.8))*(P.duck?.7:1)*DG,r=sd*Math.sqrt(Math.random()),th=Math.random()*6.283;
@@ -1651,7 +1726,7 @@ function gunFire(){if(S.load[cs]==='c4')return false;if(performance.now()<drawUn
  tracer({x:o.x+d.x*70,y:o.y-1.5+d.y*70,z:o.z+d.z*70},{x:o.x+d.x*T,y:o.y+d.y*T,z:o.z+d.z*T},0xffe08a,SNIP.includes(id)?.8:0);
  netShoot(o,d,id);if(!h&&!rh&&!ph&&wh.p){hole(wh.p,wh.n);wallBang(o,d,wh,w,id,0,1);}
  if(SNIP.includes(id)&&zoomLv){rescopeLv=zoomLv;rescopeAt=now+w.r*900;setZoom(0);}
- if(id!=='glock18'){punch=Math.min(14,punch+w.rp*(1+Math.min(burst,10)*.12));punchY+=(Math.random()-.5)*2*w.ry*(1+burst*.05);}playSnd(id,'fire');
+ if(id!=='glock18'){punch=Math.min(14,punch+w.rp*(1+Math.min(burst,10)*.12));punchY+=(Math.random()-.5)*2*w.ry*(1+burst*.05);}if(!seqSnd(vm,'shoot'))playSnd(id,'fire');
  try{
  if(rh){ragImpulse(rh.H,rh.point,d,Math.max(260,(w.d||20)*9),rh.seg,rh.u);bodyMark(rh.H,rh.point,{x:-d.x,y:-d.y,z:-d.z},'bullet',rh.seg&&rh.seg.t==='head'?'h':rh.seg&&rh.seg.t==='thigh'?'l':'c');blood(rh.point,d,5);const c0=$('cross');c0.classList.add('hm');setTimeout(()=>c0.classList.remove('hm'),90);}
  if(h){const hp={x:o.x+d.x*h.t,y:o.y+d.y*h.t,z:o.z+d.z*h.t},hn={x:-d.x,y:-d.y,z:-d.z};bodyMark(h.b.H,hp,hn,'bullet',h.g);blood(hp,d,h.g==='h'?14:9);const dm=(id==='usp'&&SIL.usp?30:w.d)*Math.pow(w.rm,h.t/500),c=$('cross');if(ONL&&bots.includes(h.b)){}else if(h.b.net){if(!(isNetTeamMode()&&h.b.team===P.team&&!friendlyFireEnabled()))netHit(h.b,dm,w.ar,h.g,id,hp,hn,'bullet');}else if((h.b.team!==P.team||friendlyFireEnabled())&&hurt(h.b,dm,w.ar,h.g,P.team))killBot(h.b,id,h.g==='h',h.g,dm*({h:4,c:1,s:1.25,l:.75}[h.g]||1));c.classList.add('hm');setTimeout(()=>c.classList.remove('hm'),90);}
