@@ -21,7 +21,7 @@ const weapons = {
   ak47:[36,.98,95,8000,30],m4a1:[33,.97,88,8000,30],aug:[32,.96,82.5,8000,30],sg552:[33,.955,82.5,8000,30],galil:[30,.98,87.5,8000,35],famas:[30,.96,82.5,8000,25],
   awp:[115,.99,1500,12000,10],scout:[75,.98,1250,9000,10],g3sg1:[80,.98,250,10000,20],sg550:[70,.98,250,10000,30],
   deagle:[54,.81,1000,7000,7],glock18:[25,.75,1000,6000,20],usp:[34,.79,1000,6500,12],p228:[32,.8,1000,6000,13],fiveseven:[20,.885,1000,6000,20],elite:[36,.75,1000,6000,30],
-  mp5:[26,.84,75,6500,30],p90:[26,.84,70,6500,50],tmp:[20,.85,70,6000,30],mac10:[29,.82,75,6000,30],ump45:[30,.82,105,6500,25],m249:[18,.97,80,8000,100],
+  mp5:[26,.84,75,6500,30],mp5navy:[26,.84,75,6500,30],p90:[26,.84,70,6500,50],tmp:[20,.85,70,6000,30],mac10:[29,.82,75,6000,30],ump45:[30,.82,105,6500,25],m249:[18,.97,80,8000,100],
   m3:[30,.72,880,4200,8],xm1014:[20,.7,250,4200,7],knife:[34,1,350,100,0]
 };
 const botRuntime = createBotRuntime(weapons);
@@ -256,7 +256,7 @@ function acceptSnapshot(room,p,msg) {
     if(t==='d'||t==='teamkill-kick'||t==='teamkill-penalty')continue;
     if(t==='r'){
       if(p.dead&&Date.now()-p.deathAt>=2200&&room.cfg.mode!=='bomb'){
-        p.dead=false;p.hp=100;p.ar=0;p.deathDropIssued=false;p.x=p.y=p.z=null;p.lastState=0;rosterChanged=true;
+        p.dead=false;p.hp=100;p.ar=100;p.deathDropIssued=false;p.lastShot=0;p.lastShotData=null;p.x=p.y=p.z=null;p.lastState=0;rosterChanged=true;
         accepted.push({t:'r',server:true,id:p.id,f:p.id});
       }
       continue;
