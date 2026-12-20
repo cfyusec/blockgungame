@@ -1142,7 +1142,7 @@ let tq=0;
 function queueThumbs(){const imgs=[...document.querySelectorAll('img.th[data-id]')],tok=++tq;
  const run=i=>{if(tok!==tq)return;if(i>=imgs.length){if(TS){try{TS.rd.dispose();TS.rd.forceContextLoss();}catch(e){}TS=null;}return;}const r=lib.find(x=>x.id===+imgs[i].dataset.id);if(r){const u=thumb(r);if(u)imgs[i].src=u;}setTimeout(()=>run(i+1),15);};run(0);}
 function updatePlayerThumb(){return;const r=lib.find(x=>x.id===S.slots[3]),im=$('pth');if(r){const u=thumb(r);if(u)im.src=u;im.style.visibility=u?'visible':'hidden';}else im.style.visibility='hidden';}
-function buildWeapon(wid){const r=(S.pack&&PKM[wid]?{id:'pk:'+wid+S.pack,type:'mdl',name:'(pack)',data:PKM[wid]}:null)||lib.find(x=>x.id===S.wep[wid])||defM(wid);if(!r||r.type!=='mdl')return null;try{const m=mdl(r.data.slice(0));if(wid!=='knife'&&W[wid]&&W[wid].mag)m.grp.scale.y=-1;m.wid=wid;m.onEvt=e=>evSnd(wid,e);preEvSnd(m,wid);return m;}catch(e){err(r.name+': '+e.message);return null;}}
+function buildWeapon(wid){const r=(S.pack&&PKM[wid]?{id:'pk:'+wid+S.pack,type:'mdl',name:'(pack)',data:PKM[wid]}:null)||lib.find(x=>x.id===S.wep[wid])||defM(wid);if(!r||r.type!=='mdl')return null;try{const m=mdl(r.data.slice(0));if(wid!=='knife'&&W[wid]&&W[wid].mag)m.grp.scale.y=-1;m.wid=wid;m.onEvt=(e,seqIndex)=>evSnd(wid,e,seqIndex,m);preEvSnd(m,wid);return m;}catch(e){err(r.name+': '+e.message);return null;}}
 function applyInfo(){const t=[];for(let n=0;n<3;n++){const w=WBY[S.load[n]],m=slots[n];if(w&&m){const r=lib.find(x=>x.id===S.wep[w.id]);t.push(w.name+' → '+(r?r.name:'')+'\n   '+mapTxt(m));}}$('info').textContent=t.join('\n');}
 async function applyLoadout(){S.load[6]='c4';for(let n=0;n<7;n++)slots[n]=buildWeapon(S.load[n]);
  const r=null;let pmx=null;
@@ -1527,8 +1527,13 @@ function preEvSnd(m,wid){
   seen.add(key);fetchModelEventSound(e).catch(()=>{});
  }
 }
-function evSnd(wid,event){
+function evSnd(wid,event,seqIndex,model){
  if(!mdlSoundEvent(event))return;
+ const seq=model&&model.seqs&&model.seqs[seqIndex];
+ // AWP/Scout firing and reload sounds use the explicit sound table below.
+ // Their MDL event metadata is inconsistent between model variants, so do not
+ // let a missing/unresolvable event silence the actual shot or reload.
+ if(SNIP.includes(wid)&&seq&&(RX.shoot.test(seq.n)||RX.reload.test(seq.n)))return;
  const name=mdlSoundName(event);if(!name)return;
  if(modelEventSoundOverride(wid,name)&&playFile(wid,name))return;
  fetchModelEventSound(event).then(data=>{
@@ -1538,6 +1543,9 @@ function evSnd(wid,event){
 }
 function seqSnd(m,k){
  if(!m)return false;
+ // Always play the explicit AWP/Scout sound-table entry for these actions.
+ // Model events are ignored for the same sequences in evSnd() to avoid doubles.
+ if(SNIP.includes(m.wid)&&(k==='shoot'||k==='reload'))return false;
  return findSeq(m,k).some(i=>(m.seqs[i].ev||[]).some(mdlSoundEvent));
 }
 function playSnd(id,kind,vol,bot,sl){const L=SL[id];if(!L)return;
