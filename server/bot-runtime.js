@@ -129,7 +129,7 @@ function createBotRuntime(weaponSpecs) {
     const dx=p.x-bot.x,dy=(p.y+(p.duck?38:52))-(bot.y+64),dz=p.z-bot.z,h=Math.hypot(dx,dz),len=Math.hypot(h,dy);
     if(len<1||len>2450)return false;
     const wanted=Math.atan2(-dx,-dz),da=Math.abs(normAngle(wanted-bot.yaw));
-    if(da>112*Math.PI/360)return false;
+    if(da>140*Math.PI/360)return false;
     const pitch=Math.atan2(dy,Math.max(1,h));if(Math.abs(normAngle(pitch-bot.pitch))>78*Math.PI/360)return false;
     const d={x:dx/len,y:dy/len,z:dz/len},o={x:bot.x,y:bot.y+64,z:bot.z};
     return !blocked(map,o,d,len);
@@ -301,7 +301,7 @@ function createBotRuntime(weaponSpecs) {
           else{objectiveGoal=site;objectiveState='RUSH';}
         }else if(b.team==='CT'&&site){objectiveGoal=site;objectiveState='DEFEND';}
       }
-      if(target&&now>=b.reactionAt&&targetD<1100){
+      if(target&&now>=b.reactionAt&&targetD<1700){
         b.state='ENGAGE';const dx=target.x-b.x,dz=target.z-b.z;
         const desired=Math.atan2(-dx,-dz),step=profile.turn*Math.PI/180*dt;b.yaw=normAngle(b.yaw+clamp(normAngle(desired-b.yaw),-step,step));
         const aimHeight=target.duck?(b.aimHead?45:25):(b.aimHead?66:39),aimY=target.y+aimHeight+(b.aimNoise||0),vy=aimY-(b.y+58),pitch=Math.atan2(vy,Math.max(1,targetD));b.pitch=clamp(b.pitch+clamp(normAngle(pitch-b.pitch),-step*.8,step*.8),-.95,.95);
@@ -344,11 +344,11 @@ function createBotRuntime(weaponSpecs) {
           else if(!objectiveGoal){b.state='PATROL';if(!b.patrolGoal||Math.hypot(b.patrolGoal.x-b.x,b.patrolGoal.z-b.z)<100||now>(b.patrolAt||0)){b.patrolGoal=map.nodes[Math.floor(Math.random()*map.nodes.length)];b.patrolAt=now+3500+Math.random()*3000;}goal=b.patrolGoal;}
         }
       }
-      if(target&&now>=b.reactionAt&&targetD<1100&&now>=(b.nextDuck||0)){
+      if(target&&now>=b.reactionAt&&targetD<1700&&now>=(b.nextDuck||0)){
         b.nextDuck=now+1500+Math.random()*1800;
         if(Math.random()<profile.crouch){b.duckUntil=now+260+Math.random()*420;b.duck=true;}
       }
-      if(goal&&!(target&&now>=b.reactionAt&&targetD<1100))followGoal(map,b,goal,dt);
+      if(goal&&!(target&&now>=b.reactionAt&&targetD<1700))followGoal(map,b,goal,dt);
     }
     room.botSounds=(room.botSounds||[]).filter(q=>now-q.at<6500);
     return events;

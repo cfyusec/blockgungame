@@ -123,6 +123,8 @@ function acceptSnapshot(room,p,msg) {
   const requestedWarmupRespawn=events.some(e=>e&&e.t==='r'&&e.id===p.id);
   const diedDuringBombWarmup=room.cfg.mode==='bomb'&&room.warmupUntil>0&&p.deathAt>0&&p.deathAt<=room.warmupUntil;
   const acceptedWarmupRespawn=!!(p.dead&&requestedWarmupRespawn&&diedDuringBombWarmup&&now-p.deathAt>=2200);
+  const acceptedNormalRespawn=!!(p.dead&&requestedWarmupRespawn&&room.cfg.mode!=='bomb'&&now-p.deathAt>=2200);
+  if(acceptedNormalRespawn){p.dead=false;p.hp=100;p.ar=100;p.deathAt=0;p.deathDropIssued=false;p.lastShot=0;p.lastShotData=null;p.x=p.y=p.z=null;p.lastState=0;}
   const requestedBombWarmupReset=events.some(e=>e&&e.t==='bomb-warmup-reset'&&e.id===p.id);
   const bombWarmupResetWindow=room.cfg.mode==='bomb'&&room.warmupUntil>0&&now>=room.warmupUntil;
   const acceptedBombWarmupReset=!!(requestedBombWarmupReset&&bombWarmupResetWindow&&!p.bombWarmupReset);
@@ -144,7 +146,8 @@ function acceptSnapshot(room,p,msg) {
   }
   p.lastState=now;p.x=x;p.y=y;p.z=z;p.yaw=yaw;p.pitch=clamp(pitch,-1.6,1.6);p.duck=!!a[6];
   const active=String(a[8]||'');if(p.weapons.includes(active)||active==='')p.active=active;
-  const accepted=[];let rosterChanged=acceptedWarmupRespawn||acceptedBombWarmupReset;
+  const accepted=[];let rosterChanged=acceptedNormalRespawn||acceptedWarmupRespawn||acceptedBombWarmupReset;
+  if(acceptedNormalRespawn)accepted.push({t:'r',server:true,id:p.id,f:p.id});
   // Only the room owner may publish authoritative bot snapshots. Other clients cannot
   // inject, replace, or steer bots by sending a "bots" field in their own snapshots.
   if(room.botAuthority!=='server'&&p.role==='owner'&&Array.isArray(msg.bots)){
