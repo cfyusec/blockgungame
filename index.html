@@ -294,7 +294,7 @@ body.spec #touch{pointer-events:none}body.spec #touch .tcb:not([data-id="menu"])
  .mi-team-lane .mi-roster-scroll{max-width:none;flex-wrap:wrap}
 }
 .defusal-rule-panel{display:block}.defusal-rule-panel[hidden]{display:none!important}.defusal-rule-panel .defusal-check{display:flex;align-items:center;gap:8px}.defusal-rule-panel .defusal-check input[type=checkbox]{flex:0 0 16px;width:16px;height:16px;accent-color:var(--acc)}.defusal-rule-panel .defusal-check span{flex:0 1 auto;min-width:0;color:var(--ink)}.defusal-rule-panel input[type=number]{width:84px;max-width:100%;min-width:0}.defusal-rule-panel label>span{min-width:112px}
-</style>
+.sb-team-title{padding:8px 10px;margin:8px 0 4px;background:#20251f;color:#e9c34a;font:700 12px 'Lucida Console',monospace;letter-spacing:1.5px;border-left:3px solid #a88b36}.sb-team-title.t{color:#e6a05a;border-color:#b5651d}.sb-team-title.ct{color:#82b5ee;border-color:#3a6ab0}.sb-admin-all{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0;margin-top:8px;border-top:1px solid #66552c}.sb-admin-all button{padding:7px 10px;font-size:11px}</style>
 </head>
 <body>
 <canvas id="cv"></canvas><div id="cross"></div><div id="matchInfoHUD" aria-live="off"></div>
@@ -1116,7 +1116,7 @@ async function loadMap(){let w;const id=S.map;
  world=w;w.key=String(S.map);scene.add(w.grp);scene.fog=new THREE.Fog(SKY,w.fog[0],w.fog[1]);cam.far=w.fog[1]+3000;cam.updateProjectionMatrix();applyFog();restart();save();clearAllRags();initBots();NAVP=(ONL&&(GAME_WS_ROLE!=='owner'||!(S.gm&&S.gm.bots>0)))?Promise.resolve():prepareNav().then(loadDone,loadDone);}
 /* ---------- Weapons, thumbnails, library UI, buy menu ---------- */
 const CATS=['Pistols','Shotguns','Sub-Machine Guns','Rifles','Machine Guns','Knife','Equipment'];
-const WEAPONS0=[['glock18','Glock 18',1,350,1],['usp','USP .45 Tactical',1,450,1],['p228','P228 Compact',1,500,1],['fiveseven','FN Five-seveN',1,600,1],['elite','.40 Dual Elites',1,750,1],['deagle','Desert Eagle .50AE',1,700,1],
+const WEAPONS0=[['glock18','Glock 18',1,350,1],['usp','USP .45 Tactical',1,450,1],['p228','P228 Compact',1,500,1],['fiveseven','FN Five-seveN',1,600,1],['deagle','Desert Eagle .50AE',1,700,1],['elite','.40 Dual Elites',1,750,1],
  ['m3','Benelli M3 Super90',2,1700,0],['xm1014','Benelli XM1014',2,3000,0],
  ['tmp','Schmidt TMP',3,1250,0],['mac10','Ingram MAC-10',3,1400,0],['mp5navy','MP5 Navy',3,1500,0],['ump45','UMP 45',3,1700,0],['p90','FN P90',3,2350,0],
  ['famas','Famas',4,2000,0],['galil','IMI Galil',4,2250,0],['m4a1','M4A1 Carbine',4,3000,0],['ak47','AK-47',4,3100,0],['sg552','SG-552 Commando',4,3500,0],['aug','Steyr AUG',4,3500,0],['scout','Steyr Scout',4,2750,0],['awp','AI Arctic Warfare/Magnum',4,4750,0],['g3sg1','G3/SG-1 Sniper',4,5000,0],['sg550','SG-550 Sniper',4,4200,0],
@@ -1531,6 +1531,7 @@ function evSnd(wid,event,seqIndex,model){
  if(!mdlSoundEvent(event))return;
  const seq=model&&model.seqs&&model.seqs[seqIndex];
  const name=mdlSoundName(event);if(!name)return;
+ if(SNIP.includes(wid)&&seq&&RX.shoot.test(seq.n))return;
  if(modelEventSoundOverride(wid,name)&&playFile(wid,name))return;
  fetchModelEventSound(event).then(data=>{
   if(data)playModelEventBuffer(event,data);
@@ -1539,6 +1540,7 @@ function evSnd(wid,event,seqIndex,model){
 }
 function seqSnd(m,k){
  if(!m)return false;
+ if(SNIP.includes(m.wid)&&k==='shoot')return false;
  return findSeq(m,k).some(i=>(m.seqs[i].ev||[]).some(mdlSoundEvent));
 }
 function playSnd(id,kind,vol,bot,sl){const L=SL[id];if(!L)return;
@@ -3540,12 +3542,25 @@ ensureScoreboardPhone();
 function renderScoreboard(){const box=$('sblist');if(!box)return;const localAdmin=!ONL&&inMatch&&!matchEnding;let players;if(ONL){players=GAME_WS_READY&&GAME_SERVER_PLAYERS.length?GAME_SERVER_PLAYERS.slice():RS.slice();}else{players=[{id:'local-player',name:'You',k:P.fr||0,d:P.de||0,team:P.team,dead:!!P.dead},...bots.map(b=>({id:'local-bot-'+b.adminId,adminId:b.adminId,bot:true,name:b.n,k:b.fr||0,d:b.de||0,team:b.team,dead:!!b.dead,frozen:!!b.adminFrozen}))];}
  players.sort((a,b)=>(Number(b.k)||0)-(Number(a.k)||0));$('sbtitle').textContent=matchEnding?'MATCH RESULTS · '+players.length+' PLAYERS':(ONL?(RINFO.name||ROOM||'MATCH'):(S.gm.mode||'MATCH').toUpperCase())+' · '+players.length+' PLAYERS'+(localAdmin?' · LOCAL ADMIN':'');
  const controls=p=>{if(!localAdmin||!p.bot)return'';return '<span class="sbadmin sb-local-admin"><button type="button" data-local-admin="slay" data-bot="'+p.adminId+'">SLAY</button><button type="button" data-local-admin="respawn" data-bot="'+p.adminId+'">RESPAWN</button><button type="button" data-local-admin="heal" data-bot="'+p.adminId+'">HEAL</button><button type="button" data-local-admin="freeze" data-bot="'+p.adminId+'">'+(p.frozen?'UNFREEZE':'FREEZE')+'</button><button type="button" data-local-admin="kick" data-bot="'+p.adminId+'">KICK</button><button type="button" data-local-admin="ban" data-bot="'+p.adminId+'">BAN</button></span>';};
- box.innerHTML=players.map(p=>'<div class="sbrow '+((p.id===ME||p.id==='local-player')?'me':'')+'"><span>'+esc(p.name||'Player')+((p.id===ME||p.id==='local-player')?' (YOU)':'')+(((S.gm.mode==='tdm'||S.gm.mode==='bomb')&&p.team)?' · '+esc(p.team):'')+'</span><span>'+Number(p.k||0)+'</span><span>'+Number(p.d||0)+' · '+(p.dead?'DEAD':'LIVE')+'</span>'+(localAdmin?controls(p):gameSocketAdminRow(p))+'</div>').join('')||'<p>No players</p>';
+ const mode=ONL&&RCFG?RCFG.mode:S.gm.mode,teamMode=mode!=='dm'&&mode!=='train'&&players.some(p=>p.team==='T'||p.team==='CT');
+ const playerRow=p=>'<div class="sbrow '+((p.id===ME||p.id==='local-player')?'me':'')+'"><span>'+esc(p.name||'Player')+((p.id===ME||p.id==='local-player')?' (YOU)':'')+'</span><span>'+Number(p.k||0)+'</span><span>'+Number(p.d||0)+' · '+(p.dead?'DEAD':'LIVE')+'</span>'+(localAdmin?controls(p):gameSocketAdminRow(p))+'</div>';
+ if(teamMode){const T=players.filter(p=>p.team==='T').sort((a,b)=>(Number(b.k)||0)-(Number(a.k)||0)),CT=players.filter(p=>p.team==='CT').sort((a,b)=>(Number(b.k)||0)-(Number(a.k)||0)),other=players.filter(p=>p.team!=='T'&&p.team!=='CT');box.innerHTML='<div class="sb-team-title t">TERRORISTS · '+T.length+'</div>'+T.map(playerRow).join('')+'<div class="sb-team-title ct">COUNTER-TERRORISTS · '+CT.length+'</div>'+CT.map(playerRow).join('')+(other.length?'<div class="sb-team-title">OTHERS</div>'+other.map(playerRow).join(''):'')||'<p>No players</p>';}
+ else box.innerHTML=players.map(playerRow).join('')||'<p>No players</p>';
  if(localAdmin&&LOCAL_BOT_BANS.size){box.innerHTML+='<div class="sbban-head">BANNED THIS MATCH</div>'+[...LOCAL_BOT_BANS.entries()].map(([id,b])=>'<div class="sbrow sb-banned"><span>'+esc(b.name||'Bot')+' · BANNED</span><span>—</span><span>—</span><span><button type="button" data-local-admin="unban" data-bot="'+id+'">UNBAN + ADD BACK</button></span></div>').join('');}
+ if(localAdmin&&bots.length){box.insertAdjacentHTML('beforeend','<div class="sb-team-title">BOT ADMIN · ALL BOTS</div><div class="sbadmin sb-local-admin sb-admin-all"><button type="button" data-local-admin="freeze-all" data-bot="all">'+(bots.every(b=>b.adminFrozen)?'UNFREEZE ALL':'FROZEN ALL')+'</button><button type="button" data-local-admin="slay-all" data-bot="all">SLAY ALL</button><button type="button" data-local-admin="heal-all" data-bot="all">HEAL ALL</button><button type="button" data-local-admin="ban-all" data-bot="all">BAN ALL</button><button type="button" data-local-admin="kick-all" data-bot="all">KICK ALL</button></div>');}
  let result=$('sbEndResult');if(matchEnding){if(!result){result=document.createElement('div');result.id='sbEndResult';result.className='sb-end-result';$('scoreboard').querySelector('.sbpanel').appendChild(result);}const score=BM.on?'ROUND WINS · T '+BM.tw+' — CT '+BM.cw:(S.gm.mode==='tdm'?'FRAGS · T '+TSC.T+' — CT '+TSC.CT:'YOUR FRAGS · '+(P.fr||0));result.innerHTML='<div class="sb-end-kicker">MATCH COMPLETE</div><div class="sb-end-title">'+esc(matchEndMessage)+'</div><div class="sb-end-score">'+esc(score)+'</div><button type="button" class="sb-end-exit" data-end-leave>RETURN TO MENU</button><div class="sb-end-hint">Press TAB to keep viewing the final scoreboard.</div>';}else if(result)result.remove();
 }
 $('scoreboard').addEventListener('click',e=>{const exit=e.target.closest('[data-end-leave]');if(exit){e.preventDefault();e.stopPropagation();leaveMatch();return;}const local=e.target.closest('[data-local-admin]');if(local){e.preventDefault();e.stopPropagation();localAdminBotAction(local.dataset.localAdmin,local.dataset.bot);return;}const b=e.target.closest('[data-admin]');if(!b)return;e.preventDefault();gameSocketAdmin(b.dataset.admin,b.dataset.target);});
-function localAdminBotAction(action,id){if(ONL||!inMatch)return;const key=Number(id);if(action==='unban'){const rec=LOCAL_BOT_BANS.get(key);if(!rec)return;LOCAL_BOT_BANS.delete(key);mkBot(rec.name,rec.color,rec.home,rec.passive,rec.fixed,rec.team);flash((rec.name||'Bot')+' unbanned',1200);renderScoreboard();return;}const b=bots.find(x=>x.adminId===key);if(!b)return;
+function localAdminBotAction(action,id){if(ONL||!inMatch)return;
+ if(id==='all'){
+  const list=bots.slice();
+  if(action==='freeze-all'){const freeze=!list.every(b=>b.adminFrozen);for(const b of list){b.adminFrozen=freeze;if(freeze)b.vx=b.vz=0;}flash(freeze?'All bots frozen':'All bots unfrozen',1300);}
+  else if(action==='slay-all'){for(const b of list){if(b.dead)continue;b.dead=true;b.dt=0;b.gy=b.p.y;b.hp=0;b.np.visible=false;b.vx=b.vz=0;b.rt=3;ragStart(b.H,b.m,null,false,'c',30);killFeed('ADMIN',b.n,'SLAY',false,P.team,b.team);}flash('SLAY ALL · '+list.length+' bots',1300);}
+  else if(action==='heal-all'){for(const b of list){b.hp=100;b.ar=100;if(b.dead)botSpawn(b);}flash('HEAL ALL · '+list.length+' bots',1300);}
+  else if(action==='kick-all'||action==='ban-all'){for(const b of list){const key=b.adminId;if(action==='ban-all')LOCAL_BOT_BANS.set(key,{name:b.n,color:b.adminColor,home:b.home?Object.assign({},b.home):null,passive:b.passive,fixed:b.fixed,team:b.team});if(BM.on&&BM.carrier===b&&!BM.planted)bombDropFrom({x:b.p.x,y:b.p.y+30,z:b.p.z},{x:0,y:120,z:0});const i=bots.indexOf(b);if(i>=0)bots.splice(i,1);ragClear(b.H);clearBodyMarks(b.H);scene.remove(b.m);}flash((action==='ban-all'?'BAN':'KICK')+' ALL · '+list.length+' bots',1300);}
+  renderScoreboard();return;
+ }
+ const key=Number(id);if(action==='unban'){const rec=LOCAL_BOT_BANS.get(key);if(!rec)return;LOCAL_BOT_BANS.delete(key);mkBot(rec.name,rec.color,rec.home,rec.passive,rec.fixed,rec.team);flash((rec.name||'Bot')+' unbanned',1200);renderScoreboard();return;}const b=bots.find(x=>x.adminId===key);if(!b)return;
  if(action==='slay'){if(!b.dead){b.dead=true;b.dt=0;b.gy=b.p.y;b.hp=0;b.np.visible=false;b.vx=b.vz=0;b.rt=3;ragStart(b.H,b.m,null,false,'c',30);killFeed('ADMIN',b.n,'SLAY',false,P.team,b.team);flash('ADMIN SLAY · '+b.n,1200);}}
  else if(action==='respawn'){botSpawn(b);flash(b.n+' respawned',1000);}
  else if(action==='heal'){b.hp=100;b.ar=100;if(b.dead)botSpawn(b);flash(b.n+' healed',1000);}
