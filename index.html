@@ -3732,7 +3732,13 @@ function specCam(dt){
  const waiting=!!TEAM_WAITING,active=waiting||!!((ONL||BM.on)&&P.dead&&world&&P.dt>=5),phoneSpec=!!(SPEC.on&&PHONE);
  if((waiting||SPEC.on)&&vm&&vm.grp&&vm.grp.parent===vroot)vroot.remove(vm.grp);
  if(document.body.classList.contains('spec')!==phoneSpec)document.body.classList.toggle('spec',phoneSpec);
- let tp=$('spectap');if(!tp){tp=document.createElement('div');tp.id='spectap';tp.innerHTML='<i style="left:0"></i><i style="right:0"></i>';document.body.appendChild(tp);tp.addEventListener('pointerdown',e=>{e.preventDefault();specCycle(e.clientX<innerWidth/2?-1:1);});}tp.style.display=phoneSpec?'block':'none';
+ let tp=$('spectap');if(!tp){tp=document.createElement('div');tp.id='spectap';tp.innerHTML='<i style="left:0"></i><i style="right:0"></i>';document.body.appendChild(tp);
+  const specTouch={id:null,x:0,y:0,lastX:0,lastY:0,moved:false};
+  tp.addEventListener('pointerdown',e=>{if(!PHONE||!document.body.classList.contains('spec'))return;e.preventDefault();specTouch.id=e.pointerId;specTouch.x=specTouch.lastX=e.clientX;specTouch.y=specTouch.lastY=e.clientY;specTouch.moved=false;try{tp.setPointerCapture(e.pointerId);}catch(_){};});
+  tp.addEventListener('pointermove',e=>{if(e.pointerId!==specTouch.id)return;e.preventDefault();const dx=e.clientX-specTouch.lastX,dy=e.clientY-specTouch.lastY;if(Math.abs(e.clientX-specTouch.x)+Math.abs(e.clientY-specTouch.y)>5)specTouch.moved=true;if(specTouch.moved)lookBy(dx,dy);specTouch.lastX=e.clientX;specTouch.lastY=e.clientY;});
+  const finishSpecTouch=e=>{if(e.pointerId!==specTouch.id)return;e.preventDefault();if(!specTouch.moved)specCycle(e.clientX<innerWidth/2?-1:1);specTouch.id=null;};
+  tp.addEventListener('pointerup',finishSpecTouch);tp.addEventListener('pointercancel',e=>{if(e.pointerId===specTouch.id)specTouch.id=null;});
+ }tp.style.display=phoneSpec?'block':'none';
  let bar=$('specbar');if(!bar){bar=document.createElement('div');bar.id='specbar';bar.style.cssText='position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:9050;color:#ffd24a;font:700 14px "Lucida Console",monospace;text-shadow:1px 1px 2px #000;pointer-events:none;display:none;text-align:center;white-space:nowrap';document.body.appendChild(bar);}
 
  if(!active){if(SPEC.on||SPEC.tg)specOff();bar.style.display='none';return;}
