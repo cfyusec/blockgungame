@@ -2050,7 +2050,7 @@ function ragTouchActors(H,now){
 
 function ragDetailWanted(R){
  const p=R.pts[R.idx.neck]||R.pts[0],dx=p.x-P.p.x,dy=p.y-P.p.y,dz=p.z-P.p.z;
- const q=Q(),limit=q==='low'?2200:q==='med'?3600:5200;return H===PCORPSE||dx*dx+dy*dy+dz*dz<=limit*limit;
+ const q=Q(),limit=q==='low'?2200:q==='med'?3600:5200;return !!(PCORPSE&&R===PCORPSE.rag)||dx*dx+dy*dy+dz*dz<=limit*limit;
 }
 function ragTick(dt){
  if(!world||!RAGS.length)return;
