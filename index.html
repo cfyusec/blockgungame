@@ -2087,7 +2087,7 @@ function ragTick(dt){
     R.lodFrozen=false;R.acc=0;
     for(const p of R.pts){const vx=(p.x-p.px)*.25,vy=(p.y-p.py)*.25,vz=(p.z-p.pz)*.25;p.px=p.x-vx;p.py=p.y-vy;p.pz=p.z-vz;}
    }
-   if(R.netDriven&&GAME_WS_READY&&H.netOwner!==ME&&now-(R.netLastAt||0)<500){ragApply(H);continue;}if(R.rest){gameSocketRagTick(H,R,now);continue;}R.acc+=Math.min(dt,.05);let n=0;
+   if(R.netDriven&&GAME_WS_READY&&H.netOwner!==ME&&now-(R.netLastAt||0)<500){const target=R.netTarget;if(target&&target.length===R.pts.length){const alpha=1-Math.exp(-Math.min(.05,dt)*20);for(let j=0;j<R.pts.length;j++){const p=R.pts[j],q=target[j],ox=p.x,oy=p.y,oz=p.z;p.x+=(q.x-p.x)*alpha;p.y+=(q.y-p.y)*alpha;p.z+=(q.z-p.z)*alpha;p.px=p.x-q.vx/60;p.py=p.y-q.vy/60;p.pz=p.z-q.vz/60;p.lx=ox;p.ly=oy;p.lz=oz;}R.rest=!!R.netRest;}ragApply(H);continue;}if(R.rest){gameSocketRagTick(H,R,now);continue;}R.acc+=Math.min(dt,.05);let n=0;
    while(R.acc>=1/60&&n++<4){R.acc-=1/60;ragStep(R,1/60);}
    if(R.rest)ragSleep(H);ragApply(H);gameSocketRagTick(H,R,now);
   }catch(e){console.error('[ragdoll tick]',e);try{unragdoll(H);}catch(_){}H.rag=null;}
@@ -3274,8 +3274,8 @@ function gameSocketAdmin(action,target){if(!GAME_WS_READY)return gameSocketStatu
 function gameSocketApplyRag(m){
  const r=RPL.get(m.id);if(!r||!r.H.rag){GAME_WS_RAG_CACHE.set(m.id,m);return;}
  const R=r.H.rag,pts=R.pts;if(!Array.isArray(m.points)||m.points.length!==pts.length*6)return;
- for(let i=0;i<pts.length;i++){const p=pts[i],j=i*6;p.x=+m.points[j];p.y=+m.points[j+1];p.z=+m.points[j+2];const vx=+m.points[j+3]||0,vy=+m.points[j+4]||0,vz=+m.points[j+5]||0;p.px=p.x-vx/60;p.py=p.y-vy/60;p.pz=p.z-vz/60;p.lx=p.x;p.ly=p.y;p.lz=p.z;}
- R.netDriven=true;R.netLastAt=performance.now();R.rest=!!m.rest;ragApply(r.H);
+ const target=new Array(pts.length);for(let i=0;i<pts.length;i++){const j=i*6;target[i]={x:+m.points[j],y:+m.points[j+1],z:+m.points[j+2],vx:+m.points[j+3]||0,vy:+m.points[j+4]||0,vz:+m.points[j+5]||0};if(![target[i].x,target[i].y,target[i].z,target[i].vx,target[i].vy,target[i].vz].every(Number.isFinite))return;}
+ R.netTarget=target;R.netRest=!!m.rest;R.netDriven=true;R.netLastAt=performance.now();
 }
 function gameSocketRagTick(H,R,now){
  if(!GAME_WS_READY||!ONL||!H||H.netOwner!==ME||!R||now-(H._netRagAt||0)<66)return;
