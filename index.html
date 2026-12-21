@@ -1066,8 +1066,8 @@ function act(k,q){const now=performance.now();if(k==='inspect'&&ONL&&!third)evSe
  const i=l[Math.floor(Math.random()*l.length)];m.play(i,true);m.tag=k;if(k==='shoot'||k==='stab'||k==='stabmiss')animFitRate(m,i,k==='shoot'?(RATE[S.load[cs]]||.12):1);if(!q)flashA(k+' → '+m.seqs[i].n);}
 function stab(){if(cs===6)return;if(cs>=3){throwG(S.load[cs],true);return;}{const b0=S.load[cs];if(b0 in BURST){BURST[b0]=!BURST[b0];burstN=0;flash((b0==='glock18'?'Glock':'FAMAS')+' burst mode '+(BURST[b0]?'ON':'OFF'));return;}}if(S.load[cs] in SIL){toggleSil();return;}if(SNIP.includes(S.load[cs])||SCP.includes(S.load[cs])){toggleZoom();return;}if(S.load[cs]==='knife'){const n=performance.now();if(P.dead||n<knifeNext||n<drawUntil)return;knifeNext=n+1000;nextFire=Math.max(nextFire,n+1000);meleeLater(90,56,.3);}const m=third?pm:vm;if(!m)return;
  const d=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion),o={x:P.p.x,y:P.p.y+P.eye*.78,z:P.p.z};
- const q=world.trace(o.x,o.y,o.z,o.x+d.x*64,o.y+d.y*64,o.z+d.z*64);
- const k=q.f<1?'stab':'stabmiss',o2=k==='stab'?'stabmiss':'stab';if(S.load[cs]==='knife'&&q.f<1){slashWallMark({x:q.x,y:q.y,z:q.z},q.n);if(q.box&&q.box.mesh){/* JSON block face mark is shared with other wall decals. */}}if(S.load[cs]==='knife'&&m.busy&&m.tag!=='inspect')m.tag='debug';act(findSeq(m,k).length?k:o2);}
+ const wh=wallH(o,d,64),hit=!!(wh&&wh.p&&wh.t<64);
+ const k=hit?'stab':'stabmiss',o2=k==='stab'?'stabmiss':'stab';if(S.load[cs]==='knife'&&hit)slashWallMark(wh.p,wh.n);if(S.load[cs]==='knife'&&m.busy&&m.tag!=='inspect')m.tag='debug';act(findSeq(m,k).length?k:o2);}
 function anim(i){const m=third?pm:vm;if(!m)return;i=(i+m.seqs.length)%m.seqs.length;ai=i;m.play(i,true);m.tag='debug';flashA('Animation '+i+': '+m.seqs[i].n);}
 function animFitRate(m){m.rate(1);}
 function animFitRate_unused(m,i,target){const q=m.seqs[i];if(!q||!(q.nf>1)||!(q.fps>0)){m.rate(1);return;}const dur=q.nf/q.fps,f=S.animFit===false?1:clamp(dur/Math.max(.05,target),.35,4);m.rate(f*(S.animSpd||1));}
@@ -1530,10 +1530,6 @@ function preEvSnd(m,wid){
 function evSnd(wid,event,seqIndex,model){
  if(!mdlSoundEvent(event))return;
  const seq=model&&model.seqs&&model.seqs[seqIndex];
- // AWP/Scout firing and reload sounds use the explicit sound table below.
- // Their MDL event metadata is inconsistent between model variants, so do not
- // let a missing/unresolvable event silence the actual shot or reload.
- if(SNIP.includes(wid)&&seq&&(RX.shoot.test(seq.n)||RX.reload.test(seq.n)))return;
  const name=mdlSoundName(event);if(!name)return;
  if(modelEventSoundOverride(wid,name)&&playFile(wid,name))return;
  fetchModelEventSound(event).then(data=>{
@@ -1543,9 +1539,6 @@ function evSnd(wid,event,seqIndex,model){
 }
 function seqSnd(m,k){
  if(!m)return false;
- // Always play the explicit AWP/Scout sound-table entry for these actions.
- // Model events are ignored for the same sequences in evSnd() to avoid doubles.
- if(SNIP.includes(m.wid)&&(k==='shoot'||k==='reload'))return false;
  return findSeq(m,k).some(i=>(m.seqs[i].ev||[]).some(mdlSoundEvent));
 }
 function playSnd(id,kind,vol,bot,sl){const L=SL[id];if(!L)return;
@@ -1694,7 +1687,7 @@ function slashWallMark(point,normal){
  if(!point||!normal)return;
  if(!DEC.slash){const c=document.createElement('canvas');c.width=128;c.height=32;const g=c.getContext('2d');g.clearRect(0,0,128,32);g.save();g.translate(64,16);g.rotate(-.22);const gr=g.createLinearGradient(-62,0,62,0);gr.addColorStop(0,'rgba(10,8,6,0)');gr.addColorStop(.12,'rgba(20,15,11,.55)');gr.addColorStop(.48,'rgba(8,7,6,.96)');gr.addColorStop(.88,'rgba(20,14,10,.68)');gr.addColorStop(1,'rgba(10,8,6,0)');g.strokeStyle=gr;g.lineWidth=11;g.lineCap='round';g.beginPath();g.moveTo(-58,0);g.lineTo(58,0);g.stroke();g.restore();decalSet('slash',new THREE.PlaneGeometry(16,4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8,fog:false,side:THREE.DoubleSide}),6000);}
  const n=Array.isArray(normal)?new THREE.Vector3(normal[0],normal[1],normal[2]):new THREE.Vector3(normal.x,normal.y,normal.z);if(n.lengthSq()<1e-8)return;n.normalize();
- _dd.position.set(point.x,point.y,point.z).addScaledVector(n,.45);_dd.scale.set(1,1,1);_dd.rotation.set(0,0,0);_dd.lookAt(point.x+n.x,point.y+n.y,point.z+n.z);_dd.rotateZ((Math.random()-.5)*.5);_dd.updateMatrix();decalAdd(DEC.slash,_dd.matrix);
+ _dd.position.set(point.x,point.y,point.z).addScaledVector(n,.10);_dd.scale.set(1,1,1);_dd.rotation.set(0,0,0);_dd.lookAt(point.x+n.x,point.y+n.y,point.z+n.z);_dd.rotateZ((Math.random()-.5)*.5);_dd.updateMatrix();decalAdd(DEC.slash,_dd.matrix);
 }
 
 const gTex={};function setLab(b){const n=b.w.toUpperCase();if(!gTex[n]){const c=document.createElement('canvas');c.width=160;c.height=36;const x=c.getContext('2d');x.fillStyle='#000a';x.fillRect(0,0,160,36);x.font='bold 22px Verdana';x.textAlign='center';x.fillStyle='#ffd24a';x.fillText(n,80,26);gTex[n]=new THREE.CanvasTexture(c);}b.lab.material.map=gTex[n];b.lab.material.needsUpdate=true;}
