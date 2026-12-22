@@ -95,6 +95,7 @@ function removePlayer(room,p,reason,ban=false) {
 }
 const DROP_GUNS=new Set(Object.keys(weapons).filter(id=>id!=='knife'));
 function registerDeathWeaponDrops(room,victim,events,now=Date.now()){
+  if(!room||room.cfg.mode==='dm'||room.cfg.mode==='tdm')return;
   if(!victim||victim.deathDropIssued||!Number.isFinite(victim.x)||!Number.isFinite(victim.y)||!Number.isFinite(victim.z))return;
   victim.deathDropIssued=true;
   const inventory=Array.isArray(victim.weapons)?victim.weapons.map(v=>String(v||'').toLowerCase()):[],active=String(victim.active||'').toLowerCase();
@@ -108,6 +109,7 @@ function registerDeathWeaponDrops(room,victim,events,now=Date.now()){
   victim.weapons=(victim.weapons||[]).filter(id=>!ids.includes(id));victim.active='';
 }
 function registerBotDeathWeaponDrop(room,bot,now=Date.now()){
+  if(!room||room.cfg.mode==='dm'||room.cfg.mode==='tdm')return null;
   const id=String(bot&&(bot.dropW||bot.weapon||bot.w)||'').toLowerCase();if(!bot||!DROP_GUNS.has(id))return null;
   const uid='bd'+crypto.randomBytes(6).toString('hex'),yaw=Number(bot.yaw)||0,pos=[+bot.x,+bot.y+24,+bot.z],vel=[-Math.sin(yaw)*115,105,-Math.cos(yaw)*115];
   if(!pos.every(Number.isFinite))return null;
