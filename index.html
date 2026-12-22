@@ -1104,13 +1104,13 @@ async function loadFolderMaps(){FMAPS.length=0;FMERR='';const errs=[],bad=[];
   const col=c=>typeof c==='string'?parseInt(c.replace('#',''),16):(c|0);
   for(const f of[...new Set(files)]){if(/(^|\/)index\.json$/i.test(f))continue;
    try{const d=await J('map/'+f.split('/').map(encodeURIComponent).join('/'));if(!d||!d.boxes||!d.boxes.length)throw new Error('no boxes in '+f);
-    MAPS['f:'+f]={b:d.boxes.map(a=>[a[0],a[1],a[2],a[3],a[4],a[5],col(a[6]),a[7],a[8],a[9]]),sp:d.spawns&&d.spawns.length?d.spawns:undefined,st:d.sites&&d.sites.length?d.sites:undefined,name:d.name||f.replace(/\.json$/i,''),bomb:d.mode==='bomb',mode:d.mode||'dm'};FMAPS.push('f:'+f);}
+    MAPS['f:'+f]={name:d.name||f.replace(/\.json$/i,''),mode:d.mode||'dm',boxes:d.boxes.map(a=>[a[0],a[1],a[2],a[3],a[4],a[5],col(a[6]),a[7],a[8],a[9]]),spawns:Array.isArray(d.spawns)?d.spawns:[],sites:Array.isArray(d.sites)?d.sites:[]};FMAPS.push('f:'+f);}
    catch(e){bad.push(f+' ('+(e.message||e)+')');console.warn('map',f,e);}}
  }catch(e){errs.push(String(e.message||e));}
  if(!FMAPS.length||bad.length)FMERR=(FMAPS.length?'':errs.join(' · '))+(bad.length?(FMAPS.length?'':' · ')+'lỗi file: '+bad.join(', '):'');
  if(FMERR)console.warn('folder maps:',FMERR);}
 async function loadMap(){let w;const id=S.map;
- try{if(id==='test'||(id==='draft'&&!ED.boxes.length))w=boxMap('test');else if(id==='draft')w=boxMap('c',ED.boxes);else if(MAPS[id])w=boxMap('c',MAPS[id].b,MAPS[id].sp,MAPS[id].st);else{const r=lib.find(x=>String(x.id)===String(id));if(!r){S.map='test';return loadMap();}w=r.type==='cmap'?boxMap('c',JSON.parse(new TextDecoder().decode(r.data)).boxes):bsp(r.data.slice(0),wadMaps());}}
+ try{if(id==='draft'&&!ED.boxes.length){const m=MAPS.test;w=boxMap('c',m.boxes,m.spawns,m.sites);}else if(id==='draft')w=boxMap('c',ED.boxes);else if(MAPS[id]){const m=MAPS[id];w=boxMap('c',m.boxes,m.spawns&&m.spawns.length?m.spawns:undefined,m.sites&&m.sites.length?m.sites:undefined);}else{const r=lib.find(x=>String(x.id)===String(id));if(!r){S.map='test';return loadMap();}w=r.type==='cmap'?boxMap('c',JSON.parse(new TextDecoder().decode(r.data)).boxes):bsp(r.data.slice(0),wadMaps());}}
  catch(e){err('Map: '+e.message);S.map='test';w=boxMap('test');}
  if(world){decalClear();scene.remove(world.grp);world.grp.traverse(o=>{o.geometry&&o.geometry.dispose();if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose();}});}
  world=w;w.key=String(S.map);scene.add(w.grp);scene.fog=new THREE.Fog(SKY,w.fog[0],w.fog[1]);cam.far=w.fog[1]+3000;cam.updateProjectionMatrix();applyFog();restart();save();clearAllRags();initBots();NAVP=(ONL&&(GAME_WS_ROLE!=='owner'||!(S.gm&&S.gm.bots>0)))?Promise.resolve():prepareNav().then(loadDone,loadDone);}
@@ -1156,18 +1156,18 @@ function renderLib(){
   xb=id=>'<button class="x" data-id="'+id+'" title="Remove">✕</button>',
   brow=r=>row(r.id,esc(r.name),'BSP · '+Math.round(r.size/1024)+' KB',xb(r.id)),
   crow=r=>row(r.id,esc(r.name),'custom','<button class="btn ed" data-id="'+r.id+'" title="Edit">✎</button>'+xb(r.id)),
-  frow=id=>row(id,esc(MAPS[id].name),(MAPS[id].bomb?'Bomb':(MAPS[id].mode||'dm').toUpperCase())+' · map/'),
+  frow=id=>row(id,esc(MAPS[id].name),(MAPS[id].mode==='bomb'?'Bomb':(MAPS[id].mode||'dm').toUpperCase())+' · map/'),
   fm=FMAPS.filter(id=>MAPS[id]),
   cm=lib.filter(r=>r.type==='cmap').map(r=>{let b=false;try{b=JSON.parse(new TextDecoder().decode(r.data)).mode==='bomb';}catch(e){}return{r,b};});
  $('maps').innerHTML='<div class="mh">Deathmatch / Team Deathmatch</div>'
   +[['village','Village (Team Deathmatch)'],['arena','DM Arena'],['wh','DM Warehouse'],['train','Training range'],['test','Movement test arena']].map(([a,n])=>row(a,n,'built-in')).join('')
   +bsps.filter(r=>!bt(r)).map(brow).join('')
-  +fm.filter(id=>!MAPS[id].bomb).map(frow).join('')
+  +fm.filter(id=>MAPS[id].mode!=='bomb').map(frow).join('')
   +cm.filter(x=>!x.b).map(x=>crow(x.r)).join('')
   +'<div class="mh">Bomb Defusal</div>'
   +row('bomb','de_box (test)','built-in')
   +bsps.filter(bt).map(brow).join('')
-  +fm.filter(id=>MAPS[id].bomb).map(frow).join('')
+  +fm.filter(id=>MAPS[id].mode==='bomb').map(frow).join('')
   +cm.filter(x=>x.b).map(x=>crow(x.r)).join('')
   +(FMERR?'<div><small style="color:#e9a">⚠ map/: '+esc(FMERR)+'</small></div>':'');
 
@@ -1803,6 +1803,10 @@ function resetBotSimulationScheduler(){BOT_SIM_CURSOR=0;BOT_PLAN_EPOCH=0;BOT_PLA
 function botSpawn(b){b.pitch=0;if(b.H.head)b.H.head.rotation.x=0;b.aiDangerGoal=null;b.aiDangerUntil=0;b.aiDangerNext=0;b.clip=undefined;b.reloadUntil=0;b.burstRemain=0;b.burstPauseUntil=0;b.aimTrack=0;b.aiTarget=null;b.aiLastSeen=null;b.aiInvestigate=null;b.aiCover=null;b.aiState=BOT_STATE.PATROL;b.forceRepath=true;let s=null;for(let i=0;i<12&&!s;i++){const L=(b.team==='T'||b.team==='CT')?spawnsFor(b.team):world.spawns;let c=L&&L.length?L[Math.random()*L.length|0]:{x:(Math.random()-.5)*1400,y:0,z:-100-Math.random()*1800};if(world.free(c.x,c.y,c.z,false))s=c;}
  s=b.home||s||{x:0,y:0,z:0};b.p.set(s.x,s.y,s.z);clearBodyMarks(b.H);b.hp=100;b.ar=100;b.dead=false;b.vy=0;b.path=null;b.forceRepath=true;b.detourUntil=0;b.stuckT=0;b.pt=0;botWeapon(b);b.m.visible=true;unragdoll(b.H);b.vx=b.vz=0;b.blind=0;b.m.rotation.x=0;b.duck=false;b.sy=b.p.y;b.m.position.copy(b.p);setGun(b.H,b.w);}
 /* ---------- Built-in maps / humanoid ---------- */
+/* Built-in and folder maps use the same JSON schema:
+   {name, mode, boxes, spawns, sites}.
+   box arrays: [x, topY, z, width, depth, height, color, rotX?, rotY?, rotZ?]
+   spawn/site arrays: [x, z, y, class?] / [x, z, y]. */
 const SPf=([x,z,y,c])=>({x,y:y||0,z,yaw:Math.atan2(x,z),cls:c||'deathmatch'}),blk=(x,z,w,d,h,c)=>[x,h,z,w,d,h,c];
 function stairs(ex,ez,dx,dz,n,wid,c){const o=[];for(let k=1;k<=n;k++){const L=(n-k)*40+20;o.push([ex+dx*L,16*k,ez+dz*L,dx?40:wid,dx?wid:40,16*k,c]);}return o;}
 const MAPS={};
@@ -1811,24 +1815,34 @@ const MAPS={};
   ...stairs(0,-200,0,-1,6,120,S2),...stairs(0,200,0,1,6,120,S2),...stairs(200,0,1,0,6,120,S2),...stairs(-200,0,-1,0,6,120,S2)];
  [[-650,-300],[650,300],[-650,300],[650,-300],[0,-700],[0,700]].forEach(p=>A.push(blk(p[0],p[1],64,64,64,C)));
  [[-380,-380],[380,380],[-380,380],[380,-380]].forEach(p=>A.push(blk(p[0],p[1],80,80,160,W)));
- MAPS.arena={b:A,sp:[[-850,-850],[850,850],[-850,850],[850,-850],[-850,0],[850,0],[0,-850],[0,850]]};
+ MAPS.arena={name:'DM Arena',mode:'dm',boxes:A,spawns:[[-850,-850],[850,850],[-850,850],[850,-850],[-850,0],[850,0],[0,-850],[0,850]],sites:[]};
  const H=[[0,0,0,3000,1400,32,G],blk(0,-700,3064,32,320,W),blk(0,700,3064,32,320,W),blk(-1500,0,32,1400,320,W),blk(1500,0,32,1400,320,W),
   blk(0,-560,2000,200,128,S2),blk(0,560,2000,200,128,S2),...stairs(-1000,-560,-1,0,8,160,S2),...stairs(1000,-560,1,0,8,160,S2),...stairs(-1000,560,-1,0,8,160,S2),...stairs(1000,560,1,0,8,160,S2)];
  [[-600,0],[-200,120],[300,-110],[700,60],[0,-250],[-900,200],[950,-200]].forEach((p,i)=>{H.push(blk(p[0],p[1],96,96,96,C));if(i%2===0)H.push([p[0],192,p[1],96,96,96,C]);});
- MAPS.wh={b:H,sp:[[-1300,0],[1300,0],[-300,-300],[400,300],[-800,-560,128],[800,560,128],[800,-560,128],[-800,560,128]]};
+ MAPS.wh={name:'DM Warehouse',mode:'dm',boxes:H,spawns:[[-1300,0],[1300,0],[-300,-300],[400,300],[-800,-560,128],[800,560,128],[800,-560,128],[-800,560,128]],sites:[]};
  const T=[[0,0,-1600,1400,4000,32,G],blk(0,-3616,1464,32,300,W),blk(0,416,1464,32,300,W),blk(-716,-1600,32,4000,160,W),blk(716,-1600,32,4000,160,W)];
  for(let z=-500;z>=-3000;z-=500)T.push([0,1,z,1400,8,2,0xffffff]);
- MAPS.train={b:T,sp:[[0,300]]};
+ MAPS.train={name:'Training range',mode:'train',boxes:T,spawns:[[0,300]],sites:[]};
  const D=[[0,0,0,2600,1600,32,G],blk(0,-800,2664,32,320,W),blk(0,800,2664,32,320,W),blk(-1300,0,32,1600,320,W),blk(1300,0,32,1600,320,W),blk(-300,-400,60,500,200,W),blk(-300,400,60,500,200,W),blk(500,0,60,500,200,W),
   blk(300,-500,96,96,96,C),blk(700,-300,96,96,96,C),blk(300,500,96,96,96,C),blk(700,300,96,96,96,C),blk(-700,-200,96,96,96,C),blk(-700,200,96,96,96,C)];
- MAPS.bomb={b:D,sp:[[-1100,-200,0,'terrorist'],[-1100,0,0,'terrorist'],[-1100,200,0,'terrorist'],[-1000,-100,0,'terrorist'],[-1000,100,0,'terrorist'],[1100,-200,0,'counterterrorist'],[1100,0,0,'counterterrorist'],[1100,200,0,'counterterrorist'],[1000,-100,0,'counterterrorist'],[1000,100,0,'counterterrorist']],st:[[900,-550],[900,550]]};
+ MAPS.bomb={name:'de_box (test)',mode:'bomb',boxes:D,spawns:[[-1100,-200,0,'terrorist'],[-1100,0,0,'terrorist'],[-1100,200,0,'terrorist'],[-1000,-100,0,'terrorist'],[-1000,100,0,'terrorist'],[1100,-200,0,'counterterrorist'],[1100,0,0,'counterterrorist'],[1100,200,0,'counterterrorist'],[1000,-100,0,'counterterrorist'],[1000,100,0,'counterterrorist']],sites:[[900,-550],[900,550]]};
  const sg=(cx,cz,w,gap)=>gap?[blk(cx-(w+130)/4,cz,(w-130)/2,30,170,C),blk(cx+(w+130)/4,cz,(w-130)/2,30,170,C)]:[blk(cx,cz,w,30,170,C)],
   sv=(cx,cz,d,gap)=>gap?[blk(cx,cz-(d+130)/4,30,(d-130)/2,170,C),blk(cx,cz+(d+130)/4,30,(d-130)/2,170,C)]:[blk(cx,cz,30,d,170,C)],
   hz=(cx,cz,w,d,dr)=>[...sg(cx,cz-d/2,w,dr==='n'),...sg(cx,cz+d/2,w,dr==='s'),...sv(cx-w/2,cz,d,dr==='w'),...sv(cx+w/2,cz,d,dr==='e')];
  const V=[[0,0,0,2800,1800,32,0x9ab070],blk(0,-900,2864,32,300,W),blk(0,900,2864,32,300,W),blk(-1400,0,32,1800,300,W),blk(1400,0,32,1800,300,W),
   ...hz(-700,-450,320,260,'e'),...hz(-700,450,320,260,'e'),...hz(0,-560,300,240,'s'),...hz(0,560,300,240,'n'),...hz(700,-450,320,260,'w'),...hz(700,450,320,260,'w'),
   blk(0,0,110,110,50,0x888890),blk(-300,-130,64,64,64,C),blk(300,130,64,64,64,C),blk(-350,200,64,64,64,C),blk(350,-200,64,64,64,C),blk(0,-250,200,24,36,W),blk(0,250,200,24,36,W)];
- MAPS.village={b:V,sp:[[-1250,-250,0,'terrorist'],[-1250,-100,0,'terrorist'],[-1250,50,0,'terrorist'],[-1250,200,0,'terrorist'],[-1150,-170,0,'terrorist'],[-1150,120,0,'terrorist'],[1250,-250,0,'counterterrorist'],[1250,-100,0,'counterterrorist'],[1250,50,0,'counterterrorist'],[1250,200,0,'counterterrorist'],[1150,-170,0,'counterterrorist'],[1150,120,0,'counterterrorist']]};})();
+ MAPS.village={name:'Village',mode:'tdm',boxes:V,spawns:[[-1250,-250,0,'terrorist'],[-1250,-100,0,'terrorist'],[-1250,50,0,'terrorist'],[-1250,200,0,'terrorist'],[-1150,-170,0,'terrorist'],[-1150,120,0,'terrorist'],[1250,-250,0,'counterterrorist'],[1250,-100,0,'counterterrorist'],[1250,50,0,'counterterrorist'],[1250,200,0,'counterterrorist'],[1150,-170,0,'counterterrorist'],[1150,120,0,'counterterrorist']],sites:[]};
+ /* Movement test arena is data-driven, using the exact block layout from boxMap('test'). */
+ const X=[[0,0,-1000,1600,2400,32,0xb8c4d0]];
+ for(let i=1;i<=8;i++)X.push([-600,16*i,-60-i*48,120,48,32,0xd0d8e0]);
+ [18,32,44,56].forEach((h,i)=>X.push([-120+i*100,h,-150,72,72,32,0xe8a080]));
+ for(let i=0;i<4;i++)X.push([300,16*(i+1),-60-i*48,128,48,32,0xd0d8e0]);
+ let z=-228;X.push([300,64,z-64,128,128,32,0x90e0a0]);z-=128;
+ [64,128,192,256,320].forEach(q=>{z-=q;X.push([300,64,z-48,128,96,32,0x90b0f0]);z-=96;});
+ X.push([560,200,-700,32,800,200,0xe0c070]);
+ MAPS.test={name:'Movement Test Arena',mode:'dm',boxes:X,spawns:[[0,100,0,'deathmatch']],sites:[]};
+})();
 /* Faces: the head box is turned upside down (rotation.z = PI), so the face is drawn rotated by 180 degrees on the -z side (the front). kind 0 = face, 1 = terrorist mask. */
 function faceTex(kind){const C=faceTex.c=faceTex.c||{};if(C[kind])return C[kind];const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.translate(32,32);g.rotate(Math.PI);g.translate(-32,-32);
  if(kind===0||kind===2){g.fillStyle='#d9a67a';g.fillRect(0,0,64,64);g.fillStyle='#4a3020';g.fillRect(10,20,16,4);g.fillRect(38,20,16,4);g.fillStyle='#fff';g.fillRect(11,26,14,9);g.fillRect(39,26,14,9);g.fillStyle='#2a3f66';g.fillRect(16,27,6,8);g.fillRect(44,27,6,8);g.fillStyle='#000';g.fillRect(18,29,3,4);g.fillRect(46,29,3,4);g.fillStyle='#b9825c';g.fillRect(29,34,6,10);g.fillStyle='#7a3b30';g.fillRect(21,48,22,4);}
@@ -2860,7 +2874,7 @@ function placeBlock(){if(!playing||P.dead||S.map!=='draft')return;const o=new TH
  const n=h.face.normal,p=h.point,sn=v=>Math.round(v/16)*16,cy=sn(p.y+n.y*ED.th/2);ED.boxes.push([sn(p.x+n.x*ED.w/2),cy+ED.th/2,sn(p.z+n.z*ED.d/2),ED.w,ED.d,ED.th,ED.col]);rebuildDraft(true);}
 function undoBlock(){if(playing&&S.map==='draft'&&ED.boxes.length>1){ED.boxes.pop();rebuildDraft(false);}}
 function edRead(){ED.name=$('bn').value||'My map';ED.w=+$('bw').value||128;ED.d=+$('bd').value||128;ED.th=+$('bt').value||32;ED.col=parseInt($('bc').value,16);}
-const mapIsBomb=id=>id==='bomb'||!!(MAPS[id]&&MAPS[id].bomb)||lib.some(r=>r.id===id&&r.type==='bsp'&&/^de_/i.test(r.name));
+const mapIsBomb=id=>id==='bomb'||!!(MAPS[id]&&MAPS[id].mode==='bomb')||lib.some(r=>r.id===id&&r.type==='bsp'&&/^de_/i.test(r.name));
 function syncMode(){const x=$('gx');if(mapIsBomb(S.map))x.value='bomb';else if(x.value==='bomb')x.value='tdm';gmRead();if(typeof syncDefusalSettings==='function')syncDefusalSettings();}
 let ASSETP=Promise.resolve();
 let TEAM_WAITING=false,GAME_MATCH_READY_RESOLVE=null;function chooseTeam(def,teamMode){
@@ -3422,7 +3436,7 @@ function fillMpMaps(){const sel=$('mprmap');if(!sel)return;const mode=$('mprmode
  let h='<option value="auto">Auto ('+(mode==='bomb'?'built-in bomb map':mode==='train'?'training range':'mode default')+')</option>';
  if(mode==='train')h+='<option value="train">Training range</option>';
  else{if(mode!=='bomb')h+='<option value="test">test</option>';
-  for(const k of Object.keys(MAPS)){if(k==='length'||k==='train')continue;if(okM(k))h+='<option value="'+esc(k)+'">'+esc(k.startsWith('f:')?k.slice(2):k)+'</option>';}
+  for(const k of Object.keys(MAPS)){if(k==='length'||k==='train'||k==='test')continue;if(okM(k))h+='<option value="'+esc(k)+'">'+esc(k.startsWith('f:')?k.slice(2):k)+'</option>';}
   for(const r of lib.filter(x=>x.type==='bsp'||x.type==='cmap')){let bm=false;if(r.type==='bsp')bm=mapIsBomb(r.id);else{try{bm=JSON.parse(new TextDecoder().decode(r.data)).mode==='bomb';}catch(e){}}
    if(mode==='bomb'?bm:!bm)h+='<option value="@'+esc(r.name)+'|'+r.size+'">'+esc(r.name)+' · '+Math.round(r.size/1024)+' KB (your file)</option>';}}
  sel.innerHTML=h;sel.disabled=mode==='train';if([...sel.options].some(o=>o.value===cur))sel.value=cur;}
