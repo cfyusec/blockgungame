@@ -75,7 +75,7 @@ function handleJoin(ws,b) {
   const role=b.ownerToken&&same(room.ownerHash,hash(b.ownerToken))?'owner':'player';
   const previous=room.players.get(id);if(previous){try{previous.ws.close(4000,'Reconnected');}catch{}room.players.delete(id);}
   const p={id,name:safeText(b.name),team:['T','CT','p'].includes(b.team)?b.team:'p',role,ws,ready:false,
-    x:null,y:null,z:null,yaw:0,pitch:0,duck:false,dead:false,hp:100,ar:100,k:0,d:0,weapons:[],
+    x:null,y:null,z:null,yaw:0,pitch:0,duck:false,dead:false,hp:100,ar:100,k:0,d:0,active:'',weapons:[],
     joined:Date.now(),lastState:0,lastRag:0,lastShot:0,lastShotData:null,lastHe:0,teamKills:[],strikes:0};
   room.players.set(id,p);room.lastEmpty=0;ws.player=p;ws.room=room;
   send(ws,{type:'welcome',id,role,config:room.cfg,botAuthority:room.botAuthority,botMapReady:!!room.botMap,players:roster(room),startedAt:room.startedAt||0,warmupUntil:room.warmupUntil||0});
@@ -97,7 +97,8 @@ const DROP_GUNS=new Set(Object.keys(weapons).filter(id=>id!=='knife'));
 function registerDeathWeaponDrops(room,victim,events,now=Date.now()){
   if(!victim||victim.deathDropIssued||!Number.isFinite(victim.x)||!Number.isFinite(victim.y)||!Number.isFinite(victim.z))return;
   victim.deathDropIssued=true;
-  const ids=[victim.active,...(Array.isArray(victim.weapons)?victim.weapons:[])].map(v=>String(v||'').toLowerCase()).filter((id,i,a)=>DROP_GUNS.has(id)&&a.indexOf(id)===i).slice(0,2);
+  const inventory=Array.isArray(victim.weapons)?victim.weapons.map(v=>String(v||'').toLowerCase()):[],active=String(victim.active||'').toLowerCase();
+  const ids=[...(inventory.includes(active)?[active]:[]),...inventory].filter((id,i,a)=>DROP_GUNS.has(id)&&a.indexOf(id)===i).slice(0,2);
   const yaw=Number(victim.yaw)||0,dx=-Math.sin(yaw),dz=-Math.cos(yaw);
   ids.forEach((id,i)=>{
     const uid='pd'+crypto.randomBytes(6).toString('hex'),pos=[victim.x,victim.y+24,victim.z],vel=[dx*115+(i?34:-34),105,dz*115];
@@ -267,7 +268,7 @@ function acceptSnapshot(room,p,msg) {
     if(t==='p'){
       const id=String(raw.id||''),uid=String(raw.uid||'');
       if(!weapons[id]||!p.weapons.includes(id)||!Array.isArray(raw.p)||!Array.isArray(raw.v)||raw.p.length!==3||raw.v.length!==3||![...raw.p,...raw.v].every(v=>Number.isFinite(+v)))continue;
-      p.weapons=p.weapons.filter(w=>w!==id);
+      p.weapons=p.weapons.filter(w=>w!==id);if(p.active===id)p.active=p.weapons.find(w=>DROP_GUNS.has(w))||'';
       room.drops.set(uid,{uid,id,pos:raw.p.map(Number),owner:p.id,created:Date.now()});
       accepted.push({...raw,f:p.id});continue;
     }
@@ -401,7 +402,7 @@ function handleMessage(ws,m){
   if(m.type==='ready'){p.ready=true;completeReadyGate(room);sendRoster(room);return;}
   if(m.type==='loadout'){
     if(!Array.isArray(m.weapons)||m.weapons.length>8)return strike(room,p,'Invalid weapon inventory');
-    p.weapons=m.weapons.filter(x=>typeof x==='string'&&weapons[x.toLowerCase()]).map(x=>x.toLowerCase());return;
+    p.weapons=m.weapons.filter(x=>typeof x==='string'&&weapons[x.toLowerCase()]).map(x=>x.toLowerCase());if(!p.weapons.includes(p.active))p.active=p.weapons.find(id=>DROP_GUNS.has(id))||p.weapons[0]||'';return;
   }
   if(m.type==='ragdoll'){
     const pts=m.points,now=Date.now();
