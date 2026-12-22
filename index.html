@@ -1112,7 +1112,7 @@ async function loadFolderMaps(){FMAPS.length=0;FMERR='';const errs=[],bad=[];
 async function loadMap(){let w;const id=S.map;
  try{if(id==='draft'&&!ED.boxes.length){const m=MAPS.test;w=boxMap('c',m.boxes,m.spawns,m.sites);}else if(id==='draft')w=boxMap('c',ED.boxes);else if(MAPS[id]){const m=MAPS[id];w=boxMap('c',m.boxes,m.spawns&&m.spawns.length?m.spawns:undefined,m.sites&&m.sites.length?m.sites:undefined);}else{const r=lib.find(x=>String(x.id)===String(id));if(!r){S.map='test';return loadMap();}if(r.type==='cmap'){const d=JSON.parse(new TextDecoder().decode(r.data));w=boxMap('c',d.boxes,d.spawns,d.sites);}else w=bsp(r.data.slice(0),wadMaps());}}
  catch(e){err('Map: '+e.message);S.map='test';w=boxMap('test');}
- w.key=String(S.map);if(w.small){loadUI('Preparing static map shadows…',.22);try{await prepareStaticBlockShadowCache(w);}catch(e){console.warn('[static shadow cache]',e);}}
+ w.key=String(S.map);w._shadowQuality=['verylow','low','normal','high','ultra','max'].includes(S.gfx.shadowQuality)?S.gfx.shadowQuality:'low';if(w.small){loadUI('Preparing static map shadows…',.22);try{await prepareStaticBlockShadowCache(w,w._shadowQuality);}catch(e){console.warn('[static shadow cache]',e);}}
  if(world){if(world._staticShadowUrls)world._staticShadowUrls.forEach(u=>{try{URL.revokeObjectURL(u);}catch(_){}});decalClear();scene.remove(world.grp);world.grp.traverse(o=>{o.geometry&&o.geometry.dispose();if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose();}});}
  world=w;w.key=String(S.map);scene.add(w.grp);scene.fog=new THREE.Fog(SKY,w.fog[0],w.fog[1]);cam.far=w.fog[1]+3000;cam.updateProjectionMatrix();applyFog();restart();save();clearAllRags();initBots();NAVP=PREVIEW_MODE?Promise.resolve():((ONL&&(GAME_WS_ROLE!=='owner'||!(S.gm&&S.gm.bots>0)))?Promise.resolve():prepareNav().then(loadDone,loadDone));}
 /* ---------- Weapons, thumbnails, library UI, buy menu ---------- */
@@ -4030,7 +4030,7 @@ function syncCtl(){{const a=$('pcrel'),b=$('pcins');if(a)a.checked=tcPos('reload
 <label><input type="checkbox" id="gadapt"> Adaptive resolution (lowers render scale automatically when FPS drops)</label>
 <label><input type="checkbox" id="gcull"> Cull back faces on BSP maps (faster; applies on next map load, turn off if walls vanish)</label>
 <p><small>Static map shadows bake once per map. Only players, bots and ragdolls refresh dynamic shadows (PC 60 Hz, phones 30 Hz). Dynamic shadow resolution is capped for performance. Quality Low / Auto on phones turns off anti-aliasing; changing render Quality needs a page reload for anti-aliasing to change.</small></p>`);
- $('qual').value=S.q;$('fpscap').value=String(S.cap);$('qual').onchange=e=>{S.q=e.target.value;pcApply();};$('fpscap').onchange=e=>{S.cap=+e.target.value;save();};$('gadapt').checked=S.gfx.adapt!==false;$('gcull').checked=S.gfx.cull!==false;$('gadapt').onchange=e=>{S.gfx.adapt=e.target.checked;if(!e.target.checked){ADP.f=1;resize();}save();};$('gcull').onchange=e=>{S.gfx.cull=e.target.checked;save();};$('gshadow').checked=true;$('gshadow').disabled=true;$('gshadowq').value=shadowQualityForGame();$('gshadowq').disabled=false;$('gshadowq').onchange=e=>{S.gfx.shadowQuality=['verylow','low','normal','high','ultra','max'].includes(e.target.value)?e.target.value:'low';save();shadowQualityLast='';staticShadowBakedWorld=null;staticShadowBakedKey='';try{setupRealShadowQuality();sun.shadow.needsUpdate=true;dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;}catch(err){console.warn('[shadow quality]',err);}};{const sd=$('gshadowd'),sn=$('gshadowdn'),sh=()=>{S.gfx.shadowDist=clamp(+S.gfx.shadowDist||2200,1000,3000);sd.value=S.gfx.shadowDist;sn.textContent=Math.round(S.gfx.shadowDist);};sh();sd.min='1000';sd.max='3000';sd.oninput=e=>{S.gfx.shadowDist=clamp(+e.target.value,1000,3000);sh();save();try{setupDynamicShadowCamera();dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;}catch(_){}};}
+ $('qual').value=S.q;$('fpscap').value=String(S.cap);$('qual').onchange=e=>{S.q=e.target.value;pcApply();};$('fpscap').onchange=e=>{S.cap=+e.target.value;save();};$('gadapt').checked=S.gfx.adapt!==false;$('gcull').checked=S.gfx.cull!==false;$('gadapt').onchange=e=>{S.gfx.adapt=e.target.checked;if(!e.target.checked){ADP.f=1;resize();}save();};$('gcull').onchange=e=>{S.gfx.cull=e.target.checked;save();};$('gshadow').checked=true;$('gshadow').disabled=true;$('gshadowq').value=shadowQualityForGame();$('gshadowq').disabled=false;$('gshadowq').onchange=e=>{S.gfx.shadowQuality=['verylow','low','normal','high','ultra','max'].includes(e.target.value)?e.target.value:'low';save();};{const sd=$('gshadowd'),sn=$('gshadowdn'),sh=()=>{S.gfx.shadowDist=clamp(+S.gfx.shadowDist||2200,1000,3000);sd.value=S.gfx.shadowDist;sn.textContent=Math.round(S.gfx.shadowDist);};sh();sd.min='1000';sd.max='3000';sd.oninput=e=>{S.gfx.shadowDist=clamp(+e.target.value,1000,3000);sh();save();try{setupDynamicShadowCamera();dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;}catch(_){}};}
  const G=S.gfx,bn=()=>{$('gbloodn').textContent=Math.round(G.blood*100)+'%';};
  $('gaspect').value=G.aspect||'auto';$('gaspect').onchange=e=>{G.aspect=e.target.value;save();resize();};
  $('gblood').value=G.blood;$('gfog').value=G.fog;$('gsmoke').value=G.smoke;$('gtrace').checked=!!G.tracers;$('grag5').checked=G.ragCleanup5s!==false;bn();
@@ -4097,9 +4097,9 @@ function markDynamicShadowTree(root){if(!root||!root.traverse)return;root.traver
  o.receiveShadow=!(basic||translucent);
  });}
 function markShadowReceiverOnly(root){if(!root||!root.traverse)return;root.traverse(o=>{if(!o.isMesh)return;o.layers.set(1);o.castShadow=false;o.receiveShadow=true;});}
-function shadowQualityForGame(){return S.gfx.shadowQuality||'low';}
+function shadowQualityForGame(){return (world&&world._shadowQuality)||S.gfx.shadowQuality||'low';}
 
-const STATIC_SHADOW_DB_NAME='bgg-static-block-shadow-v2';
+const STATIC_SHADOW_DB_NAME='bgg-static-block-shadow-v3';
 let STATIC_SHADOW_DB_PROMISE=null;
 const STATIC_SHADOW_MEMORY_CACHE=new Map();
 function staticShadowOpenDB(){
@@ -4148,52 +4148,99 @@ async function staticShadowBlobImage(blob){
  try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url;});return{img,url};}
  catch(e){URL.revokeObjectURL(url);throw e;}
 }
-async function prepareStaticBlockShadowCache(w){
+function staticShadowReceiverGeometry(rects,bounds){
+ const x0=+bounds.x0,x1=+bounds.x1,z0=+bounds.z0,z1=+bounds.z1;
+ const spanX=Math.max(1,x1-x0),spanZ=Math.max(1,z1-z0),eps=1e-5;
+ const xCuts=[...new Set(rects.flatMap(r=>[r.x0,r.x1]))].sort((a,b)=>a-b);
+ const positions=[],uvs=[],indices=[];
+ for(let xi=0;xi<xCuts.length-1;xi++){
+  const xa=xCuts[xi],xb=xCuts[xi+1];if(xb-xa<=eps)continue;
+  const intervals=rects.filter(r=>r.x0<xb-eps&&r.x1>xa+eps).map(r=>[r.z0,r.z1]).sort((a,b)=>a[0]-b[0]);
+  const merged=[];
+  for(const q of intervals){
+   const last=merged[merged.length-1];
+   if(last&&q[0]<=last[1]+eps)last[1]=Math.max(last[1],q[1]);
+   else merged.push(q.slice());
+  }
+  for(const [za,zb] of merged){
+   if(zb-za<=eps)continue;
+   const base=positions.length/3;
+   positions.push(xa,0,za, xb,0,za, xa,0,zb, xb,0,zb);
+   uvs.push((xa-x0)/spanX,(z1-za)/spanZ,
+            (xb-x0)/spanX,(z1-za)/spanZ,
+            (xa-x0)/spanX,(z1-zb)/spanZ,
+            (xb-x0)/spanX,(z1-zb)/spanZ);
+   indices.push(base,base+2,base+1,base+2,base+3,base+1);
+  }
+ }
+ if(!indices.length)return null;
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+ geo.setIndex(indices);geo.computeBoundingSphere();return geo;
+}
+async function prepareStaticBlockShadowCache(w,requestedQuality){
  if(!w||!w.small||!Array.isArray(w.botBoxes)||!w.botBoxes.length||!w.bounds)return false;
- const quality=shadowQualityForGame(),touch=('ontouchstart'in window)||navigator.maxTouchPoints>0;
+ const quality=requestedQuality||w._shadowQuality||S.gfx.shadowQuality||'low';
+ const touch=('ontouchstart'in window)||navigator.maxTouchPoints>0;
  const res=touch?(quality==='verylow'?320:512):(quality==='verylow'?384:quality==='low'?512:quality==='normal'?768:1024);
  const boxes=w.botBoxes,bounds=w.bounds,hash=staticShadowHash(boxes);
- const key=['static-floor-v2',w.key||S.map,hash,res,SUNV.x.toFixed(4),SUNV.y.toFixed(4),SUNV.z.toFixed(4)].join('|');
+ const key=['static-floor-union-v3',w.key||S.map,hash,res,SUNV.x.toFixed(4),SUNV.y.toFixed(4),SUNV.z.toFixed(4)].join('|');
+ const receivers=boxes.filter(b=>!b.rot&&b.y1>b.y0&&((b.x1-b.x0)*(b.z1-b.z0))>4096);
+ const levelMap=new Map();
+ for(const b of receivers){const y=Math.round(b.y1*2)/2;if(!levelMap.has(y))levelMap.set(y,[]);levelMap.get(y).push(b);}
  let cached=await staticShadowCacheRead(key),layers=cached&&Array.isArray(cached.layers)?cached.layers:null;
  if(!layers){
   const x0=+bounds.x0,x1=+bounds.x1,z0=+bounds.z0,z1=+bounds.z1,spanX=Math.max(1,x1-x0),spanZ=Math.max(1,z1-z0);
-  const receivers=boxes.filter(b=>!b.rot&&b.y1>b.y0&&((b.x1-b.x0)*(b.z1-b.z0))>4096),levelMap=new Map();
-  for(const b of receivers){const y=Math.round(b.y1*2)/2;if(!levelMap.has(y))levelMap.set(y,[]);levelMap.get(y).push(b);}
   const out=[];
   for(const [floorY,floors] of [...levelMap.entries()].sort((a,b)=>a[0]-b[0])){
-   const canvas=document.createElement('canvas');canvas.width=canvas.height=res;
-   const ctx=canvas.getContext('2d');if(!ctx)continue;
-   ctx.clearRect(0,0,res,res);ctx.save();ctx.beginPath();
-   for(const b of floors){const px=(b.x0-x0)/spanX*res,py=(z1-b.z1)/spanZ*res,pw=(b.x1-b.x0)/spanX*res,ph=(b.z1-b.z0)/spanZ*res;ctx.rect(px,py,pw,ph);}
-   ctx.clip();ctx.filter='blur(1.4px)';
+   const mask=document.createElement('canvas');mask.width=mask.height=res;
+   const mctx=mask.getContext('2d');if(!mctx)continue;
+   mctx.clearRect(0,0,res,res);mctx.fillStyle='#000';
    for(const caster of boxes){
     if(caster.y1<=floorY+12)continue;
     const projected=[];
     for(const p of staticShadowCorners(caster)){
      if(p[1]<=floorY+.1)continue;
-     const t=(p[1]-floorY)/Math.max(.05,SUNV.y),x=p[0]-SUNV.x*t,z=p[2]-SUNV.z*t;
-     if(x<x0-spanX*.2||x>x1+spanX*.2||z<z0-spanZ*.2||z>z1+spanZ*.2)continue;
+     const t=(p[1]-floorY)/Math.max(.05,SUNV.y);
+     const x=p[0]-SUNV.x*t,z=p[2]-SUNV.z*t;
+     if(!Number.isFinite(x)||!Number.isFinite(z)||x<x0-spanX*.2||x>x1+spanX*.2||z<z0-spanZ*.2||z>z1+spanZ*.2)continue;
      projected.push([(x-x0)/spanX*res,(z1-z)/spanZ*res]);
     }
     const hull=staticShadowHull(projected);if(hull.length<3)continue;
-    const alpha=clamp(.13+Math.max(0,caster.y1-floorY)/2400,.13,.27);
-    ctx.fillStyle='rgba(0,0,0,'+alpha.toFixed(3)+')';ctx.beginPath();ctx.moveTo(hull[0][0],hull[0][1]);
-    for(let i=1;i<hull.length;i++)ctx.lineTo(hull[i][0],hull[i][1]);ctx.closePath();ctx.fill();
+    mctx.beginPath();mctx.moveTo(hull[0][0],hull[0][1]);
+    for(let i=1;i<hull.length;i++)mctx.lineTo(hull[i][0],hull[i][1]);
+    mctx.closePath();mctx.fill();
    }
-   ctx.restore();const blob=await staticShadowBlob(canvas);if(blob)out.push({y:floorY,blob});
+   const canvas=document.createElement('canvas');canvas.width=canvas.height=res;
+   const ctx=canvas.getContext('2d');if(!ctx)continue;
+   ctx.clearRect(0,0,res,res);ctx.save();ctx.beginPath();
+   for(const b of floors){
+    const px=(b.x0-x0)/spanX*res,py=(z1-b.z1)/spanZ*res,pw=(b.x1-b.x0)/spanX*res,ph=(b.z1-b.z0)/spanZ*res;
+    ctx.rect(px,py,pw,ph);
+   }
+   ctx.clip();ctx.filter='blur(1.4px)';ctx.drawImage(mask,0,0);ctx.restore();
+   const blob=await staticShadowBlob(canvas);if(blob)out.push({y:floorY,blob});
+   mask.width=mask.height=1;
   }
   layers=out;if(!layers.length)return false;
   cached={key,layers,res,created:Date.now()};await staticShadowCacheWrite(cached);
  }
- const group=new THREE.Group();group.name='Baked static floor shadows';w._staticShadowUrls=[];
- const cx=(bounds.x0+bounds.x1)*.5,cz=(bounds.z0+bounds.z1)*.5,spanX=Math.max(1,bounds.x1-bounds.x0),spanZ=Math.max(1,bounds.z1-bounds.z0);
+ const group=new THREE.Group();group.name='Baked static block-top shadows';w._staticShadowUrls=[];
+ const x0=+bounds.x0,x1=+bounds.x1,z0=+bounds.z0,z1=+bounds.z1;
  for(const layer of layers){
   if(!layer.blob||!Number.isFinite(+layer.y))continue;
-  let loaded;try{loaded=await staticShadowBlobImage(layer.blob);}catch(_){continue;}
+  const floors=levelMap.get(+layer.y);if(!floors||!floors.length)continue;
+  const rects=floors.map(b=>({
+   x0:Math.max(x0,b.x0),x1:Math.min(x1,b.x1),
+   z0:Math.max(z0,b.z0),z1:Math.min(z1,b.z1)
+  })).filter(r=>r.x1-r.x0>1&&r.z1-r.z0>1);
+  const geometry=staticShadowReceiverGeometry(rects,bounds);if(!geometry)continue;
+  let loaded;try{loaded=await staticShadowBlobImage(layer.blob);}catch(_){geometry.dispose();continue;}
   w._staticShadowUrls.push(loaded.url);
   const tex=new THREE.Texture(loaded.img);tex.needsUpdate=true;tex.generateMipmaps=false;tex.minFilter=THREE.LinearFilter;tex.magFilter=THREE.LinearFilter;
-  const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,toneMapped:false});
-  const plane=new THREE.Mesh(new THREE.PlaneGeometry(spanX,spanZ),mat);plane.rotation.x=-Math.PI/2;plane.position.set(cx,+layer.y+.35,cz);plane.renderOrder=2;plane.castShadow=false;plane.receiveShadow=false;group.add(plane);
+  const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:.24,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
+  const mesh=new THREE.Mesh(geometry,mat);mesh.position.y=+layer.y+.22;mesh.renderOrder=2;mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;group.add(mesh);
  }
  if(!group.children.length)return false;
  group.userData.staticShadowCacheKey=key;w.grp.add(group);w._staticShadowBaked=true;w._staticShadowGroup=group;w._staticShadowQuality=quality;return true;
