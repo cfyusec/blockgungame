@@ -1841,7 +1841,7 @@ const MAPS={};
  let z=-228;X.push([300,64,z-64,128,128,32,0x90e0a0]);z-=128;
  [64,128,192,256,320].forEach(q=>{z-=q;X.push([300,64,z-48,128,96,32,0x90b0f0]);z-=96;});
  X.push([560,200,-700,32,800,200,0xe0c070]);
- MAPS.test={name:'Movement Test Arena',mode:'dm',boxes:X,spawns:[[0,100,0,'deathmatch']],sites:[]};
+ MAPS.test={name:'Movement Test Arena',mode:'dm',boxes:X,spawns:[[0,100,0,'deathmatch'],[-700,100],[700,100],[-700,-600],[700,-600],[-700,-1500],[700,-1500]],sites:[]};
 })();
 /* Faces: the head box is turned upside down (rotation.z = PI), so the face is drawn rotated by 180 degrees on the -z side (the front). kind 0 = face, 1 = terrorist mask. */
 function faceTex(kind){const C=faceTex.c=faceTex.c||{};if(C[kind])return C[kind];const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.translate(32,32);g.rotate(Math.PI);g.translate(-32,-32);
