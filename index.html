@@ -1935,7 +1935,7 @@ function ragShadowExposureTick(H,R,now,force=false){
  if(R.rest&&R.shadowSleeping&&!force){R.shadowProbeAt=Infinity;return;}
  const keys=['head','neck','lS','rS','lHip','rHip'];let lit=false;
  for(const key of keys){const p=R.pts[R.idx[key]];if(p&&sunVis(p.x,p.y,p.z)){lit=true;break;}}
- if(lit){R.shadowDarkSamples=0;ragSetShadow(H,true);R.shadowProbeAt=now+(R.rest?1800:650);}
+ if(lit){R.shadowDarkSamples=0;ragSetShadow(H,true);R.shadowProbeAt=R.rest?Infinity:now+650;}
  else{
   R.shadowDarkSamples=(R.shadowDarkSamples||0)+1;
   if(R.shadowDarkSamples>=2)ragSetShadow(H,false);
@@ -4218,7 +4218,7 @@ function dynamicShadowSceneChanged(now){
  if(P&&P.p&&dynamicShadowTrackActor(pv,P.p.x,P.p.y,P.p.z,yaw))changed=true;
  for(const b of bots){if(b&&!b.dead&&b.p&&dynamicShadowTrackActor(b.m,b.p.x,b.p.y,b.p.z,b.yaw||0))changed=true;}
  for(const r of RPLIST()){if(r&&!r.dead&&r.p&&dynamicShadowTrackActor(r.m,r.p.x,r.p.y,r.p.z,r.yaw||0))changed=true;}
- for(const H of RAGS){const R0=H&&H.rag;if(R0&&!R0.rest&&!R0.shadowSleeping)changed=true;}
+ for(const H of RAGS){const R0=H&&H.rag;if(R0&&!R0.rest)changed=true;}
  return changed;
 }
 function shadowTick(dt,now){
