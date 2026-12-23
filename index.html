@@ -4218,7 +4218,7 @@ function dynamicShadowSceneChanged(now){
  if(P&&P.p&&dynamicShadowTrackActor(pv,P.p.x,P.p.y,P.p.z,yaw))changed=true;
  for(const b of bots){if(b&&!b.dead&&b.p&&dynamicShadowTrackActor(b.m,b.p.x,b.p.y,b.p.z,b.yaw||0))changed=true;}
  for(const r of RPLIST()){if(r&&!r.dead&&r.p&&dynamicShadowTrackActor(r.m,r.p.x,r.p.y,r.p.z,r.yaw||0))changed=true;}
- for(const H of RAGS){const R0=H&&H.rag;if(R0&&!R0.rest)changed=true;}
+ for(const H of RAGS){const R0=H&&H.rag;if(R0&&!R0.rest&&!R0.shadowSleeping)changed=true;}
  return changed;
 }
 function shadowTick(dt,now){
