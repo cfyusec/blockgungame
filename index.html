@@ -1059,10 +1059,10 @@ const DRAW_T={knife:750,glock18:750,usp:750,p228:750,fiveseven:750,elite:750,dea
 function act(k,q){const now=performance.now();if(k==='inspect'&&ONL&&!third)evSend({t:'in'});
  let acceptedShot=false;
  if(k==='shoot'){if(now<nextFire)return;if(!third){if(!gunFire())return;acceptedShot=true;}nextFire=now+(RATE[S.load[cs]]||.12)*1000;}
- const m=third?pm:vm;if(!m)return;
+ const m=third?pm:vm;if(!m){if(acceptedShot&&SNIP.includes(S.load[cs]))playSnd(S.load[cs],'fire');return;}
  if(k!=='shoot'&&m.busy&&!(m.tag==='inspect'||m.tag==='debug'))return;
  let l=findSeq(m,k);if(k==='shoot'&&S.load[cs]==='glock18'){const re=BURST.glock18?/^shoot[12]?$/i:/^shoot3$/i,f=l.filter(i=>re.test(m.seqs[i].n));if(f.length)l=f;}
- if(!l.length){if(!q)flashA('No animation: '+k);return;}
+ if(!l.length){if(acceptedShot&&SNIP.includes(S.load[cs]))playSnd(S.load[cs],'fire');if(!q)flashA('No animation: '+k);return;}
  if(k==='shoot')nextFire=performance.now()+(RATE[S.load[cs]]||.12)*1000;
  const i=l[Math.floor(Math.random()*l.length)];m.play(i,true);m.tag=k;
  if(k==='shoot'&&acceptedShot&&SNIP.includes(S.load[cs]))scheduleSniperAnimationSounds(m,i,S.load[cs]);
