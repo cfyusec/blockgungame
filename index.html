@@ -393,7 +393,9 @@ body.spec #touch{pointer-events:none}body.spec #touch .tcb:not([data-id="menu"])
 <p>Pick a folder that contains your packs: <b>[pack_name]/model</b> (v_ak47.mdl …) and <b>[pack_name]/sound</b> (ak47-1.wav …). Each pack is stored separately and you choose which one to use.</p>
 <div id="packs"></div><p><button class="btn p" id="addpack">Add pack folder…</button><input type="file" id="packf" webkitdirectory multiple hidden>
 <button class="btn p" id="addzip">Add pack ZIP…</button><input type="file" id="packz" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" multiple hidden></p>
-<p><small>iPhone/iPad: compress the pack into .zip (with a folder named <b>model</b> and <b>sound</b>, or <b>[pack_name]/model</b> and <b>[pack_name]/sound</b>) then select the ZIP file here. Both methods work on PC and Android.</small></p><h3 style="margin:12px 0 4px">viewmodel_offset</h3>
+<p><small>iPhone/iPad: compress the pack into .zip (with a folder named <b>model</b> and <b>sound</b>, or <b>[pack_name]/model</b> and <b>[pack_name]/sound</b>) then select the ZIP file here. Both methods work on PC and Android.</small></p><h3 style="margin:12px 0 4px">Viewmodel FOV</h3>
+<label><span>Model FOV</span><input type="range" id="vmfov" min="50" max="110" step="1"><b id="vmfovn"></b></label>
+<h3 style="margin:12px 0 4px">viewmodel_offset</h3>
 <label><span>X (left / right)</span><input type="range" id="vox" min="-10" max="10" step="0.1"><b id="voxn"></b></label>
 <label><span>Y (down / up)</span><input type="range" id="voy" min="-10" max="10" step="0.1"><b id="voyn"></b></label>
 <label><span>Z (back / forward)</span><input type="range" id="voz" min="-10" max="10" step="0.1"><b id="vozn"></b></label>
@@ -452,6 +454,7 @@ let S={slots:[null,null,null,null],map:'arena',hand:'R',sens:2.5,fov:90,auto:tru
 try{Object.assign(S,JSON.parse(localStorage.getItem('gsbhop')||'{}'))}catch(e){}
 if(S.map==='course')S.map='test';
 S.pack=S.pack||'';
+S.vmFov=clamp(+S.vmFov||74,50,110);
 S.profile=Object.assign({name:'Player',logo:''},S.profile||{});
 S.pcMatchLayout=Object.assign({align:'center',y:4,size:44,gap:3},S.pcMatchLayout||{});
 S.voice=Object.assign({mode:'toggle',key:'KeyJ',muteKey:'KeyM',muteAll:false},S.voice||{});S.voice.mode=S.voice.mode==='hold'?'hold':'toggle';S.voice.key=/^(Key[A-Z]|Digit[0-9]|F(?:[1-9]|1[0-2]))$/.test(S.voice.key||'')?S.voice.key:'KeyJ';S.voice.muteKey=/^(Key[A-Z]|Digit[0-9]|F(?:[1-9]|1[0-2]))$/.test(S.voice.muteKey||'')?S.voice.muteKey:'KeyM';if(S.voice.muteKey===S.voice.key)S.voice.muteKey='KeyM';S.voice.muteAll=!!S.voice.muteAll;
@@ -1170,11 +1173,11 @@ function queueThumbs(){const imgs=[...document.querySelectorAll('img.th[data-id]
  const run=i=>{if(tok!==tq)return;if(i>=imgs.length){if(TS){try{TS.rd.dispose();TS.rd.forceContextLoss();}catch(e){}TS=null;}return;}const r=lib.find(x=>x.id===+imgs[i].dataset.id);if(r){const u=thumb(r);if(u)imgs[i].src=u;}setTimeout(()=>run(i+1),15);};run(0);}
 function updatePlayerThumb(){return;const r=lib.find(x=>x.id===S.slots[3]),im=$('pth');if(r){const u=thumb(r);if(u)im.src=u;im.style.visibility=u?'visible':'hidden';}else im.style.visibility='hidden';}
 const PICKUP_WEAPON_POOL=new Map();
-function createWeaponModel(wid){const r=(S.pack&&PKM[wid]?{id:'pk:'+wid+S.pack,type:'mdl',name:'(pack)',data:PKM[wid]}:null)||lib.find(x=>x.id===S.wep[wid])||defM(wid);if(!r||r.type!=='mdl')return null;try{const m=mdl(r.data.slice(0));if(wid!=='knife'&&W[wid]&&W[wid].mag)m.grp.scale.y=-1;m.wid=wid;m.onEvt=(e,seqIndex)=>evSnd(wid,e,seqIndex,m);preEvSnd(m,wid);warmSniperSoundBuffers(wid);return m;}catch(e){console.warn('[pickup model preload]',wid,e);return null;}}
+function createWeaponModel(wid){const packModel=S.pack&&PKM[wid]?{id:'pk:'+wid+S.pack,type:'mdl',name:'(pack)',data:PKM[wid]}:null;const r=packModel||(S.pack?defM(wid):lib.find(x=>x.id===S.wep[wid])||defM(wid));if(!r||r.type!=='mdl')return null;try{const m=mdl(r.data.slice(0));if(wid!=='knife'&&W[wid]&&W[wid].mag)m.grp.scale.y=-1;m.wid=wid;m.onEvt=(e,seqIndex)=>evSnd(wid,e,seqIndex,m);preEvSnd(m,wid);warmSniperSoundBuffers(wid);return m;}catch(e){console.warn('[pickup model preload]',wid,e);return null;}}
 function warmPickupWeaponModel(wid){if(!wid)return;let pool=PICKUP_WEAPON_POOL.get(wid);if(!pool){pool=[];PICKUP_WEAPON_POOL.set(wid,pool);}if(pool.length>=2)return;const m=createWeaponModel(wid);if(m)pool.push(m);}
 function buildWeapon(wid){const pool=PICKUP_WEAPON_POOL.get(wid);if(pool&&pool.length){const m=pool.shift();if(!pool.length)PICKUP_WEAPON_POOL.delete(wid);return m;}return createWeaponModel(wid);}
 function applyInfo(){const t=[];for(let n=0;n<3;n++){const w=WBY[S.load[n]],m=slots[n];if(w&&m){const r=lib.find(x=>x.id===S.wep[w.id]);t.push(w.name+' → '+(r?r.name:'')+'\n   '+mapTxt(m));}}$('info').textContent=t.join('\n');}
-async function applyLoadout(){S.load[6]='c4';for(let n=0;n<7;n++)slots[n]=buildWeapon(S.load[n]);
+async function applyLoadout(){PICKUP_WEAPON_POOL.clear();S.load[6]='c4';for(let n=0;n<7;n++)slots[n]=buildWeapon(S.load[n]);
  const r=null;let pmx=null;
  setPlayer(pmx);equip(cs,true);applyInfo();if(ONL&&GAME_WS_READY)gameSocketSend({type:'loadout',weapons:(S.load||[]).filter(id=>id&&W[id])});}
 function renderLib(){
@@ -1348,7 +1351,8 @@ function wepUI(w){const el=document.createElement('div'),ks=['fire','reload'].co
  el.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{kk=b.dataset.k;$('snf').click();});
  $('snf').onchange=async e=>{const f=e.target.files[0];if(!f)return;const r=await libAdd(f.name,'snd',await f.arrayBuffer(),{w:w.id,k:kk});S.snd[w.id+':'+kk]=r.id;save();renderBuyRight();};}
 /* ---------- Settings UI ---------- */
-function applyUI(){$('hand').value=S.hand;$('sens').value=S.sens;$('volume').value=S.volume??1;$('volpct').textContent=Math.round((S.volume??1)*100)+'%';$('jumpbob').checked=S.jumpBob!==false;$('fov').value=S.fov;$('style').value=S.style;$('scale').value=S.scale;$('auto').checked=S.auto;$('bob').checked=S.bob;$('minimal').checked=!!S.minimal;$('anames').checked=!!S.animNames;$('showfps').checked=S.showFps!==false;$('fps').style.display=S.showFps===false?'none':'block';$('tpd').value=S.tpDist||70;document.body.classList.toggle('hide-hud',!!S.minimal);vwrap.scale.x=S.hand==='L'?-1:1;vwrap.scale.set(S.hand==='L'?-0.9:0.9,0.9,0.9);pv.scale.setScalar(0.85);cv.className=S.style==='retro'?'px':'';resize();}
+function applyUI(){$('vmfov').value=S.vmFov;$('vmfovn').textContent=Math.round(S.vmFov)+'°';$('hand').value=S.hand;$('sens').value=S.sens;$('volume').value=S.volume??1;$('volpct').textContent=Math.round((S.volume??1)*100)+'%';$('jumpbob').checked=S.jumpBob!==false;$('fov').value=S.fov;$('style').value=S.style;$('scale').value=S.scale;$('auto').checked=S.auto;$('bob').checked=S.bob;$('minimal').checked=!!S.minimal;$('anames').checked=!!S.animNames;$('showfps').checked=S.showFps!==false;$('fps').style.display=S.showFps===false?'none':'block';$('tpd').value=S.tpDist||70;document.body.classList.toggle('hide-hud',!!S.minimal);vwrap.scale.x=S.hand==='L'?-1:1;vwrap.scale.set(S.hand==='L'?-0.9:0.9,0.9,0.9);pv.scale.setScalar(0.85);cv.className=S.style==='retro'?'px':'';resize();}
+$('vmfov').oninput=e=>{S.vmFov=clamp(+e.target.value,50,110);$('vmfovn').textContent=Math.round(S.vmFov)+'°';vcam.fov=S.vmFov;vcam.updateProjectionMatrix();save();};
 $('hand').onchange=e=>{S.hand=e.target.value;save();applyUI();};
 $('sens').oninput=e=>{S.sens=+e.target.value;save();};
 $('scale').oninput=e=>{S.scale=+e.target.value;save();resize();};
@@ -1488,7 +1492,7 @@ function flashTinnitus(level,duration){
 }
 function setMasterVolume(v){S.volume=clamp(+v||0,0,1);if(AC&&masterGain)masterGain.gain.setTargetAtTime(S.volume,AC.currentTime,.015);const n=$('volpct');if(n)n.textContent=Math.round(S.volume*100)+'%';save();}
 function synth(id,kind,vol,sl){try{audioOutput();const q=kind==='fire'&&(sl===undefined?SIL[id]:sl),ex=kind==='explode',dp=kind==='dp',n=AC.sampleRate*(ex?.6:dp?.07:.12)|0,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/n*(q?9:ex?5:7))*(q?.7*(SIL_FX[id]?SIL_FX[id].vol:.7):ex?.9:dp?.3:.7)*(vol||1);const s=AC.createBufferSource();s.buffer=b;s.connect(audioOutput());s.start();}catch(e){}}
-function playFile(id,n,fb,gn){if(!n)return false;try{audioOutput();const r=(S.pack&&PKS[n]?{id:'pk:'+n+S.pack,name:'(pack)',data:PKS[n]}:null)||lib.find(x=>x.id===S.snd[id+':'+n])||defS(id,n);if(!r)return false;
+function playFile(id,n,fb,gn){if(!n)return false;try{audioOutput();const packSound=S.pack&&PKS[n]?{id:'pk:'+n+S.pack,name:'(pack)',data:PKS[n]}:null;const r=packSound||(S.pack?defS(id,n):lib.find(x=>x.id===S.snd[id+':'+n])||defS(id,n));if(!r)return false;
  const off=S.sndOff[id+':'+n]||0,run=b=>{const s=AC.createBufferSource(),gx=AC.createGain();gx.gain.value=gn||1;s.buffer=b;s.connect(gx);gx.connect(audioOutput());if(off<0)s.start(0,Math.min(b.duration-.01,-off/1000));else s.start(AC.currentTime+off/1000);};
  if(bufs.has(r.id))run(bufs.get(r.id));else AC.decodeAudioData(r.data.slice(0)).then(b=>{bufs.set(r.id,b);run(b);}).catch(()=>{if(fb)fb();});return true;}catch(e){return false;}}
 /* Sounds stored in the model (GoldSrc events 5004 / 1004 at a frame of a sequence) play exactly on that frame, like CS 1.6. Files are looked up in the pack, then sound/ and sound/player|weapons/. */
@@ -1498,7 +1502,7 @@ function warmNamedSoundBuffer(id,name){
  if(!id||!name)return;
  try{
   audioOutput();
-  const r=(S.pack&&PKS[name]?{id:'pk:'+name+S.pack,data:PKS[name]}:null)||lib.find(x=>x.id===S.snd[id+':'+name])||defS(id,name);
+  const packSound=S.pack&&PKS[name]?{id:'pk:'+name+S.pack,data:PKS[name]}:null;const r=packSound||(S.pack?defS(id,name):lib.find(x=>x.id===S.snd[id+':'+name])||defS(id,name));
   if(!r||!r.data||bufs.has(r.id)||AUDIO_WARMING.has(r.id))return;
   AUDIO_WARMING.add(r.id);
   AC.decodeAudioData(r.data.slice(0)).then(b=>bufs.set(r.id,b)).catch(()=>{}).finally(()=>AUDIO_WARMING.delete(r.id));
@@ -1576,7 +1580,7 @@ function playModelEventBuffer(event,data){
 }
 function modelEventSoundOverride(wid,name){
  if(!name)return false;
- if(S.pack&&S.pack!=='@classic'&&PKS[name])return true;
+ if(S.pack)return !!PKS[name];
  const id=S.snd&&S.snd[wid+':'+name];return id!==undefined&&id!==null&&lib.some(r=>r.id===id);
 }
 function preEvSnd(m,wid){
@@ -4395,7 +4399,7 @@ function resize(){
  const ratios={'16:9':16/9,'16:10':16/10,'4:3':4/3,'5:4':5/4,'21:9':21/9};
  const chosen=ratios[S.gfx&&S.gfx.aspect]||w/h;
  R.setPixelRatio(qPR());R.setSize(w,h,false);
- document.documentElement.style.setProperty('--scope-stretch-x',String(clamp((w/h)/chosen,.45,2.4)));document.documentElement.style.setProperty('--scope-radius-x',(41*clamp((w/h)/chosen,.45,2.4))+'vmin');cam.aspect=vcam.aspect=chosen;cam.fov=S.fov;cam.updateProjectionMatrix();vcam.updateProjectionMatrix();
+ document.documentElement.style.setProperty('--scope-stretch-x',String(clamp((w/h)/chosen,.45,2.4)));document.documentElement.style.setProperty('--scope-radius-x',(41*clamp((w/h)/chosen,.45,2.4))+'vmin');cam.aspect=vcam.aspect=chosen;cam.fov=S.fov;vcam.fov=S.vmFov;cam.updateProjectionMatrix();vcam.updateProjectionMatrix();
 }
 function queueGameResize(){
  if(gameResizeQueued)return;gameResizeQueued=true;
