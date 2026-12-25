@@ -648,7 +648,7 @@ function bsp(buf,wads){
  const nc=ll(9)/8|0,cp=new Int32Array(nc),c0=new Int32Array(nc),c1=new Int32Array(nc);
  for(let i=0;i<nc;i++){const o=lo(9)+i*8;cp[i]=I(o);c0[i]=H(o+4);c1[i]=H(o+6);}
  const ents=(new TextDecoder().decode(new Uint8Array(buf,lo(0),ll(0)))).match(/\{[^}]*\}/g)||[],textureWads=orderBspWads(wads,ents);
- const m0=lo(14),head=I(m0+40),ff=I(m0+56),nf=I(m0+60),killY=F(m0+8)-500;
+ const m0=lo(14),head=I(m0+40),ff=I(m0+56),nf=I(m0+60),killY=F(m0+8)-120;
  /* textures */
  const tl=lo(2),ntx=ll(2)?I(tl):0,tex=[];
  for(let i=0;i<ntx;i++){const mo=I(tl+4+i*4);if(mo<0){tex.push(null);continue;}const o=tl+mo;let name='';for(let k=0;k<16&&B(o+k);k++)name+=String.fromCharCode(B(o+k));
@@ -896,7 +896,7 @@ function boxMap(n,L,SP,ST){const g=new THREE.Group(),BX=[],tex=gridTex();
    if(!miss&&ka>=0&&tn<tf&&tn>=0&&tn<best){best=tn;bn=[0,0,0];bn[ka]=ks;hb=q;}}
   if(!bn)return{f:1,x:bx,y:by,z:bz,n:null,all:false};
   return{f:best,x:ax+d[0]*best+bn[0]*0.02,y:ay+d[1]*best+bn[1]*0.02,z:az+d[2]*best+bn[2]*0.02,n:bn,all:false,box:hb};};
- return{small:true,botTriangles:[],botBoxes:BX,grp:g,trace,free,rayCandidates,propContacts,sphereContacts,spawn:SP?SPf(SP[0]):L&&L[0]?{x:L[0][0],y:L[0][1],z:L[0][2],yaw:0}:{x:0,y:0,z:100,yaw:0},spawns:SP?SP.map(SPf):L?L.map(b=>({x:b[0],y:b[1],z:b[2],yaw:0})):undefined,killY:L?Math.min(...L.map(b=>b[1]-b[5]))-600:-500,fog:[2500,9000],sites:ST?ST.map(a=>({x:a[0],y:a[2]||0,z:a[1],r:260})):undefined,bounds:L?{x0:Math.min(...L.map(b=>b[0]-b[3]/2)),x1:Math.max(...L.map(b=>b[0]+b[3]/2)),z0:Math.min(...L.map(b=>b[2]-b[4]/2)),z1:Math.max(...L.map(b=>b[2]+b[4]/2)),y0:-100,y1:Math.max(...L.map(b=>b[1]))+100}:{x0:-800,x1:800,z0:-2200,z1:200,y0:-100,y1:500}};
+ return{small:true,botTriangles:[],botBoxes:BX,grp:g,trace,free,rayCandidates,propContacts,sphereContacts,spawn:SP?SPf(SP[0]):L&&L[0]?{x:L[0][0],y:L[0][1],z:L[0][2],yaw:0}:{x:0,y:0,z:100,yaw:0},spawns:SP?SP.map(SPf):L?L.map(b=>({x:b[0],y:b[1],z:b[2],yaw:0})):undefined,killY:BX.length?Math.min(...BX.map(b=>b.y0))-120:-160,fog:[2500,9000],sites:ST?ST.map(a=>({x:a[0],y:a[2]||0,z:a[1],r:260})):undefined,bounds:L?{x0:Math.min(...L.map(b=>b[0]-b[3]/2)),x1:Math.max(...L.map(b=>b[0]+b[3]/2)),z0:Math.min(...L.map(b=>b[2]-b[4]/2)),z1:Math.max(...L.map(b=>b[2]+b[4]/2)),y0:-100,y1:Math.max(...L.map(b=>b[1]))+100}:{x0:-800,x1:800,z0:-2200,z1:200,y0:-100,y1:500}};
 }
 /* ---------- Scene ---------- */
 const AA0=(()=>{const q=S.q||'auto',t=('ontouchstart' in window)||navigator.maxTouchPoints>0;return q==='high'||((q==='auto'||q==='med')&&!t);})();
@@ -1044,7 +1044,7 @@ function step(dt){
   if(gb.tag==='fin'&&!P.done){P.done=true;if(P.best===null||P.t<P.best)P.best=P.t;flash('FINISHED '+fmt(P.t)+' · best '+fmt(P.best)+' · T = restart',6000);}}
  if(!P.started&&Math.hypot(v.x,v.z)>1&&!P.done){P.started=true;P.t=0;}
  if(P.started&&!P.done)P.t+=dt;
- if(p.y<world.killY){respawn();flash('Respawn',1200);}
+ const voidY=Number.isFinite(world.killY)?world.killY:(world.bounds&&Number.isFinite(world.bounds.y0)?world.bounds.y0-120:(P.sp&&Number.isFinite(P.sp.y)?P.sp.y:0)-500);if(p.y<voidY){respawn();fallV=0;wasG=true;stepAcc=0;flash('Respawn',1200);}
 }
 /* ---------- Animation actions ---------- */
 let ai=0,am=0,mh=false,mh2=false,bs=0,jumpPhase=0,jumpOffsetNow=0;
@@ -1947,9 +1947,9 @@ function ragShadowExposureTick(H,R,now,force=false){
   if(R.rest&&R.shadowSleeping)R.shadowProbeAt=Infinity;
  }
 }
-function ragSleep(H){const R0=H&&H.rag;if(!R0)return;R0.rest=true;R0.acc=0;R0.still=Math.max(.5,R0.still||0);R0.shadowProbeAt=0;dynamicShadowDirty=true;}
+function ragSleep(H){const R0=H&&H.rag;if(!R0)return;for(const p of R0.pts||[]){p.px=p.x;p.py=p.y;p.pz=p.z;p.lx=p.x;p.ly=p.y;p.lz=p.z;}R0.rest=true;R0.acc=0;R0.still=Math.max(.5,R0.still||0);R0.shadowProbeAt=0;dynamicShadowDirty=true;}
 function ragStart(H,g,from,hs,grp,damage,seed){const G=grp||(hs?'h':'c');if(H.rag||!world)return;try{ragStart2(H,g,from,hs,G,damage,seed);}catch(e){console.error('[ragdoll start]',e);try{unragdoll(H);}catch(_){}H.rag=null;}}
-function ragStart2(H,g,from,hs,G,damage,seed){let rs_=(seed|0)||((Math.random()*2147483646|0)+1);const rnd=()=>(rs_=(rs_*1664525+1013904223)>>>0)/4294967296;if(H.gs)H.gs.visible=false;if(H.gs&&H.gunId){H.gunSaved=H.gunId;setGun(H,null);}eyesClose(H);g.updateMatrixWorld(true);const dmgScale=clamp(.75+(Math.max(0,+damage||35)/100),.75,2.4);
+function ragStart2(H,g,from,hs,G,damage,seed){let rs_=(seed|0)||((Math.random()*2147483646|0)+1);const rnd=()=>(rs_=(rs_*1664525+1013904223)>>>0)/4294967296;if(H.gs)H.gs.visible=false;if(H.gs&&H.gunId){H.gunSaved=H.gunId;setGun(H,null);}eyesClose(H);g.updateMatrixWorld(true);const dmgScale=clamp(.75+(Math.max(0,+damage||35)/100),.75,2.4),humanKick=H.netOwner?0.68:1;
  const W3=(o,x,y,z)=>o.localToWorld(new THREE.Vector3(x,y,z)),pos={head:W3(H.head,0,0,0),neck:W3(H.bd,0,58,0),lS:W3(H.lA,0,0,0),rS:W3(H.rA,0,0,0),lH:W3(H.lA,0,-24,0),rH:W3(H.rA,0,-24,0),lHip:W3(H.lL,0,0,0),rHip:W3(H.rL,0,0,0),lK:W3(H.lK,0,0,0),rK:W3(H.rK,0,0,0),lF:W3(H.lK,0,-17,0),rF:W3(H.rK,0,-17,0)};
  const gp=new THREE.Vector3();g.getWorldPosition(gp);let dx=from?gp.x-from.x:rnd()-.5,dz=from?gp.z-from.z:rnd()-.5;const nn=Math.hypot(dx,dz)||1;dx/=nn;dz/=nn;
  let minY=1e9;for(const k of RAG_PTS)minY=Math.min(minY,pos[k].y);
@@ -1960,7 +1960,7 @@ function ragStart2(H,g,from,hs,G,damage,seed){let rs_=(seed|0)||((Math.random()*
   else if(G==='l'){fh=foot?1.5:.22+.15*w;fv=foot?170:30+25*w;lat=foot?side*70:0;}
   else if(G==='x'){fh=.42;fv=62;lat=side*12;}
   else{fh=.45+.95*w;fv=70+110*w;}
-  const sp=base*fh*RAG_FAR*dmgScale,vy=(fv+rnd()*40)*dmgScale,vx=dx*sp-dz*lat*dmgScale+(rnd()-.5)*12*dmgScale,vz=dz*sp+dx*lat*dmgScale+(rnd()-.5)*12*dmgScale;
+  const sp=base*fh*RAG_FAR*dmgScale*humanKick,vy=(fv+rnd()*40)*dmgScale*humanKick,vx=dx*sp-dz*lat*dmgScale+(rnd()-.5)*12*dmgScale,vz=dz*sp+dx*lat*dmgScale+(rnd()-.5)*12*dmgScale;
   return{k,x:p.x,y:p.y,z:p.z,lx:p.x,ly:p.y,lz:p.z,px:p.x-vx/60,py:p.y-vy/60,pz:p.z-vz/60,r:k==='head'?5:3.5};});
  const cons=RAG_CON.map(([a,b])=>({a:idx[a],b:idx[b],d:Math.max(1,pos[a].distanceTo(pos[b]))}));
  const segs=RAG_SEG.map(([a,b,r,t])=>({a:idx[a],b:idx[b],r,t})),
@@ -2068,12 +2068,12 @@ function ragResolveParticleStatic(p,iterations=5){
  }
  return false;
 }
-function ragStep(R,h){const HK=world.small?'n':'p',P_=R.pts;R.t+=h;
- for(const p of P_){p.lx=p.x;p.ly=p.y;p.lz=p.z;const vx=clamp((p.x-p.px)*.955,-34,34),vy=clamp((p.y-p.py)*.955-900*h*h,-42,42),vz=clamp((p.z-p.pz)*.955,-34,34);p.px=p.x;p.py=p.y;p.pz=p.z;p.x+=vx;p.y+=vy;p.z+=vz;}
+function ragStep(R,h){const HK=world.small?'n':'p',P_=R.pts,humanCorpse=!!(R.owner&&R.owner.netOwner),drag=humanCorpse?0.92:0.955,maxV=humanCorpse?28:34,maxY=humanCorpse?34:42;R.t+=h;
+ for(const p of P_){p.lx=p.x;p.ly=p.y;p.lz=p.z;const vx=clamp((p.x-p.px)*drag,-maxV,maxV),vy=clamp((p.y-p.py)*drag-900*h*h,-maxY,maxY),vz=clamp((p.z-p.pz)*drag,-maxV,maxV);p.px=p.x;p.py=p.y;p.pz=p.z;p.x+=vx;p.y+=vy;p.z+=vz;}
  for(let it=0;it<6;it++){ragSolve(R);if(it===1||it===4)ragSelfCollide(R);if(it===2||it===5)for(const p of P_)ragCollide(p,HK,false);}
  if(((R.stepCount=(R.stepCount||0)+1)&1)===0)ragSegmentCollide(R);for(const p of P_)ragResolveParticleStatic(p,3);
  let mv=0;for(const p of P_)mv+=Math.abs(p.x-p.lx)+Math.abs(p.y-p.ly)+Math.abs(p.z-p.lz);
- if(mv/P_.length<.12)R.still+=h;else R.still=0;if(R.still>.5)R.rest=true;}
+ const settleSpeed=humanCorpse?0.26:0.12,settleTime=humanCorpse?0.34:0.5;if(mv/P_.length<settleSpeed)R.still+=h;else R.still=0;if(R.still>settleTime)R.rest=true;}
 function ragWake(R){if(!R)return;R.rest=false;R.still=0;R.t=Math.min(R.t,4);R.shadowProbeAt=0;R.shadowDarkSamples=0;if(R.owner)ragSetShadow(R.owner,true);dynamicShadowDirty=true;}
 /* Bullet / explosion impulse: the hit capsule's joints take the most, nearby joints a share. */
 function ragImpulse(H,point,dir,power,seg,u){
