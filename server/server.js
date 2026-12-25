@@ -391,6 +391,18 @@ function handleMessage(ws,m){
   const p=ws.player,room=ws.room;
   if(!p){if(m.type==='join')return handleJoin(ws,m);return send(ws,{type:'error',error:'Join a room first'});}
   if(!room||room.players.get(p.id)!==p)return;
+  if(m.type==='fall-death'){
+    if(p.dead)return;
+    const x=Number(m.x),y=Number(m.y),z=Number(m.z),killY=Number(m.killY);
+    if(![x,y,z,killY].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(y),Math.abs(z),Math.abs(killY))>2e6||y>killY+2)return;
+    if(p.x!==null&&p.x!==undefined&&Math.hypot(x-p.x,z-p.z)>1800)return;
+    if(p.y!==null&&p.y!==undefined&&y>p.y+120)return;
+    const now=Date.now();p.x=x;p.y=y;p.z=z;p.lastState=now;p.dead=true;p.hp=0;p.de=(p.de||0)+1;p.deathAt=now;p.deathPos=[x,y,z];p.deathDropIssued=false;p.lastShot=0;p.lastShotData=null;
+    const events=[{t:'d',server:true,id:p.id,by:'world',w:'fall',h:false,g:'c',dmg:0,rs:crypto.randomInt(1,2147483646),kp:null,vp:[x,y,z],vy:p.yaw||0}];
+    registerDeathWeaponDrops(room,p,events,now);
+    const payload={a:[p.id,x,y,z,p.yaw||0,p.pitch||0,p.duck?1:0,1,p.active||'',-1,-1],e:events};
+    broadcast(room,{type:'snapshot',payload},p.ws);send(p.ws,{type:'snapshot',payload});sendRoster(room);return;
+  }
   if(m.type==='bot-map-start'||m.type==='bot-map-nodes'||m.type==='bot-map-triangles'||m.type==='bot-map-boxes'||m.type==='bot-map-end')return botMapMessage(room,p,m);
   if(m.type==='snapshot')return acceptSnapshot(room,p,m);
   if(m.type==='bot-objective'){
