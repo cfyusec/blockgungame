@@ -11,6 +11,9 @@
     },
     {
       "file": "preview_2_train.json"
+    },
+    {
+      "file": "preview_man.json"
     }
   ]
 }
