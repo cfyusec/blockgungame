@@ -1,0 +1,19 @@
+{
+  "maps": [
+    {
+      "file": "preview_1.json"
+    },
+    {
+      "file": "preview_1_tdm.json"
+    },
+    {
+      "file": "preview_2.json"
+    },
+    {
+      "file": "preview_2_train.json"
+    },
+    {
+      "file": "preview_mansion.json"
+    }
+  ]
+}
