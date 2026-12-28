@@ -895,19 +895,41 @@ function boxMap(n,L,SP,ST){const g=new THREE.Group(),BX=[],tex=gridTex();
   for(const ui of u)for(const ej of E){const n=[ui[1]*ej[2]-ui[2]*ej[1],ui[2]*ej[0]-ui[0]*ej[2],ui[0]*ej[1]-ui[1]*ej[0]],l=Math.hypot(n[0],n[1],n[2]);if(l>1e-6)cand.push([n[0]/l,n[1]/l,n[2]/l]);}
   for(const n of cand){let ra=0;for(let i=0;i<3;i++)ra+=Math.abs(n[0]*u[i][0]+n[1]*u[i][1]+n[2]*u[i][2])*a[i];const rb=R*Math.abs(n[0])+hh/2*Math.abs(n[1])+R*Math.abs(n[2]),off=n[0]*c[0]+n[1]*(c[1]-hh/2)+n[2]*c[2];out.push([n[0],n[1],n[2],off+ra+rb],[-n[0],-n[1],-n[2],-off+ra+rb]);}
   return q.pl[key]=out;};
- const free=(x,y,z,dk)=>{const hh=dk?36:72;for(const q of boxCandidatesAt(x,z))if(x>q.lo[0]&&x<q.hi[0]&&y>q.y0-hh&&y<q.hi[1]&&z>q.lo[2]&&z<q.hi[2]&&(!q.rot||hull(q,hh).every(p=>p[0]*x+p[1]*y+p[2]*z<p[3])))return false;return true;};
- const trace=(ax,ay,az,bx,by,bz,dk)=>{const hh=dk==='n'?16:dk?36:72,a=[ax,ay,az],d=[bx-ax,by-ay,bz-az];let best=1,bn=null,hb=null;
-  const candidates=collectBoxCandidates(ax,az,bx,bz,boxQueryScratch);
+ const free=(x,y,z,dk)=>{const hh=dk==='n'?16:dk?36:72,pad=dk==='n'?8:16,candidates=collectBoxCandidates(x-pad,z-pad,x+pad,z+pad,boxQueryScratch);for(const q of candidates){if(q.rot){if(hull(q,hh,pad).every(p=>p[0]*x+p[1]*y+p[2]*z<=p[3]+.001))return false;}else if(x>q.x0-pad&&x<q.x1+pad&&y>q.y0-hh&&y<q.y1&&z>q.z0-pad&&z<q.z1+pad)return false;}return true;};
+ const trace=(ax,ay,az,bx,by,bz,dk)=>{
+  const hh=dk==='n'?16:dk?36:72,pad=dk==='n'?8:16,a=[ax,ay,az],d=[bx-ax,by-ay,bz-az];
+  let best=1,bn=null,hb=null;
+  const candidates=collectBoxCandidates(ax-pad,az-pad,bx+pad,bz+pad,boxQueryScratch);
   for(const q of candidates){
-   if(q.rot){let t2=-1e9,f2=1e9,n2=null,ms2=false;for(const p of hull(q,hh,dk==='n'?8:16)){const d0=p[0]*ax+p[1]*ay+p[2]*az-p[3],d1=p[0]*bx+p[1]*by+p[2]*bz-p[3];if(d0>0&&d1>0){ms2=true;break;}if(d0<=0&&d1<=0)continue;const t=d0/(d0-d1);if(d0>0){if(t>t2){t2=t;n2=p;}}else if(t<f2)f2=t;}
-    if(!ms2&&n2&&t2<f2&&t2<best){best=t2;bn=[n2[0],n2[1],n2[2]];hb=q;}continue;}
+   if(q.rot){
+    const planes=hull(q,hh,pad);let inside=true,nearest=Infinity,nearestPlane=null;
+    for(const p of planes){const sd=p[0]*ax+p[1]*ay+p[2]*az-p[3];if(sd>1e-6){inside=false;break;}const gap=-sd;if(gap<nearest){nearest=gap;nearestPlane=p;}}
+    if(inside&&nearestPlane&&nearest>.005){const n=[nearestPlane[0],nearestPlane[1],nearestPlane[2]],push=nearest+.025;return{f:0,x:ax+n[0]*push,y:ay+n[1]*push,z:az+n[2]*push,n,all:false,startSolid:true,box:q};}
+    let t2=-1e9,f2=1e9,n2=null,ms2=false;
+    for(const p of planes){const d0=p[0]*ax+p[1]*ay+p[2]*az-p[3],d1=p[0]*bx+p[1]*by+p[2]*bz-p[3];if(d0>0&&d1>0){ms2=true;break;}if(d0<=0&&d1<=0)continue;const t=d0/(d0-d1);if(d0>0){if(t>t2){t2=t;n2=p;}}else if(t<f2)f2=t;}
+    if(!ms2&&n2&&t2<f2&&t2<best){best=t2;bn=[n2[0],n2[1],n2[2]];hb=q;}
+    continue;
+   }
+   const sm=dk==='n',lo=[sm?q.x0-pad:q.lo[0],q.y0-hh,sm?q.z0-pad:q.lo[2]],hi=[sm?q.x1+pad:q.hi[0],q.hi[1],sm?q.z1+pad:q.hi[2]];
+   if(ax>lo[0]&&ax<hi[0]&&ay>lo[1]&&ay<hi[1]&&az>lo[2]&&az<hi[2]){
+    const gaps=[ax-lo[0],hi[0]-ax,ay-lo[1],hi[1]-ay,az-lo[2],hi[2]-az],normals=[[-1,0,0],[1,0,0],[0,-1,0],[0,1,0],[0,0,-1],[0,0,1]];
+    let k=0;for(let i=1;i<6;i++)if(gaps[i]<gaps[k])k=i;
+    const n=normals[k],push=gaps[k]+.025;
+    return{f:0,x:ax+n[0]*push,y:ay+n[1]*push,z:az+n[2]*push,n,all:false,startSolid:true,box:q};
+   }
    let tn=-1e9,tf=1e9,ka=-1,ks=0,miss=false;
-   for(let k=0;k<3;k++){const sm=dk==='n',l=k===1?q.y0-hh:(sm?(k===0?q.x0:q.z0)-8:q.lo[k]),h=(sm&&k!==1)?(k===0?q.x1:q.z1)+8:q.hi[k];if(Math.abs(d[k])<1e-9){if(a[k]<=l||a[k]>=h){miss=true;break;}continue;}
-    let t1=(l-a[k])/d[k],t2=(h-a[k])/d[k],s=-1;if(t1>t2){const t=t1;t1=t2;t2=t;s=1;}
-    if(t1>tn){tn=t1;ka=k;ks=s;}if(t2<tf)tf=t2;}
-   if(!miss&&ka>=0&&tn<tf&&tn>=0&&tn<best){best=tn;bn=[0,0,0];bn[ka]=ks;hb=q;}}
+   for(let k=0;k<3;k++){
+    const l=lo[k],h=hi[k];
+    if(Math.abs(d[k])<1e-9){if(a[k]<=l||a[k]>=h){miss=true;break;}continue;}
+    let t1=(l-a[k])/d[k],t2=(h-a[k])/d[k],sign=-1;
+    if(t1>t2){const t=t1;t1=t2;t2=t;sign=1;}
+    if(t1>tn){tn=t1;ka=k;ks=sign;}if(t2<tf)tf=t2;
+   }
+   if(!miss&&ka>=0&&tn<tf&&tn>=0&&tn<best){best=tn;bn=[0,0,0];bn[ka]=ks;hb=q;}
+  }
   if(!bn)return{f:1,x:bx,y:by,z:bz,n:null,all:false};
-  return{f:best,x:ax+d[0]*best+bn[0]*0.02,y:ay+d[1]*best+bn[1]*0.02,z:az+d[2]*best+bn[2]*0.02,n:bn,all:false,box:hb};};
+  return{f:best,x:ax+d[0]*best+bn[0]*.025,y:ay+d[1]*best+bn[1]*.025,z:az+d[2]*best+bn[2]*.025,n:bn,all:false,box:hb};
+ };
  return{small:true,botTriangles:[],botBoxes:BX,grp:g,trace,free,rayCandidates,propContacts,sphereContacts,spawn:SP?SPf(SP[0]):L&&L[0]?{x:L[0][0],y:L[0][1],z:L[0][2],yaw:0}:{x:0,y:0,z:100,yaw:0},spawns:SP?SP.map(SPf):L?L.map(b=>({x:b[0],y:b[1],z:b[2],yaw:0})):undefined,killY:BX.length?Math.min(...BX.map(b=>b.y0))-120:-160,fog:[2500,9000],sites:ST?ST.map(a=>({x:a[0],y:a[2]||0,z:a[1],r:260})):undefined,bounds:L?{x0:Math.min(...L.map(b=>b[0]-b[3]/2)),x1:Math.max(...L.map(b=>b[0]+b[3]/2)),z0:Math.min(...L.map(b=>b[2]-b[4]/2)),z1:Math.max(...L.map(b=>b[2]+b[4]/2)),y0:-100,y1:Math.max(...L.map(b=>b[1]))+100}:{x0:-800,x1:800,z0:-2200,z1:200,y0:-100,y1:500}};
 }
 /* ---------- Scene ---------- */
@@ -975,7 +997,7 @@ function fly(dt){const p=P.p,v=P.v,ov=v.clone(),pl=[];let left=dt;
  for(let b=0;b<4;b++){if(v.lengthSq()===0)break;
   const q=T(p,p.x+v.x*left,p.y+v.y*left,p.z+v.z*left);
   if(q.all){v.set(0,0,0);return;}
-  if(q.f>0){p.set(q.x,q.y,q.z);pl.length=0;}
+  if(q.startSolid){p.set(q.x,q.y,q.z);pl.length=0;}else if(q.f>0){p.set(q.x,q.y,q.z);pl.length=0;}
   if(q.f>=1)break;
   left*=1-q.f;pl.push(q.n);
   let i=0,nv=new THREE.Vector3();
@@ -986,12 +1008,21 @@ function fly(dt){const p=P.p,v=P.v,ov=v.clone(),pl=[];let left=dt;
 function walk(dt){
  const p=P.p,v=P.v;
  if(world.small){
-  const q=T(p,p.x+v.x*dt,p.y,p.z+v.z*dt);if(q.f>=1){p.set(q.x,q.y,q.z);return;}
-  const op=p.clone(),ov=v.clone();fly(dt);const pd=p.clone(),vd=v.clone();
-  p.copy(op);v.copy(ov);const u=T(p,p.x,p.y+STEP_UP,p.z);p.set(u.x,u.y,u.z);fly(dt);
-  const d=T(p,p.x,p.y-STEP_UP,p.z);if(d.n&&d.n[1]<0.7){p.copy(pd);v.copy(vd);return;}
-  if(!d.all)p.set(d.x,d.y,d.z);
-  const h=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;if(h(p,op)<h(pd,op)){p.copy(pd);v.copy(vd);}return;
+  const q=T(p,p.x+v.x*dt,p.y,p.z+v.z*dt);
+  if(q.f>=1){p.set(q.x,q.y,q.z);return;}
+  const op=p.clone(),ov=v.clone();
+  fly(dt);const slideP=p.clone(),slideV=v.clone();
+  if(q.startSolid)return;
+  p.copy(op);v.copy(ov);
+  const up=T(p,p.x,p.y+STEP_UP,p.z);
+  if(up.all||up.f<1){p.copy(slideP);v.copy(slideV);return;}
+  p.set(up.x,up.y,up.z);fly(dt);
+  const down=T(p,p.x,p.y-STEP_UP,p.z);
+  if(down.all||down.f>=1||!down.n||down.n[1]<0.7){p.copy(slideP);v.copy(slideV);return;}
+  p.set(down.x,down.y,down.z);
+  const h=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
+  if(h(p,op)<h(slideP,op)){p.copy(slideP);v.copy(slideV);}
+  return;
  }
  const ox=p.x,oy=p.y,oz=p.z,dx=v.x*dt,dz=v.z*dt;
  v.y=0;
