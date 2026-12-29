@@ -296,30 +296,24 @@ body.spec #touch{pointer-events:none}body.spec #touch .tcb:not([data-id="menu"])
 .defusal-rule-panel{display:block}.defusal-rule-panel[hidden]{display:none!important}.defusal-rule-panel .defusal-check{display:flex;align-items:center;gap:8px}.defusal-rule-panel .defusal-check input[type=checkbox]{flex:0 0 16px;width:16px;height:16px;accent-color:var(--acc)}.defusal-rule-panel .defusal-check span{flex:0 1 auto;min-width:0;color:var(--ink)}.defusal-rule-panel input[type=number]{width:84px;max-width:100%;min-width:0}.defusal-rule-panel label>span{min-width:112px}
 .sb-team-title{padding:8px 10px;margin:8px 0 4px;background:#20251f;color:#e9c34a;font:700 12px 'Lucida Console',monospace;letter-spacing:1.5px;border-left:3px solid #a88b36}.sb-team-title.t{color:#e6a05a;border-color:#b5651d}.sb-team-title.ct{color:#82b5ee;border-color:#3a6ab0}.sb-admin-all{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0;margin-top:8px;border-top:1px solid #66552c}.sb-admin-all button{padding:7px 10px;font-size:11px}
 #graffitiHud{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9200;display:none;padding:5px 10px;background:#171b14dd;color:#ffcf55;font-weight:700;pointer-events:none}
-</style>
+
 .graffiti-gallery{display:none!important}
-#graffitiMenu{position:fixed;inset:0;z-index:10050;display:none;place-items:center;padding:14px;background:#050805c9;backdrop-filter:blur(4px);touch-action:manipulation}
-#graffitiMenu.open{display:grid}
-#graffitiPanel{width:min(94vw,430px);max-height:min(82dvh,620px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #879175;border-radius:12px;background:linear-gradient(155deg,#283226,#151b14);color:#eee5c4}
+#graffitiMenu{position:fixed;inset:0;z-index:100500;display:none;place-items:center;padding:14px;background:rgba(5,8,5,.82);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:manipulation;pointer-events:auto}
+#graffitiMenu.open{display:grid!important}
+#graffitiPanel{width:min(94vw,430px);max-height:min(82vh,620px);max-height:min(82dvh,620px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #879175;border-radius:12px;background:linear-gradient(155deg,#283226,#151b14);box-shadow:0 16px 55px #000b;color:#eee5c4;pointer-events:auto}
 #graffitiHead{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;border-bottom:1px solid #63705a;font:800 14px system-ui}
 #graffitiHead button{border:0;border-radius:7px;background:#424a3a;color:#fff;padding:6px 10px;font-size:17px}
 #graffitiMenuGrid{overflow:auto;padding:10px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.gm-card{position:relative;min-width:0;min-height:70px;border:1px solid #67745d;border-radius:8px;background:#111810;color:#e9e0c6;padding:6px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 10px system-ui}
+.gm-card{position:relative;min-width:0;min-height:70px;border:1px solid #67745d;border-radius:8px;background:#111810;color:#e9e0c6;padding:6px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 10px system-ui;cursor:pointer}
 .gm-card.selected{border:2px solid #ffb000;background:#332b17}
 .gm-thumb{width:40px;height:40px;object-fit:contain;display:block;background:#262d24;border-radius:5px}
 .gm-section{grid-column:1/-1;color:#e7bd62;font:800 11px system-ui;padding:5px 2px 1px}
-.gm-delete{position:absolute;right:2px;top:2px;border:0;border-radius:5px;background:#7e342c;color:white;padding:0 5px;font-size:12px}
+.gm-delete{position:absolute;right:2px;top:2px;border:0;border-radius:5px;background:#7e342c;color:white;padding:0 5px;font-size:12px;cursor:pointer}
 #graffitiFoot{display:flex;gap:8px;padding:10px;border-top:1px solid #63705a}
-#graffitiFoot button{flex:1;min-height:38px;border:1px solid #92997b;border-radius:7px;background:#414b37;color:#f4e9c7;font:800 12px system-ui}
+#graffitiFoot button{flex:1;min-height:38px;border:1px solid #92997b;border-radius:7px;background:#414b37;color:#f4e9c7;font:800 12px system-ui;cursor:pointer}
 #graffitiFoot #graffitiSprayBtn{background:#ffb000;color:#15130b;border-color:#ffcb53}
 
-.graffiti-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:7px;margin:9px 0 14px}
-.graffiti-card{min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 5px;border:1px solid var(--edge);border-radius:7px;background:#10160f;color:var(--fg);font:600 11px system-ui;cursor:pointer}
-.graffiti-card.selected{border:2px solid #ffb000;background:#302716}
-.graffiti-card img{width:64px;height:64px;object-fit:contain;background:linear-gradient(45deg,#343a33 25%,transparent 25%,transparent 75%,#343a33 75%),linear-gradient(45deg,#343a33 25%,#181e17 25%,#181e17 75%,#343a33 75%);background-size:12px 12px;background-position:0 0,6px 6px;border-radius:4px}
-.graffiti-card small{font-size:9px;color:#c1b995}
-.graffiti-card .graffiti-delete{position:absolute;right:2px;top:2px;border:0;border-radius:4px;background:#7d302b;color:#fff;padding:1px 5px;font-size:12px}
-.graffiti-gallery-title{grid-column:1/-1;color:#d8cba8;font-size:12px;font-weight:700;margin:4px 0}
+</style>
 
 </head>
 <body>
@@ -1922,14 +1916,14 @@ function renderGraffitiMenu(){
  root.querySelectorAll('[data-gm-pick]').forEach(el=>el.addEventListener('click',()=>graffitiSelect(el.dataset.gmPick)));
  root.querySelectorAll('[data-gm-remove]').forEach(el=>el.addEventListener('click',e=>{e.stopPropagation();graffitiDelete(el.dataset.gmRemove);renderGraffitiMenu();}));
 }
-function openGraffitiMenu(){const el=$('graffitiMenu');if(!el)return;renderGraffitiMenu();el.classList.add('open');el.setAttribute('aria-hidden','false');}
-function closeGraffitiMenu(){const el=$('graffitiMenu');if(!el)return;el.classList.remove('open');el.setAttribute('aria-hidden','true');}
+function openGraffitiMenu(){const el=$('graffitiMenu');if(!el)return;renderGraffitiMenu();el.style.display='grid';el.classList.add('open');el.setAttribute('aria-hidden','false');}
+function closeGraffitiMenu(){const el=$('graffitiMenu');if(!el)return;el.classList.remove('open');el.style.display='none';el.setAttribute('aria-hidden','true');}
 $('graffitiMenuClose').addEventListener('click',closeGraffitiMenu);
 $('graffitiMenuCancel').addEventListener('click',closeGraffitiMenu);
 $('graffitiMenu').addEventListener('click',e=>{if(e.target===$('graffitiMenu'))closeGraffitiMenu();});
 $('graffitiSprayBtn').addEventListener('click',()=>{placeGraffiti();closeGraffitiMenu();});
-$('graffitiOpenPicker').addEventListener('click',openGraffitiMenu);
-document.addEventListener('keydown',e=>{if(e.code==='KeyG'&&!e.repeat&&playing&&!P.dead){e.preventDefault();openGraffitiMenu();}if(e.code==='Escape'&&$('graffitiMenu').classList.contains('open'))closeGraffitiMenu();});
+document.addEventListener('click',e=>{const target=e.target&&e.target.closest?e.target.closest('#graffitiOpenPicker'):null;if(target){e.preventDefault();openGraffitiMenu();}});
+document.addEventListener('keydown',e=>{if(e.code==='Escape'&&$('graffitiMenu').classList.contains('open'))closeGraffitiMenu();});
 
 function graffitiTexture(index,custom,w=128,h=128){w=clamp(Math.round(+w||128),1,1028);h=clamp(Math.round(+h||128),1,1028);const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),t=new THREE.CanvasTexture(c);if(custom){const im=new Image();im.onload=()=>{g.clearRect(0,0,w,h);g.drawImage(im,0,0,w,h);t.needsUpdate=true;};im.onerror=()=>{GRAFFITI_PRESETS[index%8](g);t.needsUpdate=true;};im.src=custom;}else GRAFFITI_PRESETS[index%8](g);t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;t.colorSpace=THREE.SRGBColorSpace;return t;}
 function graffitiClippedGeometry(point,normal,width,height){
