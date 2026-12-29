@@ -55,7 +55,7 @@ const server=http.createServer(async(req,res)=>{
       const room={code,name:safeText(b.name||code,32),passwordHash:String(b.passwordHash||'').slice(0,80),
         ownerHash:hash(ownerToken),cfg:{mode:['dm','tdm','bomb','knife','sniper','pistol','train'].includes(cfg.mode)?cfg.mode:'dm',
         max:clamp(+cfg.max||10,2,MAX_PLAYERS),ff:!!cfg.ff,frag:clamp(+cfg.frag||30,5,200),bots:clamp(Math.round(+cfg.bots||0),0,16),diff:clamp(Math.round(Number.isFinite(+cfg.diff)?+cfg.diff:1),0,3),botAuthority:'server'},
-        players:new Map(),drops:new Map(),bans:new Set(),round:1,createdAt:Date.now(),lastEmpty:0,lastRosterAt:0,startedAt:0,warmupUntil:0,readyGate:false,botAuthority:'server',botMap:null,botMapUpload:null,botStates:[],botLastBroadcast:0,botSounds:[],botObjective:null};
+        players:new Map(),drops:new Map(),bans:new Set(),chatModeration:new Map(),round:1,createdAt:Date.now(),lastEmpty:0,lastRosterAt:0,startedAt:0,warmupUntil:0,readyGate:false,botAuthority:'server',botMap:null,botMapUpload:null,botStates:[],botLastBroadcast:0,botSounds:[],botObjective:null};
       rooms.set(code,room);
       return json(res,201,{ok:true,ownerToken});
     }catch(e){return json(res,400,{ok:false,error:e.message||'Could not register room'});}
@@ -74,9 +74,10 @@ function handleJoin(ws,b) {
   if(room.passwordHash&&!same(room.passwordHash,String(b.passwordHash||'')))return send(ws,{type:'error',error:'Wrong room password'});
   const role=b.ownerToken&&same(room.ownerHash,hash(b.ownerToken))?'owner':'player';
   const previous=room.players.get(id);if(previous){try{previous.ws.close(4000,'Reconnected');}catch{}room.players.delete(id);}
+  const chatState=(room.chatModeration||(room.chatModeration=new Map())).get(id)||{};
   const p={id,name:safeText(b.name),team:['T','CT','p'].includes(b.team)?b.team:'p',role,ws,ready:false,
     x:null,y:null,z:null,yaw:0,pitch:0,duck:false,dead:false,hp:100,ar:100,k:0,d:0,active:'',weapons:[],
-    joined:Date.now(),lastState:0,lastRag:0,lastShot:0,lastShotData:null,lastHe:0,teamKills:[],strikes:0,chatLastAt:0,chatViolations:0,chatMutedUntil:0};
+    joined:Date.now(),lastState:0,lastRag:0,lastShot:0,lastShotData:null,lastHe:0,teamKills:[],strikes:0,chatLastAt:Number(chatState.lastAt)||0,chatViolations:Number(chatState.violations)||0,chatMutedUntil:Number(chatState.mutedUntil)||0};
   room.players.set(id,p);room.lastEmpty=0;ws.player=p;ws.room=room;
   send(ws,{type:'welcome',id,role,config:room.cfg,botAuthority:room.botAuthority,botMapReady:!!room.botMap,players:roster(room),startedAt:room.startedAt||0,warmupUntil:room.warmupUntil||0});
   sendRoster(room);
@@ -395,6 +396,7 @@ function handleMessage(ws,m){
     const now=Date.now(),channel=m.channel==='team'?'team':m.channel==='global'?'global':'';
     const text=String(m.text||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,180);
     if(!channel||!text)return;
+    const persist=()=>room.chatModeration.set(p.id,{lastAt:p.chatLastAt||0,violations:p.chatViolations||0,mutedUntil:p.chatMutedUntil||0});
     if(p.chatMutedUntil>now){
       send(p.ws,{type:'chat-status',state:'muted',remainingMs:p.chatMutedUntil-now});return;
     }
@@ -404,16 +406,17 @@ function handleMessage(ws,m){
       const remainingMs=1500-(now-p.chatLastAt);
       p.chatLastAt=now;
       if(p.chatViolations>=4){
-        p.chatMutedUntil=now+30000;p.chatViolations=0;
+        p.chatMutedUntil=now+30000;p.chatViolations=0;persist();
         send(p.ws,{type:'chat-status',state:'muted',remainingMs:30000});return;
       }
-      send(p.ws,{type:'chat-status',state:'cooldown',remainingMs});return;
+      persist();send(p.ws,{type:'chat-status',state:'cooldown',remainingMs});return;
     }
-    p.chatLastAt=now;p.chatViolations=0;
+    p.chatLastAt=now;p.chatViolations=0;persist();
     const payload={type:'chat',channel,id:p.id,name:p.name,text,team:p.team,at:now};
-    for(const recipient of room.players.values()){
-      if(channel==='team'&&recipient.team!==p.team)continue;
-      send(recipient.ws,payload);
+    if(channel==='team'){
+      for(const recipient of room.players.values())if(recipient.team===p.team)send(recipient.ws,payload);
+    }else{
+      for(const activeRoom of rooms.values())for(const recipient of activeRoom.players.values())send(recipient.ws,payload);
     }
     return;
   }
