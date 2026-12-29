@@ -419,10 +419,10 @@ function handleMessage(ws,m){
     p.weapons=m.weapons.filter(x=>typeof x==='string'&&weapons[x.toLowerCase()]).map(x=>x.toLowerCase());if(!p.weapons.includes(p.active))p.active=p.weapons.find(id=>DROP_GUNS.has(id))||p.weapons[0]||'';return;
   }
   if(m.type==='graffiti'){
-    const v=[m.x,m.y,m.z,m.nx,m.ny,m.nz].map(Number),idx=Number(m.index)||0,custom=typeof m.custom==='string'?m.custom.slice(0,160000):'';
-    if(!v.every(Number.isFinite)||v.slice(0,3).some(n=>Math.abs(n)>2e6)||v.slice(3).some(n=>Math.abs(n)>1.01)||Math.hypot(v[3],v[4],v[5])<.9||Math.hypot(v[3],v[4],v[5])>1.1||idx<0||idx>7||!/^$|^data:image\/png;base64,/.test(custom))return;
+    const v=[m.x,m.y,m.z,m.nx,m.ny,m.nz].map(Number),idx=Number(m.index)||0,custom=typeof m.custom==='string'?m.custom:'',iw=Math.round(Number(m.w)||128),ih=Math.round(Number(m.h)||128);
+    if(!v.every(Number.isFinite)||v.slice(0,3).some(n=>Math.abs(n)>2e6)||v.slice(3).some(n=>Math.abs(n)>1.01)||Math.hypot(v[3],v[4],v[5])<.9||Math.hypot(v[3],v[4],v[5])>1.1||idx<0||idx>7||iw<1||ih<1||iw>1028||ih>1028||custom.length>4000000||!/^$|^data:image\/png;base64,/.test(custom))return;
     const now=Date.now();if(now-(p.lastGraffiti||0)<1500)return;p.lastGraffiti=now;
-    broadcast(room,{type:'graffiti',id:p.id,x:v[0],y:v[1],z:v[2],nx:v[3],ny:v[4],nz:v[5],index:idx,custom},p.ws);return;
+    broadcast(room,{type:'graffiti',id:p.id,x:v[0],y:v[1],z:v[2],nx:v[3],ny:v[4],nz:v[5],index:idx,w:iw,h:ih,custom},p.ws);return;
   }
   if(m.type==='ragdoll'){
     const pts=m.points,now=Date.now();
