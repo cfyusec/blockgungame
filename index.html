@@ -313,7 +313,6 @@ body.spec #touch{pointer-events:none}body.spec #touch .tcb:not([data-id="menu"])
 #graffitiFoot button{flex:1;min-height:38px;border:1px solid #92997b;border-radius:7px;background:#414b37;color:#f4e9c7;font:800 12px system-ui;cursor:pointer}
 #graffitiFoot #graffitiSprayBtn{background:#ffb000;color:#15130b;border-color:#ffcb53}
 
-</style>
 
 /* Responsive main menu with a persistent account dock in the lower-right. */
 #menu.home{background:radial-gradient(ellipse at 78% 28%,rgba(79,103,68,.23),transparent 48%),linear-gradient(115deg,#080c08 0%,#171e16 58%,#090d09 100%)}
@@ -385,20 +384,101 @@ body.phone input,body.phone textarea,body.phone select,body.phone [contenteditab
 }
 
 
+/* Compact player profile launcher fixed at the bottom-right of the menu. */
+#menu.home #accountDock{
+ position:fixed!important;left:auto!important;top:auto!important;right:18px!important;
+ bottom:calc(18px + env(safe-area-inset-bottom,0px))!important;width:auto!important;
+ min-width:0!important;max-width:min(420px,calc(100vw - 28px))!important;
+ max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important;
+ border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;
+ z-index:1000008!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+#accountDockContent{display:block}
+.account-quick-button{
+ display:flex;align-items:center;gap:10px;min-width:0;max-width:100%;min-height:66px;
+ padding:7px 12px 7px 7px;border:1px solid rgba(183,197,155,.72);border-radius:13px;
+ background:linear-gradient(145deg,rgba(37,49,34,.97),rgba(12,18,12,.97));
+ color:#eee6c9;box-shadow:0 7px 28px #000b;cursor:pointer;text-align:left;
+ backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+}
+.account-quick-button:hover{border-color:#ffbf36;box-shadow:0 0 0 1px #ffb00055,0 8px 30px #000c}
+.account-quick-avatar{
+ width:50px;height:50px;flex:0 0 50px;display:grid;place-items:center;overflow:hidden;
+ border:1px solid #879777;border-radius:10px;background:linear-gradient(145deg,#3a4435,#1b241a);color:#b5bba8;
+}
+.account-quick-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.account-quick-avatar svg{width:31px;height:31px;display:block;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.account-quick-ident{display:flex;flex-direction:column;gap:3px;min-width:68px;max-width:112px}
+.account-quick-ident b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f5e9c7;font:800 12px system-ui}
+.account-quick-ident small{color:#aeb99e;font:700 9px system-ui;letter-spacing:1px}
+.account-quick-level{width:112px;min-width:82px;display:flex;flex-direction:column;gap:5px;padding-left:10px;border-left:1px solid #85927666}
+.account-quick-level b{color:#f5d47b;font:800 11px system-ui;white-space:nowrap}
+.account-quick-level small{color:#bbc4aa;font:9px system-ui;white-space:nowrap}
+.account-quick-xp{height:6px;width:100%;overflow:hidden;border-radius:8px;background:#080d08;border:1px solid #738168}
+.account-quick-xp i{display:block;height:100%;background:linear-gradient(90deg,#ae7b25,#ffe18c);border-radius:8px}
+#menu.home #accountProfileModal{
+ position:fixed!important;inset:0!important;z-index:1000009!important;display:none;
+ align-items:center;justify-content:center;padding:16px!important;background:rgba(0,0,0,.78)!important;
+ backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+}
+#menu.home #accountProfileModal.open{display:flex!important}
+#menu.home .account-profile-panel{
+ display:block;width:min(520px,96vw);max-height:min(88vh,760px);overflow:auto;
+ padding:18px!important;border:1px solid #879776!important;border-radius:13px!important;
+ background:linear-gradient(145deg,#293527,#101710)!important;color:#eee6c9!important;box-shadow:0 20px 70px #000e!important;
+}
+.account-profile-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+.account-profile-head b{display:block;color:#f4d17a;font:800 16px system-ui;letter-spacing:1.2px}
+.account-profile-head small{display:block;margin-top:3px;color:#aab79b;font:11px system-ui}
+.account-profile-head button{width:36px;height:36px;border:1px solid #7c8b6d;border-radius:7px;background:#1c271c;color:#fff;font-size:22px;cursor:pointer}
+#accountAuthActions{display:flex;flex-wrap:wrap;gap:7px}
+#accountAuthActions .account-auth-provider,#accountAuthActions .account-auth-guest,#accountAuthActions .account-auth-signout{
+ flex:1 1 145px;min-width:0;min-height:38px;padding:8px 10px;border:1px solid #78876a;border-radius:7px;
+ background:#263324;color:#eee6c9;font:800 11px system-ui;cursor:pointer;
+}
+#accountAuthActions .account-auth-provider.primary{background:#d99a16;border-color:#f1c35e;color:#1c190f}
+#accountAuthActions .account-auth-status{flex:1 0 100%;color:#b7c2a7;font:11px/1.45 system-ui}
+.account-profile-divider{height:1px;margin:13px 0;background:#82907155}
+#menu.home .account-profile-panel label{display:flex;align-items:center;gap:10px;margin:10px 0}
+#menu.home .account-profile-panel label>span{flex:0 0 100px;min-width:0;color:#b9c5a8;font:11px system-ui}
+#menu.home .account-profile-panel input:not([type=file]){flex:1;min-width:0;min-height:40px;padding:8px 10px;border:1px solid #748267;border-radius:6px;background:#0c130c;color:#f2e9cc;font:14px system-ui}
+#menu.home .account-profile-panel input[type=file]{min-width:0;max-width:100%;color:#d6d0b4;font:11px system-ui}
+#menu.home .account-profile-panel .profile-preview{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0;padding:10px;border:1px solid #64735a;border-radius:7px;background:#0d140d}
+#menu.home .account-profile-panel .profile-preview .mi-avatar{width:58px;height:58px;flex:0 0 58px;display:grid;place-items:center;overflow:hidden;border:1px solid #758467;border-radius:8px}
+#menu.home .account-profile-panel .profile-preview small{color:#aeb99e;font:11px/1.4 system-ui}
+#accountProfileStats{margin:12px 0;padding:11px;border:1px solid #65745a;border-radius:7px;background:#0c130c}
+#accountProfileNotice{min-height:17px;color:#e7bf72;font:11px system-ui}
+.account-profile-buttons{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.account-profile-buttons button{min-height:38px;padding:8px 14px}
+#menu:not(.home) #accountDock,#menu:not(.home) #accountProfileModal{display:none!important}
+@media(max-width:760px){
+ #menu.home #accountDock{right:12px!important;bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;max-width:calc(100vw - 24px)!important}
+ .account-quick-button{min-height:56px;gap:7px;padding:5px 8px 5px 5px}
+ .account-quick-avatar{width:44px;height:44px;flex-basis:44px;border-radius:8px}
+ .account-quick-avatar svg{width:27px;height:27px}
+ .account-quick-ident{min-width:48px;max-width:80px}
+ .account-quick-ident b{font-size:11px}
+ .account-quick-level{width:90px;min-width:72px;padding-left:7px}
+ #menu.home #accountProfileModal{padding:10px!important}
+ #menu.home .account-profile-panel{max-height:92vh;padding:13px!important}
+}
+
+</style>
 </head>
 <body>
 <canvas id="cv"></canvas><div id="cross"></div><div id="matchInfoHUD" aria-live="off"></div>
 <div id="graffitiHud">GRAFFITI</div><div id="hud"><div id="spd">0<small>u/s</small></div><div id="tm">0:00.00</div></div><div id="msg"></div><div id="fps"></div><div id="dm"></div><div id="money">$800</div><div id="bars"><div class="hb"><span>HP</span><div class="bar"><i id="hpf"></i></div><b id="hpn">100</b></div><div class="hb"><span>AR</span><div class="bar"><i id="arf"></i></div><b id="arn">100</b></div></div><div id="loading"><div id="ltxt">Loading models and sounds…</div><div id="lbar"><i id="lfill"></i></div></div><div id="teamsel"><div class="tsb"><h2>Waiting Room</h2><p id="teamwaittxt">SPECTATING PLAYERS</p><button class="btn p" id="tst" style="background:#8a5a2a">Terrorists</button><button class="btn p" id="tsc" style="background:#2f5fa8">Counter-Terrorists</button><button class="btn" id="tsa">Auto-assign</button><button class="btn p" id="tsj" style="display:none">JOIN MATCH</button></div></div><div id="hit"></div><div id="pick"></div><div id="flashov"></div><div id="smokeov"></div><div id="scope"></div><div id="nomodel"></div><div id="lockhint">Click the game to lock the mouse · ~ opens the menu</div>
 <div id="menu"><div id="main"><div id="roomlabel"></div><div id="mtitle">GOLDSRC<br>DEATHMATCH</div><div id="mlist"></div>
-<section id="accountDock" aria-label="Player account"><div class="account-dock-title"><span>PLAYER ACCOUNT</span><small id="accountModeTag">GUEST</small></div><div id="accountDockContent"></div></section>
-<div id="accountProfileModal" aria-hidden="true"><div class="account-profile-panel" role="dialog" aria-modal="true" aria-label="Player profile">
-<div class="account-profile-head"><div><b>PLAYER PROFILE</b><small id="accountProfileIdentity">Local guest profile</small></div><button id="accountProfileClose" type="button" aria-label="Close">×</button></div>
+<section id="accountDock" aria-label="Player account"><div id="accountDockContent"></div></section>
+<div id="accountProfileModal" aria-hidden="true"><div class="account-profile-panel" role="dialog" aria-modal="true" aria-label="Player account and info">
+<div class="account-profile-head"><div><b>PLAYER INFO</b><small id="accountProfileIdentity">Local guest profile</small></div><button id="accountProfileClose" type="button" aria-label="Close">×</button></div>
+<div id="accountAuthActions"></div><div class="account-profile-divider"></div>
 <label><span>Player name</span><input id="infName" maxlength="14" value="Player" autocomplete="nickname"></label>
 <label><span>Player logo</span><input id="infLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
-<div class="profile-preview"><div id="infLogoPreview" class="mi-avatar"><span class="mi-silhouette"></span></div><small>Logo appears in the match player strip.</small></div>
+<div class="profile-preview"><div id="infLogoPreview" class="mi-avatar"><span class="mi-silhouette"></span></div><small>Your uploaded logo replaces the default player icon in the menu and match HUD.</small></div>
 <p><button class="btn" id="infLogoClear" type="button">Remove logo</button></p>
 <div id="accountProfileStats"></div><div id="accountProfileNotice" role="status"></div>
-<div class="account-profile-buttons"><button class="btn p" id="accountProfileSave" type="button">SAVE PROFILE</button><button class="btn" id="accountProfileDone" type="button">DONE</button></div>
+<div class="account-profile-buttons"><button class="btn p" id="accountProfileSave" type="button">SAVE INFO</button><button class="btn" id="accountProfileDone" type="button">DONE</button></div>
 </div></div></div><div id="box">
 <div id="bhead"><button class="btn" id="bback">← Back</button><b id="bname"></b></div>
 <nav id="tabs"><button class="btn" data-t="play">New Game</button><button class="btn" data-t="maps">Map files</button><button class="btn" data-t="weps">Weapons</button><button class="btn" data-t="models">Models</button><button class="btn" data-t="set">Settings</button></nav>
@@ -4902,18 +4982,19 @@ function accountRenderStatsMarkup(){
  return '<div class="account-level"><b>LEVEL '+level+'</b><span>'+progress.toLocaleString()+' / 1,000 XP</span></div><div class="account-xp"><i style="width:'+progress/10+'%"></i></div><div class="account-stats"><span>KILLS <b>'+accountStats.kills+'</b></span><span>DEATHS <b>'+accountStats.deaths+'</b></span><span>MATCHES <b>'+accountStats.matches+'</b></span></div>';
 }
 function accountRenderDock(){
- const dock=$('accountDock'),root=$('accountDockContent'),tag=$('accountModeTag');if(!dock||!root)return;
- const name=accountDisplayName(),logo=profileLogo(),email=accountUser&&accountUser.email||'Saved on this device';
- if(tag)tag.textContent=accountUser?accountProviderName().toUpperCase()+' ACCOUNT':'GUEST · LOCAL SAVE';
- root.innerHTML='<div class="account-row"><div class="account-avatar">'+(logo?'<img src="'+esc(logo)+'" alt="">':esc((name[0]||'G').toUpperCase()))+'</div><div class="account-ident"><b>'+esc(name)+'</b><small>'+esc(email)+'</small></div></div>'+accountRenderStatsMarkup()+
-  (accountUser?'<div class="account-actions"><button type="button" data-account-action="profile">PROFILE</button><button type="button" data-account-action="signout">SIGN OUT</button></div>':
-  '<div class="account-actions"><button type="button" class="primary" data-account-provider="google">SIGN IN WITH GOOGLE</button><button type="button" data-account-provider="facebook">FACEBOOK</button><button type="button" data-account-provider="discord">DISCORD</button><button type="button" data-account-provider="apple">APPLE</button><button type="button" data-account-action="guest">PLAY AS GUEST</button><button type="button" data-account-action="profile">PROFILE</button></div>')+
-  '<div class="account-notice" id="accountDockNotice" role="status">'+esc(accountNotice||(accountUser?'Progress syncs to your account.':'Guest progress stays on this device until linked.'))+'</div>';
+ const root=$('accountDockContent');if(!root)return;
+ const name=accountDisplayName(),logo=profileLogo(),level=accountLevel(accountStats.xp),progress=accountXpProgress(accountStats.xp);
+ const avatar=logo?'<img src="'+esc(logo)+'" alt="Player logo">':'<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="10" r="5.2"></circle><path d="M5.5 27c.8-6 4.5-9.2 10.5-9.2S25.7 21 26.5 27"></path></svg>';
+ const levelHtml=accountUser?'<span class="account-quick-level"><b>LEVEL '+level+'</b><span class="account-quick-xp"><i style="width:'+progress/10+'%"></i></span><small>'+progress.toLocaleString()+' / 1,000 XP</small></span>':'';
+ root.innerHTML='<button type="button" class="account-quick-button" data-account-action="profile" aria-label="Open player info and account"><span class="account-quick-avatar">'+avatar+'</span><span class="account-quick-ident"><b>'+esc(name)+'</b><small>'+(accountUser?esc(accountProviderName().toUpperCase()):'GUEST')+'</small></span>'+levelHtml+'</button>';
 }
 function accountRenderProfileModal(){
- const identity=$('accountProfileIdentity'),stats=$('accountProfileStats'),notice=$('accountProfileNotice');
+ const identity=$('accountProfileIdentity'),stats=$('accountProfileStats'),notice=$('accountProfileNotice'),auth=$('accountAuthActions');
  if(identity)identity.textContent=accountUser?(accountUser.email||accountProviderName()+' account'):'Local guest profile · '+stablePlayerIdentity().slice(0,12);
- if(stats)stats.innerHTML=accountRenderStatsMarkup()+'<small style="color:#aeb79c">XP formula per match: +100 per kill, −20 per death. Preview/Training matches do not count.</small>';
+ if(stats)stats.innerHTML=accountRenderStatsMarkup()+'<small style="color:#aeb99e">XP formula: +100 per kill, −20 per death. Preview/Training matches do not count.</small>';
+ if(auth)auth.innerHTML=accountUser?
+  '<div class="account-auth-status">Signed in with '+esc(accountProviderName())+'. Your progress is linked to this account.</div><button type="button" class="account-auth-signout" data-account-action="signout">SIGN OUT</button>':
+  '<button type="button" class="account-auth-provider primary" data-account-provider="google">SIGN IN WITH GOOGLE</button><button type="button" class="account-auth-provider" data-account-provider="facebook">FACEBOOK</button><button type="button" class="account-auth-provider" data-account-provider="discord">DISCORD</button><button type="button" class="account-auth-provider" data-account-provider="apple">APPLE</button><button type="button" class="account-auth-guest" data-account-action="guest">PLAY AS GUEST</button><div class="account-auth-status">Guest progress is saved on this device. Sign in to sync it.</div>';
  if(notice)notice.textContent=accountNotice||'';
 }
 function accountOpenProfile(){
@@ -5025,6 +5106,13 @@ if(accountDock)accountDock.addEventListener('click',e=>{
  if(action.dataset.accountAction==='profile')accountOpenProfile();
  else if(action.dataset.accountAction==='signout')accountSignOut();
  else if(action.dataset.accountAction==='guest')accountUseGuest();
+});
+$('accountProfileModal').addEventListener('click',e=>{
+ const provider=e.target.closest&&e.target.closest('[data-account-provider]');
+ const action=e.target.closest&&e.target.closest('[data-account-action]');
+ if(provider){accountSignIn(provider.dataset.accountProvider);return;}
+ if(action&&action.dataset.accountAction==='signout')accountSignOut();
+ else if(action&&action.dataset.accountAction==='guest')accountUseGuest();
 });
 $('accountProfileClose').addEventListener('click',accountCloseProfile);
 $('accountProfileDone').addEventListener('click',accountCloseProfile);
