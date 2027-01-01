@@ -4869,6 +4869,166 @@ function tick(now){requestAnimationFrame(tick);graffitiTick(now);if(typeof tcSyn
  if(HUD_OLD){$('spd').firstChild.nodeValue=Math.round(sp);$('tm').textContent=fmt(P.t)+'  jumps '+P.jumps;}
  dome.position.copy(cam.position);skyG.position.copy(cam.position);try{cloudUpdate(dt);lightTick(dt,now);shadowTick(dt,now);shadowThrottle();radioTick(dt,now);}catch(e){console.warn('[light/shadow]',e);}if(!document.body.classList.contains('mainscr')&&!GG_CONTEXT_LOST){try{R.clear();R.render(scene,cam);R.clearDepth();R.render(vs,vcam);window.__ggLastRenderError='';}catch(e){const msg=String(e&&e.stack||e);if(window.__ggLastRenderError!==msg){window.__ggLastRenderError=msg;console.error('[GoldSrc render]',e);}try{queueGameResize();}catch(_){}}}}
 (async()=>{await libLoad();await loadFolderMaps();syncMode();showHome();renderLib();applyUI();await loadMap();await packLoad(S.pack);await applyLoadout();renderLib();requestAnimationFrame(tick);renderPacks();ASSETP=autoAssets().then(loadDone,loadDone);})();
+
+const ACCOUNT_GUEST_KEY='ggAccountGuestV1';
+let accountUser=null,accountNotice='',accountStats=accountReadGuestStats(),accountAuthBound=false;
+let accountMatch={active:false,finalized:false,kills:0,deaths:0,mode:'',map:''};
+function accountCleanStats(v){
+ const n=k=>Math.max(0,Math.floor(Number(v&&v[k])||0));
+ return{xp:n('xp'),kills:n('kills'),deaths:n('deaths'),matches:n('matches')};
+}
+function accountReadGuestStats(){
+ try{return accountCleanStats(JSON.parse(localStorage.getItem(ACCOUNT_GUEST_KEY)||'{}'));}catch(_){return{xp:0,kills:0,deaths:0,matches:0};}
+}
+function accountStoreGuestStats(){
+ try{localStorage.setItem(ACCOUNT_GUEST_KEY,JSON.stringify(accountStats));}catch(_){accountNotice='Local account storage is full.';}
+}
+function accountLevel(xp){return Math.floor(Math.max(0,Number(xp)||0)/1000)+1;}
+function accountXpProgress(xp){return Math.max(0,Number(xp)||0)%1000;}
+function accountProviderName(){
+ if(!accountUser)return'Guest';
+ const p=String(accountUser.app_metadata&&accountUser.app_metadata.provider||'email').toLowerCase();
+ return({google:'Google',facebook:'Facebook',discord:'Discord',apple:'Apple',email:'Email'})[p]||p;
+}
+function accountDisplayName(){
+ if(accountUser){
+  const md=accountUser.user_metadata||{};
+  return String(md.display_name||md.full_name||md.name||(accountUser.email&&accountUser.email.split('@')[0])||profileName()).slice(0,28);
+ }
+ return profileName();
+}
+function accountRenderStatsMarkup(){
+ const level=accountLevel(accountStats.xp),progress=accountXpProgress(accountStats.xp);
+ return '<div class="account-level"><b>LEVEL '+level+'</b><span>'+progress.toLocaleString()+' / 1,000 XP</span></div><div class="account-xp"><i style="width:'+progress/10+'%"></i></div><div class="account-stats"><span>KILLS <b>'+accountStats.kills+'</b></span><span>DEATHS <b>'+accountStats.deaths+'</b></span><span>MATCHES <b>'+accountStats.matches+'</b></span></div>';
+}
+function accountRenderDock(){
+ const dock=$('accountDock'),root=$('accountDockContent'),tag=$('accountModeTag');if(!dock||!root)return;
+ const name=accountDisplayName(),logo=profileLogo(),email=accountUser&&accountUser.email||'Saved on this device';
+ if(tag)tag.textContent=accountUser?accountProviderName().toUpperCase()+' ACCOUNT':'GUEST · LOCAL SAVE';
+ root.innerHTML='<div class="account-row"><div class="account-avatar">'+(logo?'<img src="'+esc(logo)+'" alt="">':esc((name[0]||'G').toUpperCase()))+'</div><div class="account-ident"><b>'+esc(name)+'</b><small>'+esc(email)+'</small></div></div>'+accountRenderStatsMarkup()+
+  (accountUser?'<div class="account-actions"><button type="button" data-account-action="profile">PROFILE</button><button type="button" data-account-action="signout">SIGN OUT</button></div>':
+  '<div class="account-actions"><button type="button" class="primary" data-account-provider="google">SIGN IN WITH GOOGLE</button><button type="button" data-account-provider="facebook">FACEBOOK</button><button type="button" data-account-provider="discord">DISCORD</button><button type="button" data-account-provider="apple">APPLE</button><button type="button" data-account-action="guest">PLAY AS GUEST</button><button type="button" data-account-action="profile">PROFILE</button></div>')+
+  '<div class="account-notice" id="accountDockNotice" role="status">'+esc(accountNotice||(accountUser?'Progress syncs to your account.':'Guest progress stays on this device until linked.'))+'</div>';
+}
+function accountRenderProfileModal(){
+ const identity=$('accountProfileIdentity'),stats=$('accountProfileStats'),notice=$('accountProfileNotice');
+ if(identity)identity.textContent=accountUser?(accountUser.email||accountProviderName()+' account'):'Local guest profile · '+stablePlayerIdentity().slice(0,12);
+ if(stats)stats.innerHTML=accountRenderStatsMarkup()+'<small style="color:#aeb79c">XP formula per match: +100 per kill, −20 per death. Preview/Training matches do not count.</small>';
+ if(notice)notice.textContent=accountNotice||'';
+}
+function accountOpenProfile(){
+ const modal=$('accountProfileModal');if(!modal)return;
+ const name=$('infName');if(name)name.value=profileName();
+ profilePreview();accountRenderProfileModal();modal.classList.add('open');modal.setAttribute('aria-hidden','false');
+}
+function accountCloseProfile(){
+ const modal=$('accountProfileModal');if(!modal)return;
+ modal.classList.remove('open');modal.setAttribute('aria-hidden','true');
+}
+async function accountPersistRemote(){
+ if(!accountUser)return;
+ const client=sbInit();if(!client||!client.auth)return;
+ const blockgungame={version:1,xp:accountStats.xp,kills:accountStats.kills,deaths:accountStats.deaths,matches:accountStats.matches};
+ try{
+  const {data,error}=await client.auth.updateUser({data:{blockgungame}});
+  if(error)throw error;
+  if(data&&data.user)accountUser=data.user;
+  accountNotice='Account progress saved.';
+ }catch(e){accountNotice='Cloud save failed: '+String(e.message||e).slice(0,120);}
+ accountRenderDock();accountRenderProfileModal();
+}
+function accountPersistProfile(){
+ if(!accountUser)return;
+ const client=sbInit();if(!client||!client.auth)return;
+ const display_name=profileName();
+ client.auth.updateUser({data:{display_name,blockgungame:{version:1,xp:accountStats.xp,kills:accountStats.kills,deaths:accountStats.deaths,matches:accountStats.matches}}})
+  .then(({data,error})=>{if(error)throw error;if(data&&data.user)accountUser=data.user;accountNotice='Profile saved to account.';accountRenderDock();})
+  .catch(e=>{accountNotice='Profile cloud sync failed: '+String(e.message||e).slice(0,110);accountRenderDock();});
+}
+async function accountApplySession(session){
+ const user=session&&session.user||null;
+ if(!user){accountUser=null;accountStats=accountReadGuestStats();accountRenderDock();accountRenderProfileModal();return;}
+ accountUser=user;
+ const md=user.user_metadata||{},remote=accountCleanStats(md.blockgungame||{});
+ const mergeKey='ggAccountGuestMergedV1:'+user.id;
+ let mergeGuest=false;
+ try{mergeGuest=!localStorage.getItem(mergeKey);}catch(_){}
+ if(mergeGuest){
+  const guest=accountReadGuestStats();
+  if(guest.xp||guest.kills||guest.deaths||guest.matches){
+   remote.xp+=guest.xp;remote.kills+=guest.kills;remote.deaths+=guest.deaths;remote.matches+=guest.matches;
+   try{localStorage.setItem(ACCOUNT_GUEST_KEY,JSON.stringify({xp:0,kills:0,deaths:0,matches:0}));}catch(_){}
+   accountStats=remote;
+   try{localStorage.setItem(mergeKey,'1');}catch(_){}
+   await accountPersistRemote();
+  }else{try{localStorage.setItem(mergeKey,'1');}catch(_){}accountStats=remote;}
+ }else accountStats=remote;
+ const providerName=String(md.display_name||md.full_name||md.name||(user.email&&user.email.split('@')[0])||'Player').replace(/[<>\\u0000-\\u001f]/g,'').trim().slice(0,14);
+ if((!S.profile.name||S.profile.name==='Player')&&providerName)S.profile.name=providerName;
+ save();accountNotice='Signed in with '+accountProviderName()+'.';
+ accountRenderDock();accountRenderProfileModal();profilePreview();
+}
+async function accountSignIn(provider){
+ const client=sbInit();if(!client||!client.auth){accountNotice='Supabase Auth is unavailable.';accountRenderDock();return;}
+ accountNotice='Connecting to '+provider+'…';accountRenderDock();
+ try{
+  const {error}=await client.auth.signInWithOAuth({provider,options:{redirectTo:window.location.origin+window.location.pathname}});
+  if(error)throw error;
+ }catch(e){accountNotice=String(e.message||e).slice(0,180);accountRenderDock();accountRenderProfileModal();}
+}
+async function accountSignOut(){
+ const client=sbInit();if(client&&client.auth){const {error}=await client.auth.signOut();if(error){accountNotice=String(error.message||error);accountRenderDock();return;}}
+ accountUser=null;accountStats=accountReadGuestStats();accountNotice='Signed out · guest profile active.';accountRenderDock();accountRenderProfileModal();
+}
+async function accountUseGuest(){
+ if(accountUser)await accountSignOut();
+ accountNotice='Guest mode active. Progress is saved on this device.';accountStats=accountReadGuestStats();accountRenderDock();accountRenderProfileModal();
+}
+function accountBeginMatch(mode,map){
+ accountMatch={active:mode!=='preview'&&mode!=='train'&&map!=='train'&&map!=='preview',finalized:false,kills:0,deaths:0,mode:String(mode||''),map:String(map||'')};
+}
+function accountRecordKill(){if(accountMatch.active&&!accountMatch.finalized)accountMatch.kills++;}
+function accountRecordDeath(){if(accountMatch.active&&!accountMatch.finalized)accountMatch.deaths++;}
+function accountFinalizeMatch(){
+ if(!accountMatch.active||accountMatch.finalized)return;
+ accountMatch.finalized=true;
+ const kills=accountMatch.kills,deaths=accountMatch.deaths;
+ accountStats.kills+=kills;accountStats.deaths+=deaths;accountStats.matches++;
+ accountStats.xp=Math.max(0,accountStats.xp+kills*100-deaths*20);
+ if(!accountUser)accountStoreGuestStats();
+ accountMatch.active=false;
+ accountNotice='Match saved · '+(kills*100-deaths*20)+' net XP.';
+ accountRenderDock();accountRenderProfileModal();
+ if(accountUser)accountPersistRemote();
+}
+function accountInit(){
+ const client=sbInit();
+ if(!client||!client.auth){accountNotice='Guest mode · Supabase Auth unavailable.';accountRenderDock();return;}
+ if(!accountAuthBound){
+  accountAuthBound=true;
+  client.auth.onAuthStateChange((event,session)=>{setTimeout(()=>accountApplySession(session).catch(e=>{accountNotice=String(e.message||e);accountRenderDock();}),0);});
+ }
+ client.auth.getSession().then(({data,error})=>{
+  if(error)throw error;return accountApplySession(data&&data.session);
+ }).catch(e=>{accountNotice='Auth init failed: '+String(e.message||e).slice(0,130);accountRenderDock();});
+}
+const accountDock=$('accountDock');
+if(accountDock)accountDock.addEventListener('click',e=>{
+ const provider=e.target.closest&&e.target.closest('[data-account-provider]');
+ const action=e.target.closest&&e.target.closest('[data-account-action]');
+ if(provider){accountSignIn(provider.dataset.accountProvider);return;}
+ if(!action)return;
+ if(action.dataset.accountAction==='profile')accountOpenProfile();
+ else if(action.dataset.accountAction==='signout')accountSignOut();
+ else if(action.dataset.accountAction==='guest')accountUseGuest();
+});
+$('accountProfileClose').addEventListener('click',accountCloseProfile);
+$('accountProfileDone').addEventListener('click',accountCloseProfile);
+$('accountProfileModal').addEventListener('click',e=>{if(e.target===$('accountProfileModal'))accountCloseProfile();});
+$('accountProfileSave').addEventListener('click',()=>{saveProfileFromSettings();accountCloseProfile();});
+accountRenderDock();accountInit();
+document.addEventListener('keydown',e=>{if(e.code==='Escape'&&$('accountProfileModal').classList.contains('open'))accountCloseProfile();});
+
 </script>
 </body>
 </html>
