@@ -4145,7 +4145,7 @@ function netRespawn(){
  applyLoadout();restart(true);
 }
 function netDrop(id,p,v,a,cool){const k=dropPickup(id,p,v,a);k.cool=cool||0;if(ONL){k.uid=Math.random().toString(36).slice(2,8);evSend({t:'p',uid:k.uid,id,p:[q1(p.x),q1(p.y),q1(p.z)],v:[q1(v.x),q1(v.y),q1(v.z)],a});}return k;}
-function netDie(a,w,grp,damage,seed,kp){const held0=S.load[cs]||'ak47';P.dead=true;P.warmupDead=!!(BM.on&&(BM.ph==='warmup'||BM.ph==='waiting'));P.rt=P.warmupDead?3:1e9;P.de++;mh=false;setZoom(0);rescopeAt=0;third=true;P.dt=0;P.dyaw=yaw;setGun(PH,held0);[0,1].forEach(sl=>{S.load[sl]=null;slots[sl]=null;});playerRag(kp?{x:kp[0],y:kp[1],z:kp[2]}:(a&&a.p),grp==='h',grp,damage,seed);flash((a&&a.n||'Someone')+' killed you'+(WBY[w]?' ['+WBY[w].name+']':''),2800);}
+function netDie(a,w,grp,damage,seed,kp){const held0=S.load[cs]||'ak47';if(!P.dead)accountRecordDeath();P.dead=true;P.warmupDead=!!(BM.on&&(BM.ph==='warmup'||BM.ph==='waiting'));P.rt=P.warmupDead?3:1e9;P.de++;mh=false;setZoom(0);rescopeAt=0;third=true;P.dt=0;P.dyaw=yaw;setGun(PH,held0);[0,1].forEach(sl=>{S.load[sl]=null;slots[sl]=null;});playerRag(kp?{x:kp[0],y:kp[1],z:kp[2]}:(a&&a.p),grp==='h',grp,damage,seed);flash((a&&a.n||'Someone')+' killed you'+(WBY[w]?' ['+WBY[w].name+']':''),2800);}
 function gameSocketPackBots(){if(!ONL||GAME_WS_ROLE!=='owner')return undefined;return bots.filter(b=>!b.kicked).slice(0,16).map((b,i)=>({i:b.netId,n:String(b.n||'Bot '+(i+1)).slice(0,24),team:['T','CT','p'].includes(b.team)?b.team:'p',x:q1(b.p.x),y:q1(b.p.y),z:q1(b.p.z),yaw:+(b.yaw||0).toFixed(3),pitch:+(b.pitch||0).toFixed(3),duck:!!b.duck,dead:!!b.dead,ragSeed:Number.isInteger(b.ragSeed)?b.ragSeed:0,hp:clamp(+b.hp||0,0,100),ar:clamp(+b.ar||0,0,100),w:W[b.w]?b.w:'',dropW:W[b.w]&&W[b.w].mag?b.w:(W[b.aiSavedWeapon]&&W[b.aiSavedWeapon].mag?b.aiSavedWeapon:''),fr:+b.fr||0,de:+b.de||0,state:String(b.aiState||'PATROL').slice(0,16)}));}
 function gameSocketApplyBots(list){
  if(!ONL||!Array.isArray(list))return;
@@ -4206,7 +4206,7 @@ function onEv(e){if(!e||!ONL)return;
   else flash((RPL.get(e.id)?.n||'Player')+' kicked for repeated team kills',2600);
   return;
  }
- if(e.t==='bot-kill'){const bot=bots.find(x=>x.netId===e.bot),name=String(e.bn||bot&&bot.n||('Bot '+((e.bot||0)+1))),shooter=e.by===ME?null:RPL.get(e.by);killFeed(e.by===ME?playerName():(shooter&&shooter.n)||'Player',name,WBY[e.w]?WBY[e.w].name:(e.w||''),e.g==='h',e.by===ME?MYTEAM:(shooter&&shooter.team)||'p',e.bt||'');if(e.by===ME){P.fr++;if(!e.bt||e.bt!==MYTEAM)accountRecordKill();}else if(shooter)shooter.fr=(shooter.fr||0)+1;if(S.gm.mode==='tdm'&&e.bt&&TSC[e.bt]!==undefined)TSC[e.bt]++;return;}
+ if(e.t==='bot-kill'){const bot=bots.find(x=>x.netId===e.bot),name=String(e.bn||bot&&bot.n||('Bot '+((e.bot||0)+1))),shooter=e.by===ME?null:RPL.get(e.by);killFeed(e.by===ME?playerName():(shooter&&shooter.n)||'Player',name,WBY[e.w]?WBY[e.w].name:(e.w||''),e.g==='h',e.by===ME?MYTEAM:(shooter&&shooter.team)||'p',e.bt||'');if(e.by===ME){P.fr++;const teamKill=!!(RCFG&&(RCFG.mode==='tdm'||RCFG.mode==='bomb')&&e.bt===MYTEAM);if(!teamKill)accountRecordKill();}else if(shooter)shooter.fr=(shooter.fr||0)+1;if(S.gm.mode==='tdm'&&e.bt&&TSC[e.bt]!==undefined)TSC[e.bt]++;return;}
  if(e.t==='rl'||e.t==='in'){const r0=RPL.get(e.f);if(r0)specAct(r0,e.t==='rl'?'reload':'inspect');return;}
  if(e.t==='bomb-newround'){applyNetBombNewRound(e.round);return;}if(e.t==='bomb-plant'){if((e.round??BM.round)===BM.round&&!BM.planted)setBombPlanted({x:e.p[0],y:e.p[1],z:e.p[2]});return;}if(e.t==='bomb-round'){applyBombRound(e.w,e.msg||'Round over',e.round);return;}
  if(e.t==='bomb-drop'){if(BM.drop&&BM.drop.mesh)scene.remove(BM.drop.mesh);const mesh=c4Drop();BM.drop=makeBombDrop(mesh,e.p,e.v);BM.carrier=null;return;}if(e.t==='bomb-pick'){if(BM.drop&&BM.drop.mesh)scene.remove(BM.drop.mesh);BM.drop=null;const p=e.by===ME?P:RPL.get(e.by);BM.carrier=p||null;return;}if(e.t==='g'){const m=nadeFlightMesh(e.id),r=RPL.get(e.f),v={x:e.v[0],y:e.v[1],z:e.v[2]},body=propRigidInit(m,{x:e.p[0],y:e.p[1],z:e.p[2]},v,'nade');scene.add(m);NADES.push(propBodyFields(body,{id:e.id,t:GR[e.id],team:r?r.team:(e.team||'x'),net:true,f:e.f}));return;}
@@ -4926,16 +4926,17 @@ function accountCloseProfile(){
  modal.classList.remove('open');modal.setAttribute('aria-hidden','true');
 }
 async function accountPersistRemote(){
- if(!accountUser)return;
- const client=sbInit();if(!client||!client.auth)return;
+ if(!accountUser)return false;
+ const client=sbInit();if(!client||!client.auth){accountNotice='Cloud save unavailable; guest progress kept locally.';return false;}
  const blockgungame={version:1,xp:accountStats.xp,kills:accountStats.kills,deaths:accountStats.deaths,matches:accountStats.matches};
+ let saved=false;
  try{
   const {data,error}=await client.auth.updateUser({data:{blockgungame}});
   if(error)throw error;
   if(data&&data.user)accountUser=data.user;
-  accountNotice='Account progress saved.';
- }catch(e){accountNotice='Cloud save failed: '+String(e.message||e).slice(0,120);}
- accountRenderDock();accountRenderProfileModal();
+  accountNotice='Account progress saved.';saved=true;
+ }catch(e){accountNotice='Cloud save failed; local progress kept: '+String(e.message||e).slice(0,110);}
+ accountRenderDock();accountRenderProfileModal();return saved;
 }
 function accountPersistProfile(){
  if(!accountUser)return;
@@ -4957,10 +4958,13 @@ async function accountApplySession(session){
   const guest=accountReadGuestStats();
   if(guest.xp||guest.kills||guest.deaths||guest.matches){
    remote.xp+=guest.xp;remote.kills+=guest.kills;remote.deaths+=guest.deaths;remote.matches+=guest.matches;
-   try{localStorage.setItem(ACCOUNT_GUEST_KEY,JSON.stringify({xp:0,kills:0,deaths:0,matches:0}));}catch(_){}
    accountStats=remote;
-   try{localStorage.setItem(mergeKey,'1');}catch(_){}
-   await accountPersistRemote();
+   const saved=await accountPersistRemote();
+   if(saved){
+    try{localStorage.setItem(ACCOUNT_GUEST_KEY,JSON.stringify({xp:0,kills:0,deaths:0,matches:0}));localStorage.setItem(mergeKey,'1');}catch(_){}
+   }else{
+    accountNotice='Cloud merge pending. Guest progress remains saved on this device.';
+   }
   }else{try{localStorage.setItem(mergeKey,'1');}catch(_){}accountStats=remote;}
  }else accountStats=remote;
  const providerName=String(md.display_name||md.full_name||md.name||(user.email&&user.email.split('@')[0])||'Player').replace(/[<>\\u0000-\\u001f]/g,'').trim().slice(0,14);
