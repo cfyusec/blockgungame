@@ -4968,7 +4968,7 @@ function accountXpProgress(xp){return Math.max(0,Number(xp)||0)%1000;}
 function accountProviderName(){
  if(!accountUser)return'Guest';
  const p=String(accountUser.app_metadata&&accountUser.app_metadata.provider||'email').toLowerCase();
- return({google:'Google',facebook:'Facebook',discord:'Discord',apple:'Apple',email:'Email'})[p]||p;
+ return({google:'Google',email:'Email'})[p]||'Account';
 }
 function accountDisplayName(){
  if(accountUser){
@@ -4994,7 +4994,7 @@ function accountRenderProfileModal(){
  if(stats)stats.innerHTML=accountRenderStatsMarkup()+'<small style="color:#aeb99e">XP formula: +100 per kill, −20 per death. Preview/Training matches do not count.</small>';
  if(auth)auth.innerHTML=accountUser?
   '<div class="account-auth-status">Signed in with '+esc(accountProviderName())+'. Your progress is linked to this account.</div><button type="button" class="account-auth-signout" data-account-action="signout">SIGN OUT</button>':
-  '<button type="button" class="account-auth-provider primary" data-account-provider="google">SIGN IN WITH GOOGLE</button><button type="button" class="account-auth-provider" data-account-provider="facebook">FACEBOOK</button><button type="button" class="account-auth-provider" data-account-provider="discord">DISCORD</button><button type="button" class="account-auth-provider" data-account-provider="apple">APPLE</button><button type="button" class="account-auth-guest" data-account-action="guest">PLAY AS GUEST</button><div class="account-auth-status">Guest progress is saved on this device. Sign in to sync it.</div>';
+  '<button type="button" class="account-auth-provider primary" data-account-provider="google">SIGN IN WITH GOOGLE</button><button type="button" class="account-auth-guest" data-account-action="guest">PLAY AS GUEST</button><div class="account-auth-status">Guest progress is saved on this device. Sign in to sync it.</div>';
  if(notice)notice.textContent=accountNotice||'';
 }
 function accountOpenProfile(){
@@ -5054,6 +5054,7 @@ async function accountApplySession(session){
  accountRenderDock();accountRenderProfileModal();profilePreview();
 }
 async function accountSignIn(provider){
+ if(provider!=='google'){accountNotice='Only Google sign-in is supported.';accountRenderDock();accountRenderProfileModal();return;}
  const client=sbInit();if(!client||!client.auth){accountNotice='Supabase Auth is unavailable.';accountRenderDock();return;}
  accountNotice='Connecting to '+provider+'…';accountRenderDock();
  try{
