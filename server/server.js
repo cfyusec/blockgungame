@@ -62,7 +62,7 @@ const server=http.createServer(async(req,res)=>{
   }
   return json(res,404,{ok:false,error:'Not found'});
 });
-const wss=new WebSocketServer({server,path:'/ws',maxPayload:48*1024,perMessageDeflate:false});
+const wss=new WebSocketServer({server,path:'/ws',maxPayload:5*1024*1024,perMessageDeflate:false});
 
 function completeReadyGate(room){if(!room||!room.readyGate)return;const players=[...room.players.values()];if(!players.length||!players.every(p=>p.ready))return;room.readyGate=false;room.startedAt=Date.now();room.warmupUntil=room.cfg.mode==='bomb'?room.startedAt+40000:0;for(const p of players){p.bombWarmupReset=false;p.bombWarmupResetAt=0;}if(room.botMap)botRuntime.resetRound(room,Date.now());broadcast(room,{type:'match-ready',startedAt:room.startedAt,warmupUntil:room.warmupUntil});sendRoster(room);}
 function handleJoin(ws,b) {
