@@ -4962,7 +4962,7 @@ function tick(now){requestAnimationFrame(tick);graffitiTick(now);if(typeof tcSyn
 (async()=>{await libLoad();await loadFolderMaps();syncMode();showHome();renderLib();applyUI();await loadMap();await packLoad(S.pack);await applyLoadout();renderLib();requestAnimationFrame(tick);renderPacks();ASSETP=autoAssets().then(loadDone,loadDone);})();
 
 const ACCOUNT_GUEST_KEY='ggAccountGuestV1';
-let accountUser=null,accountNotice='',accountStats=accountReadGuestStats(),accountAuthBound=false,accountAuthMode='signin',accountRecoveryPending=false;
+let accountUser=null,accountNotice='',accountStats=accountReadGuestStats(),accountAuthBound=false,accountAuthMode='signin',accountRecoveryPending=false,accountPendingEmail='';
 let accountMatch={active:false,finalized:false,kills:0,deaths:0,mode:'',map:''};
 function accountCleanStats(v){
  const n=k=>Math.max(0,Math.floor(Number(v&&v[k])||0));
@@ -5013,7 +5013,7 @@ function accountRenderProfileModal(){
   }else if(accountAuthMode==='reset'){
    auth.innerHTML='<div class="account-auth-title">RESET PASSWORD</div><form id="accountAuthForm" class="account-auth-form" data-auth-action="reset"><label>Email address<input name="email" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" required></label><button class="account-auth-submit" type="submit">SEND RESET LINK</button></form><div class="account-auth-links"><button type="button" data-auth-mode="signin">Back to sign in</button></div>';
   }else{
-   auth.innerHTML='<div class="account-auth-title">SIGN IN</div><form id="accountAuthForm" class="account-auth-form" data-auth-action="signin"><label>Email address<input name="email" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" required></label><label>Password<input name="password" type="password" minlength="8" autocomplete="current-password" placeholder="Password" required></label><button class="account-auth-submit" type="submit">SIGN IN</button></form><div class="account-auth-links"><button type="button" data-auth-mode="signup">CREATE ACCOUNT</button><button type="button" data-auth-mode="reset">FORGOT PASSWORD?</button><button type="button" data-account-action="guest">PLAY AS GUEST</button></div><div class="account-auth-status">Use your email and password. No external login is required.</div>';
+   auth.innerHTML='<div class="account-auth-title">SIGN IN</div><form id="accountAuthForm" class="account-auth-form" data-auth-action="signin"><label>Email address<input name="email" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" required></label><label>Password<input name="password" type="password" minlength="8" autocomplete="current-password" placeholder="Password" required></label><button class="account-auth-submit" type="submit">SIGN IN</button></form><div class="account-auth-links"><button type="button" data-auth-mode="signup">CREATE ACCOUNT</button><button type="button" data-auth-mode="reset">FORGOT PASSWORD?</button><button type="button" data-account-action="guest">PLAY AS GUEST</button>'+(accountPendingEmail?'<button type="button" data-account-action="resend-confirmation">RESEND CONFIRMATION EMAIL</button>':'')+'</div><div class="account-auth-status">Use your email and password. No external login is required.</div>';
   }
  }
  if(notice)notice.textContent=accountNotice||'';
@@ -5079,7 +5079,32 @@ function accountAuthRedirectUrl(){return window.location.origin+window.location.
 function accountSetAuthMode(mode){
  if(accountUser&&mode!=='newpassword')return;
  accountAuthMode=['signin','signup','reset','newpassword'].includes(mode)?mode:'signin';
- accountNotice='';accountRenderProfileModal();
+ accountNotice='';if(mode!=='signin')accountPendingEmail='';accountRenderProfileModal();
+}
+function accountFriendlyAuthError(error){
+ const code=String(error&&error.code||error&&error.name||'').toLowerCase();
+ const raw=String(error&&error.message||error||'Authentication failed.');
+ if(code==='email_not_confirmed'||raw.toLowerCase().includes('email not confirmed'))return{message:'Email chưa được xác minh. Mở email xác nhận trong hộp thư, hoặc nhấn RESEND CONFIRMATION EMAIL.',pendingEmail:true};
+ if(code==='invalid_credentials'||raw.toLowerCase().includes('invalid login credentials'))return{message:'Email hoặc mật khẩu không chính xác. Kiểm tra lại cả hai; tài khoản Google cũ có thể chưa có mật khẩu Email.'};
+ if(code==='email_provider_disabled')return{message:'Đăng nhập Email đang bị tắt trong Supabase. Bật Authentication → Sign In / Providers → Email.'};
+ if(code==='signup_disabled')return{message:'Supabase đang tắt đăng ký tài khoản mới. Bật Allow new users to sign up trong Auth settings.'};
+ if(code==='over_email_send_rate_limit'||code==='email_rate_limit_exceeded')return{message:'Đã gửi quá nhiều email xác minh/khôi phục. Chờ một lúc rồi thử lại.'};
+ if(code==='email_address_not_authorized')return{message:'Supabase đang dùng email thử nghiệm; địa chỉ này chưa được phép nhận email. Cấu hình SMTP hoặc dùng email thành viên project để thử.'};
+ if(code==='weak_password')return{message:'Mật khẩu chưa đủ mạnh. Dùng ít nhất 8 ký tự và kết hợp chữ/số.'};
+ if(code==='user_banned')return{message:'Tài khoản hiện đang bị khóa. Hãy liên hệ quản trị viên.'};
+ if(code==='validation_failed')return{message:'Dữ liệu đăng nhập không đúng định dạng. Kiểm tra email và mật khẩu rồi thử lại.'};
+ return raw.slice(0,220)+(error&&error.status?' (HTTP '+error.status+(code?', '+code:'')+')':'');
+}
+async function accountResendConfirmation(){
+ const client=sbInit();
+ if(!client||!client.auth||!accountPendingEmail){accountNotice='Nhập email rồi thử đăng nhập lại để kiểm tra trạng thái xác minh.';accountRenderProfileModal();return;}
+ accountNotice='Đang gửi lại email xác minh…';accountRenderProfileModal();
+ try{
+  const {error}=await client.auth.resend({type:'signup',email:accountPendingEmail,options:{emailRedirectTo:accountAuthRedirectUrl()}});
+  if(error)throw error;
+  accountNotice='Đã yêu cầu gửi lại email xác minh. Kiểm tra Inbox và Spam.';
+ }catch(e){accountNotice=accountFriendlyAuthError(e).message;}
+ accountRenderProfileModal();
 }
 async function accountHandleAuthSubmit(form){
  const client=sbInit();if(!client||!client.auth){accountNotice='Supabase Email Auth is unavailable.';accountRenderProfileModal();return;}
@@ -5109,7 +5134,7 @@ async function accountHandleAuthSubmit(form){
    if(data&&data.user)accountUser=data.user;
    accountRecoveryPending=false;accountAuthMode='signin';accountNotice='Password updated successfully.';
   }
- }catch(e){accountNotice=String(e&&e.message||e||'Authentication failed.').slice(0,220);}
+ }catch(e){const friendly=accountFriendlyAuthError(e);accountNotice=friendly.message;if(friendly.pendingEmail)accountPendingEmail=email;}
  finally{accountRenderProfileModal();accountRenderDock();}
 }
 async function accountSignOut(){
@@ -5159,6 +5184,7 @@ $('accountProfileModal').addEventListener('click',e=>{
  if(mode){accountSetAuthMode(mode.dataset.authMode);return;}
  if(action&&action.dataset.accountAction==='signout')accountSignOut();
  else if(action&&action.dataset.accountAction==='guest')accountUseGuest();
+ else if(action&&action.dataset.accountAction==='resend-confirmation')accountResendConfirmation();
 });
 $('accountProfileModal').addEventListener('submit',e=>{
  const form=e.target&&e.target.closest?e.target.closest('#accountAuthForm'):null;
