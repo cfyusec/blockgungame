@@ -230,24 +230,52 @@ function createBotRuntime(weaponSpecs) {
   }
   function bombGuardGoal(map,b,bomb) {
     if(!map||!bomb||!map.nodes.length)return bomb;
-    const now=Date.now();if(b.bombGuardGoal&&now<(b.bombGuardUntil||0)&&b.bombGuardPoint&&Math.hypot(b.bombGuardPoint.x-bomb.x,b.bombGuardPoint.z-bomb.z)<8)return b.bombGuardGoal;
+    const now=Date.now();if(b.bombGuardGoal&&now<(b.bombGuardUntil||0)&&b.bombGuardPoint&&Math.hypot(b.bombGuardPoint.x-bomb.x,b.bombGuardPoint.y-bomb.y,b.bombGuardPoint.z-bomb.z)<8)return b.bombGuardGoal;
     const start=nearestNode(map,b),component=map.component&&start>=0?map.component[start]:-1,angle=(b.i+1)*2.399963229728653,danger=map.danger[b.team==='CT'?'CT':'T'];
     let best=null,score=Infinity;const stride=Math.max(1,Math.ceil(map.nodes.length/3500));
-    for(let i=0;i<map.nodes.length;i+=stride){const n=map.nodes[i],radius=Math.hypot(n.x-bomb.x,n.z-bomb.z);if(radius<170||radius>620||Math.abs(n.y-bomb.y)>170)continue;if(component>=0&&map.component&&map.component[i]!==component)continue;
-      const a=Math.atan2(n.z-bomb.z,n.x-bomb.x),da=Math.abs(Math.atan2(Math.sin(a-angle),Math.cos(a-angle))),travel=Math.hypot(n.x-b.x,n.z-b.z)+Math.abs(n.y-b.y)*.8;
+    for(let i=0;i<map.nodes.length;i+=stride){const n=map.nodes[i],radius=Math.hypot(n.x-bomb.x,n.y-bomb.y,n.z-bomb.z);if(radius<170||radius>650||Math.abs(n.y-bomb.y)>190)continue;if(component>=0&&map.component&&map.component[i]!==component)continue;
+      const a=Math.atan2(n.z-bomb.z,n.x-bomb.x),da=Math.abs(Math.atan2(Math.sin(a-angle),Math.cos(a-angle))),travel=Math.hypot(n.x-b.x,n.y-b.y,n.z-b.z);
       const value=travel+Math.abs(radius-350)*.65+da*125+(Number(danger&&danger[i])||0)*2.5;
       if(value<score){score=value;best=n;}
     }
-    b.bombGuardGoal=best||bomb;b.bombGuardPoint={x:bomb.x,z:bomb.z};b.bombGuardUntil=now+1800;return b.bombGuardGoal;
+    b.bombGuardGoal=best||bomb;b.bombGuardPoint={x:bomb.x,y:bomb.y,z:bomb.z};b.bombGuardUntil=now+1800;return b.bombGuardGoal;
   }
   function safeBombEscape(map,b,bomb) {
     if(!bomb||!map.nodes.length)return null;
-    const now=Date.now();if(b.bombEscapeGoal&&now<(b.bombEscapeUntil||0)&&b.bombEscapePoint&&Math.hypot(b.bombEscapePoint.x-bomb.x,b.bombEscapePoint.z-bomb.z)<8)return b.bombEscapeGoal;
+    const now=Date.now();if(b.bombEscapeGoal&&now<(b.bombEscapeUntil||0)&&b.bombEscapePoint&&Math.hypot(b.bombEscapePoint.x-bomb.x,b.bombEscapePoint.y-bomb.y,b.bombEscapePoint.z-bomb.z)<8)return b.bombEscapeGoal;
     let best=null,score=Infinity;
-    for(let i=0;i<map.nodes.length;i++){const n=map.nodes[i],away=Math.hypot(n.x-bomb.x,n.z-bomb.z);if(away<900||Math.abs(n.y-b.y)>220)continue;const travel=Math.hypot(n.x-b.x,n.z-b.z),value=travel+Math.max(0,1250-away)*1.8;if(value<score){score=value;best=n;}}
-    b.bombEscapeGoal=best;b.bombEscapePoint={x:bomb.x,z:bomb.z};b.bombEscapeUntil=now+1800;return best;
+    for(let i=0;i<map.nodes.length;i++){const n=map.nodes[i],away=Math.hypot(n.x-bomb.x,n.y-bomb.y,n.z-bomb.z);if(away<900||Math.abs(n.y-b.y)>220)continue;const travel=Math.hypot(n.x-b.x,n.y-b.y,n.z-b.z),value=travel+Math.max(0,1250-away)*1.8;if(value<score){score=value;best=n;}}
+    b.bombEscapeGoal=best;b.bombEscapePoint={x:bomb.x,y:bomb.y,z:bomb.z};b.bombEscapeUntil=now+1800;return best;
   }
-  function stepBotJump(map,b,dt,now) {
+  function objectiveRouteCost(map,bot,goal,now){
+ const direct=Math.hypot(bot.x-goal.x,bot.y-goal.y,bot.z-goal.z),key=[Math.round(goal.x/32),Math.round(goal.y/32),Math.round(goal.z/32)].join(':');
+ if(bot.objectiveRoute&&bot.objectiveRoute.key===key&&now-bot.objectiveRoute.at<1500)return bot.objectiveRoute.distance;
+ if(now-(map.objectiveRouteBudgetAt||0)>=100){map.objectiveRouteBudgetAt=now;map.objectiveRouteBudget=1;}
+ if(!(map.objectiveRouteBudget>0))return direct*1.12;
+ map.objectiveRouteBudget--;
+ const start=nearestNode(map,bot),end=nearestNode(map,goal);if(start<0||end<0)return direct*1.4;
+ const path=findPath(map,start,end,bot.team);if(!path||!path.length)return direct*1.7;
+ let distance=Math.hypot(bot.x-map.nodes[path[0]].x,bot.y-map.nodes[path[0]].y,bot.z-map.nodes[path[0]].z);
+ for(let i=1;i<path.length;i++){const a=map.nodes[path[i-1]],n=map.nodes[path[i]];distance+=Math.hypot(n.x-a.x,n.y-a.y,n.z-a.z);}
+ const last=map.nodes[path[path.length-1]];distance+=Math.hypot(goal.x-last.x,goal.y-last.y,goal.z-last.z);
+ bot.objectiveRoute={key,at:now,distance};return distance;
+}
+function combatCoverGoal(map,b,target,now){
+ if(b.coverGoal&&now<(b.coverUntil||0))return b.coverGoal;
+ const start=nearestNode(map,b),component=start>=0&&map.component?map.component[start]:-1,enemy={x:target.x,y:target.y+(target.duck?38:52),z:target.z};
+ let best=null,bestScore=Infinity;const stride=Math.max(1,Math.ceil(map.nodes.length/1400)),danger=map.danger[b.team]||[];
+ for(let i=0;i<map.nodes.length;i+=stride){
+  const n=map.nodes[i],travel=Math.hypot(n.x-b.x,n.y-b.y,n.z-b.z),vertical=Math.abs(n.y-b.y);
+  if(travel<90||travel>650||vertical>170)continue;
+  if(component>=0&&map.component&&map.component[i]!==component)continue;
+  const dx=enemy.x-n.x,dy=enemy.y-(n.y+58),dz=enemy.z-n.z,len=Math.hypot(dx,dy,dz)||1;
+  if(!blocked(map,enemy,{x:-dx/len,y:-dy/len,z:-dz/len},len))continue;
+  const value=travel+Math.abs(len-300)*.28+(Number(danger[i])||0)*3;
+  if(value<bestScore){bestScore=value;best=n;}
+ }
+ b.coverGoal=best;b.coverUntil=now+950;return best;
+}
+function stepBotJump(map,b,dt,now) {
     if(!b.jumping)return;
     b.jumpVy-=720*dt;b.y+=b.jumpVy*dt;
     const dx=b.jumpTargetX-b.x,dz=b.jumpTargetZ-b.z,near=Math.hypot(dx,dz)<=Math.max(54,map.C*1.15);
@@ -268,7 +296,7 @@ function createBotRuntime(weaponSpecs) {
       if(b.dead){if(room.cfg.mode!=='bomb'&&now-b.deadAt>3200)spawnBot(room,b,now);continue;}
       stepBotJump(map,b,dt,now);if(!b.jumping&&now>=(b.duckUntil||0))b.duck=false;
       let target=null,targetD=Infinity;
-      if(now>=(b.blindUntil||0))for(const p of players){if(p.team===b.team&&['tdm','bomb'].includes(room.cfg.mode))continue;const dx=p.x-b.x,dz=p.z-b.z,d=Math.hypot(dx,dz);if(d<targetD&&d<2450&&canSee(map,b,p)){target=p;targetD=d;}}
+      if(now>=(b.blindUntil||0))for(const p of players){if(p.team===b.team&&['tdm','bomb'].includes(room.cfg.mode))continue;const dx=p.x-b.x,dy=p.y-b.y,dz=p.z-b.z,d=Math.hypot(dx,dy,dz);if(d<targetD&&d<2450&&canSee(map,b,p)){target=p;targetD=d;}}
       const sounds=(room.botSounds||[]).filter(q=>q.team!==b.team&&now-q.at<6200);
       if(target){
         if(b.target!==target.id){
@@ -282,35 +310,37 @@ function createBotRuntime(weaponSpecs) {
       const liveObjective=objective&&objective.phase==='live';
       const carrierIsBot=objective&&objective.carrier&&objective.carrier.kind==='bot';
       const isCarrier=!!(carrierIsBot&&objective.carrier.index===b.i);
-      const isDroppedPicker=!!(objective&&objective.drop&&b.team==='T'&&room.botStates.filter(q=>!q.dead&&q.team==='T').sort((a,c)=>Math.hypot(a.x-objective.drop.x,a.z-objective.drop.z)-Math.hypot(c.x-objective.drop.x,c.z-objective.drop.z))[0]===b);
+      const isDroppedPicker=!!(objective&&objective.drop&&b.team==='T'&&room.botStates.filter(q=>!q.dead&&q.team==='T').sort((a,c)=>objectiveRouteCost(map,a,objective.drop,now)-objectiveRouteCost(map,c,objective.drop,now))[0]===b);
       const retreatBomb=!!(liveObjective&&objective.planted&&objective.timeLeft<=10&&objective.bomb);
       if(liveObjective&&retreatBomb){objectiveGoal=safeBombEscape(map,b,objective.bomb);objectiveState='RETREAT';}
       else if(liveObjective&&objective.planted&&objective.bomb){
         if(b.team==='CT'){
-          const defuser=room.botStates.filter(q=>!q.dead&&q.team==='CT').sort((a,c)=>Math.hypot(a.x-objective.bomb.x,a.z-objective.bomb.z)-Math.hypot(c.x-objective.bomb.x,c.z-objective.bomb.z))[0];
-          if(defuser===b){objectiveGoal=objective.bomb;objectiveState='DEFUSE';const d=Math.hypot(b.x-objective.bomb.x,b.z-objective.bomb.z);if(d<44){b.defuseProgress=(b.defuseProgress||0)+dt;if(b.defuseProgress>=10&&!b.defuseSentRound){b.defuseSentRound=objective.round;events.push({t:'bot-defuse',bot:b.i,round:objective.round});}}else b.defuseProgress=0;}
+          const defuser=room.botStates.filter(q=>!q.dead&&q.team==='CT').sort((a,c)=>objectiveRouteCost(map,a,objective.bomb,now)-objectiveRouteCost(map,c,objective.bomb,now))[0];
+          if(defuser===b){objectiveGoal=objective.bomb;objectiveState='DEFUSE';const dy=b.y-objective.bomb.y,d=Math.hypot(b.x-objective.bomb.x,dy,b.z-objective.bomb.z);if(d<50&&dy>=-2){b.defuseProgress=(b.defuseProgress||0)+dt;if(b.defuseProgress>=10&&!b.defuseSentRound){b.defuseSentRound=objective.round;events.push({t:'bot-defuse',bot:b.i,round:objective.round});}}else b.defuseProgress=0;}
           else{b.defuseProgress=0;objectiveGoal=bombGuardGoal(map,b,objective.bomb);objectiveState='GUARD';}
         }else{const a=b.i*2.399963229728653;objectiveGoal={x:objective.bomb.x+Math.cos(a)*220,y:objective.bomb.y,z:objective.bomb.z+Math.sin(a)*220};objectiveState='GUARD';}
       }else if(liveObjective&&!objective.planted){
         const site=objective.site||(map.sites[0]||null);
         if(objective.drop&&isDroppedPicker){objectiveGoal=objective.drop;objectiveState='PICKUP';}
         else if(b.team==='T'&&site){
-          if(isCarrier){objectiveGoal=site;objectiveState='PLANT';const radius=clamp(+site.r*.28,60,150);if(Math.hypot(b.x-site.x,b.z-site.z)<=radius){b.plantProgress=(b.plantProgress||0)+dt;if(b.plantProgress>=3.2&&!b.plantSentRound){b.plantSentRound=objective.round;events.push({t:'bot-plant',bot:b.i,round:objective.round,p:[b.x,b.y,b.z]});}}else b.plantProgress=0;}
+          if(isCarrier){objectiveGoal=site;objectiveState='PLANT';const radius=clamp(+site.r*.28,60,150);if(Math.hypot(b.x-site.x,b.y-site.y,b.z-site.z)<=radius+45){b.plantProgress=(b.plantProgress||0)+dt;if(b.plantProgress>=3.2&&!b.plantSentRound){b.plantSentRound=objective.round;events.push({t:'bot-plant',bot:b.i,round:objective.round,p:[b.x,b.y,b.z]});}}else b.plantProgress=0;}
           else if(objective.carrier&&objective.carrier.kind==='player'){if(b.i%5===1||b.i%5===3){const a=(b.i%5)*1.2566;objectiveGoal={x:site.x+Math.cos(a)*260,y:site.y,z:site.z+Math.sin(a)*260};objectiveState='FLANK';}else{const carrier=players.find(p=>p.id===objective.carrier.id);if(carrier){objectiveGoal={x:carrier.x+Math.cos(b.i*2.4)*115,y:carrier.y,z:carrier.z+Math.sin(b.i*2.4)*115};objectiveState='ESCORT';}else{objectiveGoal=site;objectiveState='RUSH';}}}
           else if(b.i%5===1||b.i%5===3){const a=(b.i%5)*1.2566;objectiveGoal={x:site.x+Math.cos(a)*260,y:site.y,z:site.z+Math.sin(a)*260};objectiveState='FLANK';}
           else{objectiveGoal=site;objectiveState='RUSH';}
         }else if(b.team==='CT'&&site){objectiveGoal=site;objectiveState='DEFEND';}
       }
+      const retreating=!!(target&&(b.hp<=36||b.clip<=2||now<(b.reloadAt||0))),cover=retreating?combatCoverGoal(map,b,target,now):null;
       if(target&&now>=b.reactionAt&&targetD<1700){
-        b.state='ENGAGE';const dx=target.x-b.x,dz=target.z-b.z;
+        b.state=cover?'RETREAT':'ENGAGE';const dx=target.x-b.x,dz=target.z-b.z;
         const desired=Math.atan2(-dx,-dz),step=profile.turn*Math.PI/180*dt;b.yaw=normAngle(b.yaw+clamp(normAngle(desired-b.yaw),-step,step));
-        const aimHeight=target.duck?(b.aimHead?45:25):(b.aimHead?66:39),aimY=target.y+aimHeight+(b.aimNoise||0),vy=aimY-(b.y+58),pitch=Math.atan2(vy,Math.max(1,targetD));b.pitch=clamp(b.pitch+clamp(normAngle(pitch-b.pitch),-step*.8,step*.8),-.95,.95);
+        const horizontalD=Math.hypot(dx,dz)||1,aimHeight=target.duck?(b.aimHead?45:25):(b.aimHead?66:39),aimY=target.y+aimHeight+(b.aimNoise||0),vy=aimY-(b.y+58),pitch=Math.atan2(vy,horizontalD);b.pitch=clamp(b.pitch+clamp(normAngle(pitch-b.pitch),-step*.8,step*.8),-.95,.95);
         b.strafeAt=b.strafeAt||now;if(now>b.strafeAt){b.strafeAt=now+600+Math.random()*600;b.strafe=Math.random()<.5?-1:1;}
         const ideal=400,forward=targetD>ideal?1:targetD<190?-.45:0,side=b.strafe*.55;
-        if(retreatBomb){const rx=b.x-objective.bomb.x,rz=b.z-objective.bomb.z,rl=Math.hypot(rx,rz)||1;moveOnNav(map,b,rx/rl*185*dt,rz/rl*185*dt,dt);}
-        else if(targetD>280){const vx=dx/targetD*forward-dz/targetD*side,vz=dz/targetD*forward+dx/targetD*side;moveOnNav(map,b,vx*180*dt,vz*180*dt,dt);}
+        if(retreatBomb&&objectiveGoal){followGoal(map,b,objectiveGoal,dt);}
+        else if(cover){followGoal(map,b,cover,dt);}
+        else if(targetD>280){const horizontal=Math.hypot(dx,dz)||1,vx=dx/horizontal*forward-dz/horizontal*side,vz=dz/horizontal*forward+dx/horizontal*side;moveOnNav(map,b,vx*180*dt,vz*180*dt,dt);}
         const spec=specs[b.weapon]||specs.ak47;
-        if(now>=b.nextFire&&now>=b.reloadAt){
+        if(now>=b.nextFire&&now>=b.reloadAt&&(!cover||canSee(map,b,target))){
           const magazine=(spec&&spec[4])||30;
           if(b.clip<=0){b.reloadAt=now+2.2;b.clip=magazine;b.state='RETREAT';}
           else{
