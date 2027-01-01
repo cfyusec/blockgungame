@@ -14,7 +14,7 @@
 :root[data-theme="light"]{--panel:#e6e2c8ee;--edge:#8b8a6a;--ink:#2a2c1c;--mute:#5b5c45;--accink:#fff8e0}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:#000;font:13px/1.4 Verdana,"Trebuchet MS",sans-serif}
-canvas{display:block;width:100%;height:100%}canvas.px{image-rendering:pixelated}#cv{position:fixed!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;inset:auto!important;transform:translate(-50%,-50%)!important;width:var(--game-screen-w,100vw)!important;height:var(--game-screen-h,100vh)!important;max-width:none!important;max-height:none!important}
+canvas{display:block;width:100%;height:100%}canvas.px{image-rendering:pixelated}#cv{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important}
 #hud{position:fixed;left:18px;bottom:calc(16px + env(safe-area-inset-bottom,0px));color:var(--hud);font:700 40px/1 "Lucida Console","Courier New",monospace;text-shadow:0 0 6px #ffb00088,1px 1px 0 #000;pointer-events:none}
 #hud small{font-size:13px;margin-left:8px;opacity:.85}#tm{font-size:20px;margin-top:6px}
 #msg{position:fixed;left:50%;top:14%;transform:translateX(-50%);color:var(--hud);font:700 18px "Lucida Console",monospace;text-shadow:1px 1px 0 #000;pointer-events:none;text-align:center}
@@ -4691,7 +4691,7 @@ function syncCtl(){{const a=$('pcrel'),b=$('pcins');if(a)a.checked=tcPos('reload
 <p><small>Static map shadows bake once per map. Only players, bots and ragdolls refresh dynamic shadows (PC 60 Hz, phones 30 Hz). Dynamic shadow resolution is capped for performance. Quality Low / Auto on phones turns off anti-aliasing; changing render Quality needs a page reload for anti-aliasing to change.</small></p>`);
  $('qual').value=S.q;$('fpscap').value=String(S.cap);$('qual').onchange=e=>{S.q=e.target.value;pcApply();};$('fpscap').onchange=e=>{S.cap=+e.target.value;save();};$('gadapt').checked=S.gfx.adapt!==false;$('gcull').checked=S.gfx.cull!==false;$('gadapt').onchange=e=>{S.gfx.adapt=e.target.checked;if(!e.target.checked){ADP.f=1;resize();}save();};$('gcull').onchange=e=>{S.gfx.cull=e.target.checked;save();};$('gshadow').checked=true;$('gshadow').disabled=true;$('gshadowq').value=shadowQualityForGame();$('gshadowq').disabled=false;$('gshadowq').onchange=e=>{S.gfx.shadowQuality=['verylow','low','normal','high','ultra','max'].includes(e.target.value)?e.target.value:'low';save();};{const sd=$('gshadowd'),sn=$('gshadowdn'),sh=()=>{S.gfx.shadowDist=clamp(+S.gfx.shadowDist||2200,1000,3000);sd.value=S.gfx.shadowDist;sn.textContent=Math.round(S.gfx.shadowDist);};sh();sd.min='1000';sd.max='3000';sd.oninput=e=>{S.gfx.shadowDist=clamp(+e.target.value,1000,3000);sh();save();try{setupDynamicShadowCamera();dynamicSun.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true;}catch(_){}};}
  const G=S.gfx,bn=()=>{$('gbloodn').textContent=Math.round(G.blood*100)+'%';};
- $('gaspect').value=G.aspect||'auto';$('gaspect').onchange=e=>{G.aspect=e.target.value;save();resize();};
+ $('gaspect').value=G.aspect||'auto';$('gaspect').onchange=e=>{setGameAspectMode(e.target.value);};
  $('gblood').value=G.blood;$('gfog').value=G.fog;$('gsmoke').value=G.smoke;$('gtrace').checked=!!G.tracers;$('grag5').checked=G.ragCleanup5s!==false;
  G.ragWallCull=G.ragWallCull!==false;G.ragPlayerDist=clamp(+G.ragPlayerDist||2000,1000,3000);
  $('gragwall').checked=G.ragWallCull;$('gragdist').value=G.ragPlayerDist;$('gragdistn').textContent=Math.round(G.ragPlayerDist)+' units';
@@ -5003,23 +5003,67 @@ const _cf=new THREE.Vector3();let dimLast=false,ghostOn=false;
 const ghostMatState=new WeakMap();
 function applyBodyGhost(root,on){if(!root||!root.traverse)return;root.traverse(o=>{if(!o.isMesh)return;const mats=Array.isArray(o.material)?o.material:[o.material];for(const m of mats){if(!m)continue;if(on){if(!ghostMatState.has(m))ghostMatState.set(m,{colorWrite:m.colorWrite,depthWrite:m.depthWrite});m.colorWrite=false;m.depthWrite=false;}else{const st=ghostMatState.get(m);m.colorWrite=st?st.colorWrite:true;m.depthWrite=st?st.depthWrite:true;if(st)ghostMatState.delete(m);}}});}
 function bodyGhost(on,force=false){const changed=on!==ghostOn;ghostOn=on;if(!changed&&!force)return;applyBodyGhost(pv,on);}
+function gameIsFullscreen(){
+ if(document.fullscreenElement||document.webkitFullscreenElement)return true;
+ // F11 browser fullscreen does not always expose document.fullscreenElement.
+ const sw=screen&&screen.width||0,sh=screen&&screen.height||0;
+ if(!sw||!sh)return false;
+ return window.innerWidth>=sw-12&&window.innerHeight>=sh-12&&
+  Math.abs((window.outerWidth||window.innerWidth)-sw)<=12&&
+  Math.abs((window.outerHeight||window.innerHeight)-sh)<=12;
+}
+function gameAspectForViewport(){
+ const selected=String(S.gfx&&S.gfx.aspect||'auto');
+ return gameIsFullscreen()&&selected!=='auto'?selected:'auto';
+}
+function setGameAspectMode(value){
+ const allowed=['auto','16:9','16:10','4:3','5:4','21:9'];
+ const selected=allowed.includes(value)?value:'auto';
+ S.gfx.aspect=selected;save();
+ if(selected==='auto'){
+  if(document.fullscreenElement&&document.exitFullscreen){const p=document.exitFullscreen();if(p&&p.catch)p.catch(()=>{});}
+  queueGameResize();return;
+ }
+ // Remember the chosen ratio while fullscreen is active. Outside fullscreen the
+ // effective mode is Auto; pressing F11 restores the stored selection.
+ if(gameIsFullscreen()){queueGameResize();return;}
+ const root=document.documentElement;
+ try{
+  let p=null;
+  if(root.requestFullscreen)p=root.requestFullscreen({navigationUI:'hide'});
+  else if(root.webkitRequestFullscreen)root.webkitRequestFullscreen();
+  if(p&&p.then)p.then(()=>queueGameResize()).catch(err=>{
+   console.warn('[GoldSrc] Fullscreen request blocked; press F11 to apply the saved ratio.',err);
+   queueGameResize();
+  });
+  else queueGameResize();
+ }catch(err){
+  console.warn('[GoldSrc] Fullscreen request failed; press F11 to apply the saved ratio.',err);
+  queueGameResize();
+ }
+}
 function resize(){
  if(!cv.isConnected||getComputedStyle(cv).display==='none')return;
  const w=Math.max(1,Math.round(document.documentElement.clientWidth||innerWidth));
  const h=Math.max(1,Math.round(document.documentElement.clientHeight||innerHeight));
- const ratios={'16:9':16/9,'16:10':16/10,'4:3':4/3,'5:4':5/4,'21:9':21/9},chosen=ratios[S.gfx&&S.gfx.aspect]||w/h;
- let rw=w,rh=h;
- if(rw/rh>chosen)rw=Math.max(1,Math.round(rh*chosen));else rh=Math.max(1,Math.round(rw/chosen));
- document.documentElement.style.setProperty('--game-screen-w',rw+'px');document.documentElement.style.setProperty('--game-screen-h',rh+'px');
- R.setPixelRatio(qPR());R.setSize(rw,rh,false);
- document.documentElement.style.setProperty('--scope-stretch-x','1');document.documentElement.style.setProperty('--scope-radius-x','41vmin');
- cam.aspect=vcam.aspect=chosen;cam.fov=S.fov;vcam.fov=S.vmFov;cam.updateProjectionMatrix();vcam.updateProjectionMatrix();
+ const ratios={'16:9':16/9,'16:10':16/10,'4:3':4/3,'5:4':5/4,'21:9':21/9};
+ const activeAspect=gameAspectForViewport(),chosen=ratios[activeAspect]||w/h;
+ // Original stretched rendering: fill the whole viewport without letterboxing.
+ R.setPixelRatio(qPR());R.setSize(w,h,false);
+ const stretch=clamp((w/h)/chosen,.45,2.4);
+ document.documentElement.style.setProperty('--scope-stretch-x',String(stretch));
+ document.documentElement.style.setProperty('--scope-radius-x',(41*stretch)+'vmin');
+ cam.aspect=vcam.aspect=chosen;cam.fov=S.fov;vcam.fov=S.vmFov;
+ cam.updateProjectionMatrix();vcam.updateProjectionMatrix();
 }
 function queueGameResize(){
  if(gameResizeQueued)return;gameResizeQueued=true;
  requestAnimationFrame(()=>{gameResizeQueued=false;resize();requestAnimationFrame(resize);});
 }
 addEventListener('resize',queueGameResize,{passive:true});
+document.addEventListener('fullscreenchange',queueGameResize,{passive:true});
+document.addEventListener('webkitfullscreenchange',queueGameResize,{passive:true});
+addEventListener('keydown',e=>{if(e.key==='F11'||e.keyCode===122)setTimeout(queueGameResize,100);},{capture:true});
 addEventListener('orientationchange',()=>{queueGameResize();setTimeout(queueGameResize,120);setTimeout(queueGameResize,350);});
 addEventListener('pageshow',queueGameResize);
 addEventListener('focus',()=>{last=performance.now();acc=0;queueGameResize();},{passive:true});
