@@ -463,6 +463,17 @@ body.phone input,body.phone textarea,body.phone select,body.phone [contenteditab
  #menu.home .account-profile-panel{max-height:92vh;padding:13px!important}
 }
 
+
+
+.account-auth-title{flex:1 0 100%;margin:2px 0 4px;color:#f2ce76;font:800 13px system-ui;letter-spacing:1px}
+.account-auth-form{flex:1 0 100%;display:grid;grid-template-columns:1fr;gap:9px;margin:4px 0}
+.account-auth-form label{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:5px!important;margin:0!important;color:#bec8ad;font:11px system-ui}
+.account-auth-form input{width:100%;min-height:40px;box-sizing:border-box;padding:9px 10px!important;border:1px solid #718066!important;border-radius:6px!important;background:#0b120b!important;color:#f3e9ca!important;font:14px system-ui!important}
+.account-auth-submit{min-height:40px;padding:9px 12px;border:1px solid #e5b74b;border-radius:6px;background:#d99a16;color:#1b170c;font:800 12px system-ui;cursor:pointer}
+.account-auth-submit:disabled{opacity:.6;cursor:wait}
+.account-auth-links{display:flex;flex-wrap:wrap;gap:7px;flex:1 0 100%;margin:3px 0 5px}
+.account-auth-links button{min-height:34px;padding:7px 9px;border:1px solid #68775b;border-radius:6px;background:#222f21;color:#e8e2c8;font:700 10px system-ui;cursor:pointer}
+
 </style>
 </head>
 <body>
@@ -4951,7 +4962,7 @@ function tick(now){requestAnimationFrame(tick);graffitiTick(now);if(typeof tcSyn
 (async()=>{await libLoad();await loadFolderMaps();syncMode();showHome();renderLib();applyUI();await loadMap();await packLoad(S.pack);await applyLoadout();renderLib();requestAnimationFrame(tick);renderPacks();ASSETP=autoAssets().then(loadDone,loadDone);})();
 
 const ACCOUNT_GUEST_KEY='ggAccountGuestV1';
-let accountUser=null,accountNotice='',accountStats=accountReadGuestStats(),accountAuthBound=false;
+let accountUser=null,accountNotice='',accountStats=accountReadGuestStats(),accountAuthBound=false,accountAuthMode='signin',accountRecoveryPending=false;
 let accountMatch={active:false,finalized:false,kills:0,deaths:0,mode:'',map:''};
 function accountCleanStats(v){
  const n=k=>Math.max(0,Math.floor(Number(v&&v[k])||0));
@@ -4990,15 +5001,26 @@ function accountRenderDock(){
 }
 function accountRenderProfileModal(){
  const identity=$('accountProfileIdentity'),stats=$('accountProfileStats'),notice=$('accountProfileNotice'),auth=$('accountAuthActions');
- if(identity)identity.textContent=accountUser?(accountUser.email||accountProviderName()+' account'):'Local guest profile · '+stablePlayerIdentity().slice(0,12);
+ if(identity)identity.textContent=accountUser?(accountUser.email||'Email account'):'Local guest profile · '+stablePlayerIdentity().slice(0,12);
  if(stats)stats.innerHTML=accountRenderStatsMarkup()+'<small style="color:#aeb99e">XP formula: +100 per kill, −20 per death. Preview/Training matches do not count.</small>';
- if(auth)auth.innerHTML=accountUser?
-  '<div class="account-auth-status">Signed in with '+esc(accountProviderName())+'. Your progress is linked to this account.</div><button type="button" class="account-auth-signout" data-account-action="signout">SIGN OUT</button>':
-  '<button type="button" class="account-auth-provider primary" data-account-provider="google">SIGN IN WITH GOOGLE</button><button type="button" class="account-auth-guest" data-account-action="guest">PLAY AS GUEST</button><div class="account-auth-status">Guest progress is saved on this device. Sign in to sync it.</div>';
+ if(auth){
+  if(accountAuthMode==='newpassword'){
+   auth.innerHTML='<div class="account-auth-status">Choose a new password for '+esc(accountUser&&accountUser.email||'your account')+'.</div><form id="accountAuthForm" class="account-auth-form" data-auth-action="newpassword"><label>New password<input name="password" type="password" minlength="8" autocomplete="new-password" required></label><label>Confirm password<input name="confirmPassword" type="password" minlength="8" autocomplete="new-password" required></label><button class="account-auth-submit" type="submit">SAVE NEW PASSWORD</button></form>';
+  }else if(accountUser){
+   auth.innerHTML='<div class="account-auth-status">Signed in as <b>'+esc(accountUser.email||'Email account')+'</b>. Progress is linked to this account.</div><button type="button" class="account-auth-signout" data-account-action="signout">SIGN OUT</button>';
+  }else if(accountAuthMode==='signup'){
+   auth.innerHTML='<div class="account-auth-title">CREATE ACCOUNT</div><form id="accountAuthForm" class="account-auth-form" data-auth-action="signup"><label>Email address<input name="email" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" required></label><label>Password<input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters" required></label><label>Confirm password<input name="confirmPassword" type="password" minlength="8" autocomplete="new-password" required></label><button class="account-auth-submit" type="submit">CREATE ACCOUNT</button></form><div class="account-auth-links"><button type="button" data-auth-mode="signin">Already have an account? Sign in</button><button type="button" data-account-action="guest">PLAY AS GUEST</button></div>';
+  }else if(accountAuthMode==='reset'){
+   auth.innerHTML='<div class="account-auth-title">RESET PASSWORD</div><form id="accountAuthForm" class="account-auth-form" data-auth-action="reset"><label>Email address<input name="email" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" required></label><button class="account-auth-submit" type="submit">SEND RESET LINK</button></form><div class="account-auth-links"><button type="button" data-auth-mode="signin">Back to sign in</button></div>';
+  }else{
+   auth.innerHTML='<div class="account-auth-title">SIGN IN</div><form id="accountAuthForm" class="account-auth-form" data-auth-action="signin"><label>Email address<input name="email" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" required></label><label>Password<input name="password" type="password" minlength="8" autocomplete="current-password" placeholder="Password" required></label><button class="account-auth-submit" type="submit">SIGN IN</button></form><div class="account-auth-links"><button type="button" data-auth-mode="signup">CREATE ACCOUNT</button><button type="button" data-auth-mode="reset">FORGOT PASSWORD?</button><button type="button" data-account-action="guest">PLAY AS GUEST</button></div><div class="account-auth-status">Use your email and password. No external login is required.</div>';
+  }
+ }
  if(notice)notice.textContent=accountNotice||'';
 }
 function accountOpenProfile(){
  const modal=$('accountProfileModal');if(!modal)return;
+ if(accountUser&&!accountRecoveryPending)accountAuthMode='signin';
  const name=$('infName');if(name)name.value=profileName();
  profilePreview();accountRenderProfileModal();modal.classList.add('open');modal.setAttribute('aria-hidden','false');
 }
@@ -5053,14 +5075,42 @@ async function accountApplySession(session){
  save();accountNotice='Signed in with '+accountProviderName()+'.';
  accountRenderDock();accountRenderProfileModal();profilePreview();
 }
-async function accountSignIn(provider){
- if(provider!=='google'){accountNotice='Only Google sign-in is supported.';accountRenderDock();accountRenderProfileModal();return;}
- const client=sbInit();if(!client||!client.auth){accountNotice='Supabase Auth is unavailable.';accountRenderDock();return;}
- accountNotice='Connecting to '+provider+'…';accountRenderDock();
+function accountAuthRedirectUrl(){return window.location.origin+window.location.pathname;}
+function accountSetAuthMode(mode){
+ if(accountUser&&mode!=='newpassword')return;
+ accountAuthMode=['signin','signup','reset','newpassword'].includes(mode)?mode:'signin';
+ accountNotice='';accountRenderProfileModal();
+}
+async function accountHandleAuthSubmit(form){
+ const client=sbInit();if(!client||!client.auth){accountNotice='Supabase Email Auth is unavailable.';accountRenderProfileModal();return;}
+ const fd=new FormData(form),action=form.dataset.authAction,email=String(fd.get('email')||'').trim().toLowerCase(),password=String(fd.get('password')||''),confirm=String(fd.get('confirmPassword')||'');
+ const submit=form.querySelector('button[type="submit"]');if(submit){submit.disabled=true;submit.textContent='PLEASE WAIT…';}
+ accountNotice='';
  try{
-  const {error}=await client.auth.signInWithOAuth({provider,options:{redirectTo:window.location.origin+window.location.pathname}});
-  if(error)throw error;
- }catch(e){accountNotice=String(e.message||e).slice(0,180);accountRenderDock();accountRenderProfileModal();}
+  if(action==='signin'){
+   if(!email||!password)throw new Error('Enter your email and password.');
+   const {data,error}=await client.auth.signInWithPassword({email,password});if(error)throw error;
+   if(data&&data.session){await accountApplySession(data.session);accountAuthMode='signin';accountNotice='Signed in successfully.';}
+  }else if(action==='signup'){
+   if(!email||!password)throw new Error('Enter an email and password.');
+   if(password.length<8)throw new Error('Password must be at least 8 characters.');
+   if(password!==confirm)throw new Error('Passwords do not match.');
+   const {data,error}=await client.auth.signUp({email,password,options:{data:{display_name:profileName()},emailRedirectTo:accountAuthRedirectUrl()}});if(error)throw error;
+   if(data&&data.session){await accountApplySession(data.session);accountAuthMode='signin';accountNotice='Account created and signed in.';}
+   else{accountAuthMode='signin';accountNotice='Account created. Check your email for the confirmation link, then sign in.';}
+  }else if(action==='reset'){
+   if(!email)throw new Error('Enter your account email.');
+   const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:accountAuthRedirectUrl()});if(error)throw error;
+   accountAuthMode='signin';accountNotice='Password reset email sent. Open the link to choose a new password.';
+  }else if(action==='newpassword'){
+   if(password.length<8)throw new Error('New password must be at least 8 characters.');
+   if(password!==confirm)throw new Error('Passwords do not match.');
+   const {data,error}=await client.auth.updateUser({password});if(error)throw error;
+   if(data&&data.user)accountUser=data.user;
+   accountRecoveryPending=false;accountAuthMode='signin';accountNotice='Password updated successfully.';
+  }
+ }catch(e){accountNotice=String(e&&e.message||e||'Authentication failed.').slice(0,220);}
+ finally{accountRenderProfileModal();accountRenderDock();}
 }
 async function accountSignOut(){
  const client=sbInit();if(client&&client.auth){const {error}=await client.auth.signOut();if(error){accountNotice=String(error.message||error);accountRenderDock();return;}}
@@ -5092,7 +5142,7 @@ function accountInit(){
  if(!client||!client.auth){accountNotice='Guest mode · Supabase Auth unavailable.';accountRenderDock();return;}
  if(!accountAuthBound){
   accountAuthBound=true;
-  client.auth.onAuthStateChange((event,session)=>{setTimeout(()=>accountApplySession(session).catch(e=>{accountNotice=String(e.message||e);accountRenderDock();}),0);});
+  client.auth.onAuthStateChange((event,session)=>{setTimeout(async()=>{try{await accountApplySession(session);if(event==='PASSWORD_RECOVERY'){accountRecoveryPending=true;accountAuthMode='newpassword';accountNotice='Choose a new password for your account.';accountOpenProfile();accountRenderProfileModal();}else if(event==='SIGNED_OUT'){accountAuthMode='signin';accountRecoveryPending=false;}}catch(e){accountNotice=String(e.message||e);accountRenderDock();accountRenderProfileModal();}},0);});
  }
  client.auth.getSession().then(({data,error})=>{
   if(error)throw error;return accountApplySession(data&&data.session);
@@ -5100,20 +5150,19 @@ function accountInit(){
 }
 const accountDock=$('accountDock');
 if(accountDock)accountDock.addEventListener('click',e=>{
- const provider=e.target.closest&&e.target.closest('[data-account-provider]');
  const action=e.target.closest&&e.target.closest('[data-account-action]');
- if(provider){accountSignIn(provider.dataset.accountProvider);return;}
- if(!action)return;
- if(action.dataset.accountAction==='profile')accountOpenProfile();
- else if(action.dataset.accountAction==='signout')accountSignOut();
- else if(action.dataset.accountAction==='guest')accountUseGuest();
+ if(action&&action.dataset.accountAction==='profile')accountOpenProfile();
 });
 $('accountProfileModal').addEventListener('click',e=>{
- const provider=e.target.closest&&e.target.closest('[data-account-provider]');
+ const mode=e.target.closest&&e.target.closest('[data-auth-mode]');
  const action=e.target.closest&&e.target.closest('[data-account-action]');
- if(provider){accountSignIn(provider.dataset.accountProvider);return;}
+ if(mode){accountSetAuthMode(mode.dataset.authMode);return;}
  if(action&&action.dataset.accountAction==='signout')accountSignOut();
  else if(action&&action.dataset.accountAction==='guest')accountUseGuest();
+});
+$('accountProfileModal').addEventListener('submit',e=>{
+ const form=e.target&&e.target.closest?e.target.closest('#accountAuthForm'):null;
+ if(!form)return;e.preventDefault();accountHandleAuthSubmit(form);
 });
 $('accountProfileClose').addEventListener('click',accountCloseProfile);
 $('accountProfileDone').addEventListener('click',accountCloseProfile);
